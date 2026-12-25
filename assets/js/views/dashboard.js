@@ -20,8 +20,9 @@
 
     render: function () {
       var m = M.state.month;
-      var s = M.monthStats(m);
-      var prev = M.monthStats(U.shiftMonth(m, -1));
+      var day = M.state.day || null;
+      var s = M.monthStats(m, day);
+      var prev = M.monthStats(U.shiftMonth(m, -1), day ? (U.shiftMonth(day.slice(0, 7), -1) + day.slice(7)) : null);
       var t = M.totals();
       var cash = M.cashAccount();
       var cashBal = cash ? M.accountBalance(cash.id) : 0;
@@ -59,8 +60,8 @@
       });
 
       var kpis = '';
-      if (pInc) kpis += VH.kpi({ label: 'دخل الشهر', value: s.income, icon: 'arrowDown', hint: deltaHtml(s.income, prev.income, false) });
-      if (pExp) kpis += VH.kpi({ label: 'مصاريف الشهر', value: s.expense, icon: 'arrowUp', cls: 'neg', hint: deltaHtml(s.expense, prev.expense, true) });
+      if (pInc) kpis += VH.kpi({ label: day ? 'دخل اليوم' : 'دخل الشهر', value: s.income, icon: 'arrowDown', hint: deltaHtml(s.income, prev.income, false) });
+      if (pExp) kpis += VH.kpi({ label: day ? 'مصاريف اليوم' : 'مصاريف الشهر', value: s.expense, icon: 'arrowUp', cls: 'neg', hint: deltaHtml(s.expense, prev.expense, true) });
       if (pInc && pExp) kpis += VH.kpi({ label: 'الصافي', value: s.net, hint: s.net > 0 ? '<span style="color:var(--income)">وفرت الشهر ده</span>' : s.net < 0 ? '<span style="color:var(--expense)">مصروفك أكتر من دخلك</span>' : '<span class="muted">لسه مفيش حركات الشهر ده</span>' });
       /* «عليك» = اللي عليك للكروت + اللي عند الناس — بيظهر بس لو أكبر من صفر */
       var owe = (pCards ? t.cardsDue : 0) + (pLoan ? t.receivable : 0);
@@ -98,7 +99,7 @@
           return { id: r.id, name: r.name, color: r.color, amount: r.total, items: r.items.filter(function (i) { return i.amount > 0; }) };
         });
         donutCard = '<div class="card">' +
-          VH.cardHead('المصروف على إيه؟', U.monthLabel(m), VH.can('reports') ? '<button class="btn btn-sm btn-ghost" data-goto="reports">التقارير</button>' : '') +
+          VH.cardHead('المصروف على إيه؟', U.monthLabel(m) + (day ? ' · الشهر كله' : ''), VH.can('reports') ? '<button class="btn btn-sm btn-ghost" data-goto="reports">التقارير</button>' : '') +
           '<div class="card-pad">' +
           (cats.length
             ? '<div class="donut-wrap">' + Charts.donut(cats, { centerLabel: 'مصروف الشهر' }) +

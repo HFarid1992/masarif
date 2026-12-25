@@ -524,11 +524,15 @@
       var ac = M.account(t.accountId);
       return ac ? ac.name : '';
     },
-    inMonth: function (monthKey, list) {
-      return (list || M.db.transactions).filter(function (t) { return U.monthOf(t.date) === monthKey; });
+    inMonth: function (monthKey, list, day) {
+      return (list || M.db.transactions).filter(function (t) {
+        if (U.monthOf(t.date) !== monthKey) return false;
+        if (day && String(t.date || '').slice(0, 10) !== day) return false;
+        return true;
+      });
     },
-    monthStats: function (monthKey) {
-      var list = M.inMonth(monthKey);
+    monthStats: function (monthKey, day) {
+      var list = M.inMonth(monthKey, null, day);
       var income = 0, expense = 0, byCat = {}, count = 0;
       list.forEach(function (t) {
         if (t.type === 'income') { income += U.num(t.amount); count++; }

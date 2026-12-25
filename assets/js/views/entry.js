@@ -611,7 +611,7 @@
 
     render: function () {
       var f = M.state.txFilter;
-      var all = f.allMonths ? M.db.transactions.slice() : M.inMonth(M.state.month);
+      var all = f.allMonths ? M.db.transactions.slice() : M.inMonth(M.state.month, null, M.state.day || null);
       var list = all.filter(function (t) {
         if (f.type !== 'all' && t.type !== f.type) return false;
         if (f.src !== 'all') {

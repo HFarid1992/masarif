@@ -295,7 +295,7 @@
       var cur = String(M.state.month || U.thisMonth()).slice(0, 7);
       var y = +cur.slice(0, 4), m = +cur.slice(5, 7);
       var today = U.todayISO();
-      var dd0 = today.slice(0, 7) === cur ? +today.slice(8, 10) : 1;
+      var dd0 = (M.state.day && String(M.state.day).slice(0, 7) === cur) ? +String(M.state.day).slice(8, 10) : (today.slice(0, 7) === cur ? +today.slice(8, 10) : 1);
       var i, out;
       var years = '';
       var y0 = Math.min(y - 8, +today.slice(0, 4) - 6), y1 = Math.max(y + 3, +today.slice(0, 4) + 1);
@@ -317,7 +317,8 @@
         '<label><span>سنة</span><select class="select" id="mp-year">' + years + '</select></label>' +
         '</div>' +
         '<div class="mpick-a"><button class="btn btn-primary btn-sm" data-mgo>روح للتاريخ</button>' +
-        '<button class="btn btn-sm" data-mtoday>النهاردة</button></div>';
+        '<button class="btn btn-sm" data-mtoday>النهاردة</button>' +
+        '<button class="btn btn-sm" data-mmonth>الشهر كله</button></div>';
       document.body.appendChild(el);
       var anchor = document.querySelector('[data-mpick]');
       if (anchor) {
@@ -342,6 +343,7 @@
       U.on(el, 'change', '#mp-year', syncDays);
       U.on(el, 'click', '[data-mgo]', function () { App.applyMonthPick(); });
       U.on(el, 'click', '[data-mtoday]', function () { App.applyMonthPick(U.todayISO()); });
+      U.on(el, 'click', '[data-mmonth]', function () { App.applyMonthPick(null, true); });
       syncDays();
       setTimeout(function () {
         function close(ev) {
@@ -359,7 +361,21 @@
       }, 0);
     },
 
-    applyMonthPick: function (iso) {
+    /* اليوم المختار بيفلتر الداشبورد والحركات — الشهر لوحده باقي زي ما هو */
+    dayActive: function () {
+      return !!(M.state.day && (App.current === 'dashboard' || App.current === 'transactions'));
+    },
+    periodLabel: function () {
+      if (!App.dayActive()) return U.monthLabel(M.state.month);
+      var d = String(M.state.day);
+      return (+d.slice(8, 10)) + ' ' + U.monthLabel(d.slice(0, 7));
+    },
+    clearDay: function () {
+      M.state.day = null;
+      App.render();
+    },
+
+    applyMonthPick: function (iso, monthOnly) {
       var d = iso;
       if (!d) {
         var yv = document.getElementById('mp-year').value;
@@ -370,9 +386,9 @@
       var el = document.getElementById('mpick'); if (el) el.remove();
       var a = document.querySelector('[data-mpick]'); if (a) a.setAttribute('aria-expanded', 'false');
       M.state.month = d.slice(0, 7);
-      M.state.focusDay = d;
+      M.state.day = monthOnly ? null : d;
       App.render();
-      if (App.current === 'transactions') {
+      if (!monthOnly && App.current === 'transactions') {
         var row = document.querySelector('[data-date="' + d + '"]');
         if (row) {
           try { row.scrollIntoView({ block: 'center' }); } catch (e) {}
@@ -393,7 +409,8 @@
         '<div class="topbar-actions">' +
         (showMonth ? '<div class="monthnav">' +
           '<button class="mn-btn" data-m="-1" aria-label="الشهر السابق">' + U.icon('chevronRight', 16) + '</button>' +
-          '<button class="mn-val mn-open" data-mpick aria-haspopup="dialog" aria-expanded="false" title="اختار يوم وشهر وسنة">' + U.monthLabel(M.state.month) + U.icon('calendar', 15) + '</button>' +
+          '<button class="mn-val mn-open" data-mpick aria-haspopup="dialog" aria-expanded="false" title="اختار يوم وشهر وسنة">' + App.periodLabel() + U.icon('calendar', 15) + '</button>' +
+          (App.dayActive() ? '<button class="mn-btn mn-x" data-mclear aria-label="اعرض الشهر كله" title="اعرض الشهر كله">' + U.icon('x', 14) + '</button>' : '') +
           '<button class="mn-btn" data-m="1" aria-label="الشهر التالي">' + U.icon('chevronLeft', 16) + '</button>' +
           '</div>' : '') +
         (App.current !== 'add' && App.can('add_txn') ? '<button class="btn btn-primary" data-quick-add>' + U.icon('plus', 17) + ' حركة جديدة</button>' : '') +
@@ -404,8 +421,10 @@
         tb._bound = true;
         U.on(tb, 'click', '[data-m]', function (e, el) {
           M.state.month = U.shiftMonth(M.state.month, U.num(el.getAttribute('data-m')));
+          M.state.day = null;
           App.render();
         });
+        U.on(tb, 'click', '[data-mclear]', function () { App.clearDay(); });
         U.on(tb, 'click', '[data-mpick]', function () { App.monthPicker(); });
 
       }
