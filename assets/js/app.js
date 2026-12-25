@@ -267,8 +267,8 @@
       sb.innerHTML =
         '<div class="brand">' +
         '<div class="brand-mark">' +
-          '<img class="ico-dark" src="assets/icons/icon-192.png?v=1.17.4" alt="مصاريفي" width="22" height="22">' +
-          '<img class="ico-light" src="assets/icons/icon-light-192.png?v=1.17.4" alt="" aria-hidden="true" width="22" height="22">' +
+          '<img class="ico-dark" src="assets/icons/icon-192.png?v=1.17.5" alt="مصاريفي" width="22" height="22">' +
+          '<img class="ico-light" src="assets/icons/icon-light-192.png?v=1.17.5" alt="" aria-hidden="true" width="22" height="22">' +
           '</div>' +
         '<div class="brand-txt"><div class="brand-name">مصاريفي</div><div class="brand-sub">مصاريف ودخل بالجنيه</div></div>' +
         themeBtn() +

@@ -152,7 +152,8 @@
 
       var hasBars = series.some(function (x) { return x.income || x.expense; });
       var bars = hasBars
-        ? Charts.bars(series.map(function (x) { return { label: U.monthLabel(x.key, true), income: x.income, expense: x.expense }; }))
+        ? Charts.bars(series.map(function (x) { return { label: U.monthLabel(x.key, true), income: x.income, expense: x.expense }; }),
+            { incomeColor: 'var(--brand-ink)', expenseColor: 'var(--expense)', incomeLabel: 'دخل الشهر', expenseLabel: 'مصاريف الشهر' })
         : VH.empty({ icon: 'chart', title: 'لسه مفيش أرقام', text: 'سجّل حركات وهتلاقي هنا مقارنة الشهور.' });
 
       var monthRows = series.slice().reverse().map(function (x) {
@@ -194,10 +195,10 @@
       var recv = M.receivables();
 
       var html = '<div class="grid g-2" style="margin-bottom:16px">' +
-        '<div class="card">' + VH.cardHead('الدخل والمصروف', 'آخر 6 شهور') + '<div class="card-pad">' + bars +
-        '<div class="bars-legend" style="justify-content:center;margin-top:6px"><span><i style="background:var(--chart-income)"></i>دخل</span><span><i style="background:var(--chart-expense)"></i>مصروف</span></div></div></div>' +
+        '<div class="card">' + VH.cardHead('دخل الشهر ومصاريف الشهر', 'أخضر: دخل الشهر · أحمر: مصاريف الشهر') + '<div class="card-pad">' + bars +
+        '<div class="bars-legend" style="justify-content:center;margin-top:6px"><span><i style="background:var(--brand-ink)"></i>دخل الشهر</span><span><i style="background:var(--expense)"></i>مصاريف الشهر</span></div></div></div>' +
         '<div class="card">' + VH.cardHead('ملخص الشهور', 'الشهر الحالي ' + U.monthLabel(m)) +
-        '<div class="table-wrap"><table class="tb"><thead><tr><th>الشهر</th><th>دخل</th><th>مصروف</th><th>الصافي</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table class="tb"><thead><tr><th>الشهر</th><th>دخل الشهر</th><th>مصاريف الشهر</th><th>الصافي</th></tr></thead><tbody>' +
         monthRows + '</tbody></table></div></div>' +
         '</div>';
 
