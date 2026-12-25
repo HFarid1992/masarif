@@ -788,7 +788,27 @@
         return '<div class="grid g-2"><div class="stack">' + html + '</div><div class="stack">' + body + '</div></div>';
       }
 
-      html += '<div class="grid g-2"><div class="stack">';
+      html += '<div class="stack" style="max-width:820px">';
+      /* ---------- البيانات والنسخ ---------- */
+      html += '<div class="card">' + VH.cardHead('البيانات والنسخ الاحتياطي', 'صدّر نسخة قبل أي تغيير كبير') +
+        '<div class="card-pad">' +
+        (remote ? '' : '<div class="field" style="margin-bottom:14px"><label for="dev-name">اسم الجهاز (بيظهر في السجل)</label><input class="input" id="dev-name" value="' + U.esc(M.deviceName()) + '"><div class="hint">مثلاً: لابتوب البيت، أو الموبايل.</div></div>') +
+        '<div class="setting-row"><div><div class="s-t">تصدير نسخة (JSON)</div><div class="s-s">ملف فيه كل حساباتك وكروتك وحركاتك — تقدر تحميه بباسورد.</div></div>' +
+        '<button class="btn btn-sm" data-export>' + U.icon('download', 15) + ' تصدير</button></div>' +
+        '<div class="setting-row"><div><div class="s-t">استيراد نسخة</div><div class="s-s">هيستبدل البيانات الحالية بالملف اللي تختاره.</div></div>' +
+        '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="imp-file" accept="application/json,.json" hidden></label></div>' +
+        '<div class="setting-row"><div><div class="s-t">مسح البيانات</div><div class="s-s">اختار هتمسح إيه بالظبط، ولو عايز حدّد فترة للحركات. مفيش رجوع، خد نسخة الأول.</div></div>' +
+        '<button class="btn btn-sm btn-danger" data-empty>امسح…</button></div>' +
+        '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">' +
+        (backup
+          ? 'آخر حالة للبيانات قبل ما تفتح التطبيق (' + backup.transactions.length + ' حركة). لو حصل أي مشكلة تقدر ترجّعها.'
+          : 'بتتحفظ لوحدها أول ما تفتح التطبيق على الجهاز. ' + (isSync ? 'مع المزامنة النسخ على السحابة.' : 'لسه مفيش نسخة.')) +
+        '</div>' + (backup ? '<button class="btn btn-sm" data-restore>استرجاع</button>' : '<span class="badge">—</span>') + '</div>' +
+        '<div class="setting-row"><div><div class="s-t">عدد الحركات المسجلة</div><div class="s-s">' + M.db.transactions.length + ' حركة · ' + M.db.accounts.length + ' حساب · ' + M.db.cards.length + ' كارت</div></div>' +
+        '<span class="badge soft">' + (M.db.demo ? 'بيانات تجريبية' : 'بياناتك') + '</span></div>' +
+        '</div></div>';
+
+
       /* ---------- القفل التلقائي عند الخمول ---------- */
       var idleCfg = (window.Idle ? Idle.get() : { enabled: true, minutes: 30 });
       var idleOk = !!(window.Idle && Idle.usable());
@@ -849,28 +869,7 @@
           '</div></div>';
       }
 
-      html += '</div><div class="stack">';
-
-      /* ---------- البيانات والنسخ ---------- */
-      html += '<div class="card">' + VH.cardHead('البيانات والنسخ الاحتياطي', 'صدّر نسخة قبل أي تغيير كبير') +
-        '<div class="card-pad">' +
-        (remote ? '' : '<div class="field" style="margin-bottom:14px"><label for="dev-name">اسم الجهاز (بيظهر في السجل)</label><input class="input" id="dev-name" value="' + U.esc(M.deviceName()) + '"><div class="hint">مثلاً: لابتوب البيت، أو الموبايل.</div></div>') +
-        '<div class="setting-row"><div><div class="s-t">تصدير نسخة (JSON)</div><div class="s-s">ملف فيه كل حساباتك وكروتك وحركاتك — تقدر تحميه بباسورد.</div></div>' +
-        '<button class="btn btn-sm" data-export>' + U.icon('download', 15) + ' تصدير</button></div>' +
-        '<div class="setting-row"><div><div class="s-t">استيراد نسخة</div><div class="s-s">هيستبدل البيانات الحالية بالملف اللي تختاره.</div></div>' +
-        '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="imp-file" accept="application/json,.json" hidden></label></div>' +
-        '<div class="setting-row"><div><div class="s-t">مسح البيانات</div><div class="s-s">اختار هتمسح إيه بالظبط، ولو عايز حدّد فترة للحركات. مفيش رجوع، خد نسخة الأول.</div></div>' +
-        '<button class="btn btn-sm btn-danger" data-empty>امسح…</button></div>' +
-        '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">' +
-        (backup
-          ? 'آخر حالة للبيانات قبل ما تفتح التطبيق (' + backup.transactions.length + ' حركة). لو حصل أي مشكلة تقدر ترجّعها.'
-          : 'بتتحفظ لوحدها أول ما تفتح التطبيق على الجهاز. ' + (isSync ? 'مع المزامنة النسخ على السحابة.' : 'لسه مفيش نسخة.')) +
-        '</div>' + (backup ? '<button class="btn btn-sm" data-restore>استرجاع</button>' : '<span class="badge">—</span>') + '</div>' +
-        '<div class="setting-row"><div><div class="s-t">عدد الحركات المسجلة</div><div class="s-s">' + M.db.transactions.length + ' حركة · ' + M.db.accounts.length + ' حساب · ' + M.db.cards.length + ' كارت</div></div>' +
-        '<span class="badge soft">' + (M.db.demo ? 'بيانات تجريبية' : 'بياناتك') + '</span></div>' +
-        '</div></div>';
-
-      html += '</div></div>';
+      html += '</div>';
       return html;
     },
 
