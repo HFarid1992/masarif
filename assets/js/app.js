@@ -11,7 +11,7 @@
     { id: 'transactions', label: 'الحركات', icon: 'list' },
     { id: 'accounts', label: 'الحسابات', icon: 'wallet' },
     { id: 'cards', label: 'الكروت', icon: 'card' },
-    { id: 'cats', label: 'المصاريف والجهات', icon: 'grid' },
+    { id: 'cats', label: 'مصاريف وسلف ومصادر الدخل', icon: 'grid' },
     { id: 'budget', label: 'الميزانية', icon: 'target' },
     { id: 'reports', label: 'التقارير', icon: 'chart' },
     { id: 'log', label: 'السجل', icon: 'clock' },
