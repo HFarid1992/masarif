@@ -15,6 +15,15 @@
       .replace(/\u0629/g, '\u0647').replace(/\u0624/g, '\u0648')
       .replace(/\s+/g, ' ').trim().toLowerCase();
   }
+  /* لون صالح بس (#abc أو #aabbcc) — وإلا فاضي */
+  function cleanColor(x) {
+    var v = String(x == null ? '' : x).trim();
+    if (!v) return '';
+    if (v.charAt(0) !== '#') v = '#' + v;
+    if (/^#[0-9a-fA-F]{3}$/.test(v)) return ('#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3]).toLowerCase();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) return v.toLowerCase();
+    return '';
+  }
   /* الاسم النضيف اللي بيتخزن */
   function cleanName(x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim(); }
 
@@ -186,6 +195,7 @@
     PALETTE: PALETTE,
     normName: normName,
     cleanName: cleanName,
+    cleanColor: cleanColor,
     /* أول عنصر في القايمة بنفس الاسم (بعد التوحيد) — إلا العنصر المستثنى */
     dupIn: function (list, name, excludeId) {
       var n = normName(name);
@@ -698,6 +708,7 @@
       if (M.dupIn(M.db.accounts, a.name, a.id)) return null;
       a.id = a.id || U.uid('acc');
       a.opening = U.num(a.opening);
+      if (a.color != null) { a.color = cleanColor(a.color); if (!a.color) delete a.color; }
       M.db.accounts.push(a);
       M.persist();
       var sum = a.name + ' (رصيد افتتاحي ' + U.money(a.opening) + ')';
@@ -715,6 +726,7 @@
       }
       for (var k in patch) a[k] = patch[k];
       a.opening = U.num(a.opening);
+      if (a.color != null) { a.color = cleanColor(a.color); if (!a.color) delete a.color; }
       M.persist();
       M.log('setup', 'عدّل حساب', a.name);
       M.op({ op: 'account_update', id: id, patch: patch, kind: 'setup', action: 'عدّل حساب', summary: a.name });
@@ -739,6 +751,7 @@
       if (M.dupIn(M.db.cards, c.name, c.id)) return null;
       c.id = c.id || U.uid('card');
       c.limit = U.num(c.limit);
+      if (c.color != null) { c.color = cleanColor(c.color); if (!c.color) delete c.color; }
       c.installments = c.installments || [];
       M.db.cards.push(c);
       M.persist();
@@ -756,6 +769,7 @@
       }
       for (var k in patch) c[k] = patch[k];
       c.limit = U.num(c.limit);
+      if (c.color != null) { c.color = cleanColor(c.color); if (!c.color) delete c.color; }
       M.persist();
       M.log('setup', 'عدّل كارت', c.name);
       M.op({ op: 'card_update', id: id, patch: patch, kind: 'setup', action: 'عدّل كارت', summary: c.name });

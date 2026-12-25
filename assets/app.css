@@ -655,6 +655,10 @@ table.tb tr.sub:last-child td{border-bottom:1px solid var(--line-2)}
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
 .swatch{width:28px;height:28px;border-radius:9px;border:2px solid transparent;cursor:pointer;padding:0}
 .swatch.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface) inset}
+.color-free{width:46px;height:36px;padding:3px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);cursor:pointer}
+.color-free::-webkit-color-swatch{border:none;border-radius:7px}
+.color-free::-webkit-color-swatch-wrapper{padding:0}
+.color-hex{max-width:112px;direction:ltr;text-align:center}
 
 /* ---------- شاشة القفل التلقائي ---------- */
 .lock-screen{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;background:var(--bg);backdrop-filter:blur(8px)}

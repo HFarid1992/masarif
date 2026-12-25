@@ -84,20 +84,11 @@
         '</select></div>' +
         '<div class="field"><label>الرصيد الافتتاحي</label><input class="input" name="opening" type="number" step="any" value="' + U.num(a.opening) + '"><div class="hint">الفلوس اللي في الحساب قبل ما تبدأ تسجل هنا.</div></div>' +
         '<div class="field"><label>ملاحظة</label><input class="input" name="note" value="' + U.esc(a.note || '') + '" placeholder="اختياري"></div>' +
-        '<div class="field span2"><label>لون الحساب</label><div class="swatches" id="acc-colors">' +
-          (M.PALETTE || []).map(function (col) {
-            return '<button type="button" class="swatch' + (col === (a.color || '') ? ' on' : '') + '" data-col="' + col + '" style="background:' + col + '" aria-label="' + col + '"></button>';
-          }).join('') + '</div><div class="hint">اللون ده بيظهر في الحساب وفي الرئيسية.</div></div>' +
+        VH.colorField('acc-colors', a.color || '', 'لون الحساب', 'اللون ده بيظهر في الحساب وفي الرئيسية.') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="acc-form">حفظ</button>',
       onMount: function (m, close) {
-        var chosenColor = a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length];
-        m.querySelectorAll('#acc-colors .swatch').forEach(function (b) {
-          b.onclick = function () {
-            chosenColor = b.getAttribute('data-col');
-            m.querySelectorAll('#acc-colors .swatch').forEach(function (x) { x.classList.toggle('on', x === b); });
-          };
-        });
+        var getAccColor = VH.colorWire(m, 'acc-colors', a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]);
         m.querySelector('#acc-form').onsubmit = function (e) {
           e.preventDefault();
           var fd = new FormData(e.target);
@@ -107,7 +98,7 @@
             kind: fd.get('kind'),
             opening: U.num(fd.get('opening')),
             note: (fd.get('note') || '').trim(),
-            color: chosenColor
+            color: getAccColor() || a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]
           };
           var nf = e.target.querySelector('[name=name]');
           if (!data.name) { U.toast('اكتب اسم الحساب الأول', 'err'); if (nf) nf.focus(); return; }
@@ -234,20 +225,11 @@
         '<div class="field"><label>يوم كشف الحساب</label><input class="input" name="statementDay" type="number" min="1" max="28" value="' + U.num(c.statementDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>يوم السداد</label><input class="input" name="dueDay" type="number" min="1" max="28" value="' + U.num(c.dueDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>أقل نسبة سداد %</label><input class="input" name="minPercent" type="number" step="any" min="0" max="100" value="' + (c.minPercent || 5) + '"><div class="hint">البنوك غالباً 5%</div></div>' +
-        '<div class="field span2"><label>لون الكارت</label><div class="swatches" id="card-colors">' +
-          (M.PALETTE || []).map(function (col) {
-            return '<button type="button" class="swatch' + (col === (c.color || '') ? ' on' : '') + '" data-col="' + col + '" style="background:' + col + '" aria-label="' + col + '"></button>';
-          }).join('') + '</div><div class="hint">اللون ده بيظهر في الكارت وفي الرئيسية.</div></div>' +
+        VH.colorField('card-colors', c.color || '', 'لون الكارت', 'اللون ده بيظهر في الكارت وفي الرئيسية.') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="card-form">حفظ</button>',
       onMount: function (m, close) {
-        var chosenColor = c.color || M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length];
-        m.querySelectorAll('#card-colors .swatch').forEach(function (b) {
-          b.onclick = function () {
-            chosenColor = b.getAttribute('data-col');
-            m.querySelectorAll('#card-colors .swatch').forEach(function (x) { x.classList.toggle('on', x === b); });
-          };
-        });
+        var getCardColor = VH.colorWire(m, 'card-colors', c.color || M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length]);
         m.querySelector('#card-form').onsubmit = function (e) {
           e.preventDefault();
           var fd = new FormData(e.target);
@@ -258,7 +240,7 @@
             statementDay: Math.min(28, Math.max(1, U.num(fd.get('statementDay')) || 25)),
             dueDay: Math.min(28, Math.max(1, U.num(fd.get('dueDay')) || 10)),
             minPercent: U.num(fd.get('minPercent')) || 5,
-            color: chosenColor
+            color: getCardColor() || c.color || M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length]
           };
           var nf2 = e.target.querySelector('[name=name]');
           if (!data.name) { U.toast('اكتب اسم الكارت الأول', 'err'); if (nf2) nf2.focus(); return; }

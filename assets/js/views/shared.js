@@ -197,6 +197,48 @@
       });
     },
 
+    /* اختيار لون حر: سواتشز سريعة + منتقي ألوان + كود اللون */
+    colorField: function (id, current, label, hint) {
+      var cur = current || '';
+      return '<div class="field span2"><label>' + (label || 'اللون') + '</label>' +
+        '<div class="swatches" id="' + id + '-sw">' +
+          (M.PALETTE || []).map(function (col) {
+            return '<button type="button" class="swatch' + (col.toLowerCase() === cur.toLowerCase() ? ' on' : '') + '" data-col="' + col + '" style="background:' + col + '" aria-label="' + col + '"></button>';
+          }).join('') +
+        '</div>' +
+        '<div class="row" style="gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">' +
+          '<input type="color" class="color-free" id="' + id + '-free" value="' + (cur || '#0e7c6b') + '" aria-label="منتقي الألوان">' +
+          '<input class="input color-hex" id="' + id + '-hex" value="' + (cur || '') + '" placeholder="#0e7c6b" maxlength="7" inputmode="text" aria-label="كود اللون">' +
+          '<span class="hint" style="margin:0">أي لون تحبه: من المنتقي أو اكتب الكود</span>' +
+        '</div>' +
+        '<div class="hint">' + (hint || 'اللون ده بيظهر في الكارت وفي الرئيسية.') + '</div></div>';
+    },
+    /* توصيل اختيار اللون — بيرجّع دالة بتقول اللون المختار */
+    colorWire: function (modal, id, initial) {
+      var cur = initial || '';
+      var sw = modal.querySelectorAll('#' + id + '-sw .swatch');
+      var free = modal.querySelector('#' + id + '-free');
+      var hex = modal.querySelector('#' + id + '-hex');
+      function paint(col, from) {
+        cur = col || '';
+        sw.forEach(function (x) {
+          x.classList.toggle('on', !!cur && x.getAttribute('data-col').toLowerCase() === cur.toLowerCase());
+        });
+        if (free && from !== 'free' && cur) free.value = cur;
+        if (hex && from !== 'hex') hex.value = cur;
+      }
+      sw.forEach(function (b) {
+        b.onclick = function () { paint(b.getAttribute('data-col'), 'swatch'); };
+      });
+      if (free) free.oninput = function () { paint(free.value, 'free'); };
+      if (hex) hex.oninput = function () {
+        var v = String(hex.value || '').trim();
+        if (v && v.charAt(0) !== '#') v = '#' + v;
+        var good = M.cleanColor(v);
+        if (good) paint(good, 'hex');
+      };
+      return function () { return M.cleanColor(cur) || ''; };
+    },
     /* تنبيه «الاسم موجود بالفعل» جنب الخانة نفسها */
     nameErr: function (input, on) {
       if (!input) return;
