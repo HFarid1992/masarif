@@ -32,7 +32,7 @@
 
     catOf: function (t) {
       var c = M.category(t.categoryId);
-      return c ? c.name : (t.type === 'transfer' ? 'تحويل' : t.type === 'cardpay' ? 'سداد كارت' : t.type === 'collect' ? 'تحصيل' : t.type === 'loan' ? 'سلفة' : '—');
+      return c ? M.catLabel(c.id) : (t.type === 'transfer' ? 'تحويل' : t.type === 'cardpay' ? 'سداد كارت' : t.type === 'collect' ? 'تحصيل' : t.type === 'loan' ? 'سلفة' : '—');
     },
 
     initial: function (name) {
@@ -101,6 +101,16 @@
 
     /* قائمة طرق الدفع: خزنة / حسابات / كروت */
     /* هل فيه أي حساب أو كارت نقدر نسجل عليه؟ */
+    /* فتح/قفل الصنف الرئيسي في التقارير والميزانية والدونات — بيفضل مفتوح طول ما الصفحة مفتوحة */
+    catOpen: function (id) { return !!((window.__openCats || {})[id]); },
+    toggleCat: function (id) {
+      window.__openCats = window.__openCats || {};
+      window.__openCats[id] = !window.__openCats[id];
+    },
+    chev: function (id, open) {
+      return '<button type="button" class="chev' + (open ? ' open' : '') + '" data-toggle-cat="' + id + '" aria-expanded="' + (open ? 'true' : 'false') + '" title="' + (open ? 'اقفل البنود' : 'اعرض البنود') + '">' + U.icon('down', 14) + '</button>';
+    },
+
     hasAccounts: function () { return !!((M.db.accounts && M.db.accounts.length)); },
     hasCards: function () { return !!((M.db.cards && M.db.cards.length)); },
     hasPayTargets: function () { return VH.hasAccounts() || VH.hasCards(); },

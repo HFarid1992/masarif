@@ -15,11 +15,23 @@
     return M.state.draft;
   }
 
+  /* قائمة الأصناف: الصنف الرئيسي وبعده بنوده في مجموعة واحدة — تختار الرئيسي أو بند معين */
   function catOptions(kind, selected) {
-    var cats = M.categories(kind);
-    return cats.map(function (c) {
-      return '<option value="' + c.id + '"' + (selected === c.id ? ' selected' : '') + '>' + U.esc(c.name) + '</option>';
-    }).join('') + '<option value="__new"' + (selected === '__new' ? ' selected' : '') + '>＋ صنف جديد…</option>';
+    var out = '';
+    M.mainCats(kind).forEach(function (m) {
+      var kids = M.childrenOf(m.id);
+      if (!kids.length) {
+        out += '<option value="' + m.id + '"' + (selected === m.id ? ' selected' : '') + '>' + U.esc(m.name) + '</option>';
+        return;
+      }
+      out += '<optgroup label="' + U.esc(m.name) + '">';
+      out += '<option value="' + m.id + '"' + (selected === m.id ? ' selected' : '') + '>' + U.esc(m.name) + ' — إجمالي بدون بند</option>';
+      kids.forEach(function (k) {
+        out += '<option value="' + k.id + '"' + (selected === k.id ? ' selected' : '') + '>— ' + U.esc(k.name) + '</option>';
+      });
+      out += '</optgroup>';
+    });
+    return out + '<option value="__new"' + (selected === '__new' ? ' selected' : '') + '>＋ صنف جديد…</option>';
   }
 
   function partyOptions(selected) {
@@ -62,6 +74,11 @@
       var noCats = !M.categories(d.type).length;
       h += '<div class="field"><label for="f-cat">' + (d.type === 'income' ? 'مصدر الدخل' : 'الصنف') + '</label><select id="f-cat" class="select">' + catOptions(d.type, noCats ? '__new' : d.catId) + '</select></div>';
       h += '<div class="field span2" id="newcat-wrap"' + (noCats || d.catId === '__new' ? '' : ' hidden') + '><label for="f-newcat">اسم الصنف الجديد</label><input id="f-newcat" class="input" placeholder="مثال: صيانة عربية" value="' + U.esc(d.newCat) + '">' +
+        '<div class="field" style="margin-top:8px"><label for="f-newcat-parent">يتضاف تحت</label><select id="f-newcat-parent" class="select">' +
+        '<option value="">صنف رئيسي جديد</option>' +
+        M.mainCats(d.type).map(function (m) {
+          return '<option value="' + m.id + '"' + (d.newCatParent === m.id ? ' selected' : '') + '>' + U.esc(m.name) + ' — بند جواه</option>';
+        }).join('') + '</select></div>' +
         (noCats
           ? '<div class="hint">مفيش أصناف ' + (d.type === 'income' ? 'دخل' : 'مصروف') + ' لسه — اكتب اسم أول صنف هنا، أو <button type="button" class="link-btn" data-restore-defaults-now>رجّع الأصناف الافتراضية</button>.</div>'
           : '<div class="hint">هيتضاف للقائمة على طول ويبقى تختاره بعد كده.</div>') +
@@ -208,6 +225,7 @@
         if (g('#f-amount') !== undefined) d.amount = g('#f-amount');
         if (g('#f-cat') !== undefined) d.catId = g('#f-cat');
         if (g('#f-newcat') !== undefined) d.newCat = g('#f-newcat');
+        if (g('#f-newcat-parent') !== undefined) d.newCatParent = g('#f-newcat-parent');
         if (g('#f-pay') !== undefined) d.pay = g('#f-pay');
         if (g('#f-from') !== undefined) d.from = g('#f-from');
         if (g('#f-to') !== undefined) d.to = g('#f-to');
@@ -336,8 +354,11 @@
       if (catId === '__new' || !catId) {
         var nm = (d.newCat || '').trim();
         if (!nm) { U.toast('اكتب اسم الصنف الجديد', 'err'); return; }
-        var existing = M.categories(d.type).filter(function (c) { return c.name === nm; })[0];
-        catId = existing ? existing.id : M.addCategory(nm, d.type).id;
+        var parentId = d.newCatParent || null;
+        var existing = M.categories(d.type).filter(function (c) {
+          return c.name === nm && (parentId ? c.parentId === parentId : !c.parentId);
+        })[0];
+        catId = existing ? existing.id : (M.addCategory(nm, d.type, parentId) || {}).id;
       }
       var pay = (d.pay || '').split(':');
       if (!pay[1]) { U.toast('اختار طريقة الدفع', 'err'); return; }

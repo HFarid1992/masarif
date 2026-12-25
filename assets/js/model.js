@@ -287,6 +287,57 @@
     categories: function (kind) {
       return M.db.categories.filter(function (c) { return !kind || c.kind === kind; });
     },
+    /* ---------- أصناف على مستويين: صنف رئيسي وجواه بنود ---------- */
+    isMain: function (c) { return !!c && !c.parentId; },
+    mainCats: function (kind) {
+      return M.db.categories.filter(function (c) { return !c.parentId && (!kind || c.kind === kind); });
+    },
+    childrenOf: function (mainId) { return M.db.categories.filter(function (c) { return c.parentId === mainId; }); },
+    /* اسم كامل: «هيثم · أكل» للبند، و«هيثم» للرئيسي */
+    catLabel: function (id) {
+      var c = M.category(id);
+      if (!c) return '';
+      if (!c.parentId) return c.name;
+      var p = M.category(c.parentId);
+      return (p ? p.name + ' · ' : '') + c.name;
+    },
+    /* إجمالي صنف رئيسي = اللي اتصرف عليه هو نفسه + كل بنوده */
+    spentInCategory: function (catId, monthKey) {
+      var total = M.directSpent(catId, monthKey);
+      M.childrenOf(catId).forEach(function (k) { total += M.directSpent(k.id, monthKey); });
+      return total;
+    },
+    directSpent: function (catId, monthKey) {
+      var total = 0;
+      M.inMonth(monthKey).forEach(function (t) {
+        if (t.type === 'expense' && t.categoryId === catId) total += M.personalAmount(t);
+      });
+      return total;
+    },
+    /* تجميع الشهر: كل صنف رئيسي بإجماليه وبنوده لوحدها */
+    rollupMain: function (kind, monthKey) {
+      var out = M.mainCats(kind).map(function (m) {
+        var items = M.childrenOf(m.id).map(function (c) {
+          return { id: c.id, name: c.name, color: c.color, cat: c, amount: M.directSpent(c.id, monthKey) };
+        }).sort(function (a, b) { return b.amount - a.amount; });
+        var own = M.directSpent(m.id, monthKey);
+        var total = own + U.sum(items, function (i) { return i.amount; });
+        return { id: m.id, name: m.name, color: m.color, cat: m, own: own, total: total, items: items };
+      });
+      return out.sort(function (a, b) { return b.total - a.total; });
+    },
+    /* إجمالي الميزانية: سقف الرئيسي، ولو مالوش سقف بنجمع سقوف بنوده */
+    budgetTotals: function (monthKey) {
+      var budget = 0, spent = 0;
+      M.mainCats('expense').forEach(function (m) {
+        var mb = M.budgetFor(m.id);
+        var kids = M.childrenOf(m.id);
+        if (mb > 0) budget += mb;
+        else kids.forEach(function (k) { budget += M.budgetFor(k.id); });
+        spent += M.spentInCategory(m.id, monthKey);
+      });
+      return { budget: budget, spent: spent };
+    },
     cashAccount: function () {
       return M.db.accounts.filter(function (a) { return a.kind === 'cash'; })[0] || M.db.accounts[0] || null;
     },
@@ -442,7 +493,7 @@
       else M.db.budgets.push({ categoryId: catId, amount: U.num(amount) });
       M.persist();
     },
-    spentInCategory: function (catId, monthKey) {
+    spentInCategoryDirect_removed: function (catId, monthKey) {
       var total = 0;
       M.inMonth(monthKey).forEach(function (t) {
         if (t.type === 'expense' && t.categoryId === catId) total += M.personalAmount(t);
@@ -581,27 +632,103 @@
     },
 
     /* ---------- فئات ---------- */
-    addCategory: function (name, kind) {
+    addCategory: function (name, kind, parentId) {
       if (!M.can('add_categories')) return M.denied('مش مسموح لك تضيف أصناف.');
+      name = String(name || '').trim();
+      if (!name) return null;
+      var parent = parentId ? M.category(parentId) : null;
+      if (parent && parent.parentId) parent = M.category(parent.parentId);  /* مستوى واحد بس */
       var c = {
-        id: U.uid('cat'), name: name, kind: kind || 'expense',
-        color: PALETTE[M.db.categories.length % PALETTE.length]
+        id: U.uid('cat'), name: name,
+        kind: parent ? parent.kind : (kind || 'expense'),
+        color: parent ? parent.color : PALETTE[M.db.categories.length % PALETTE.length],
+        parentId: parent ? parent.id : null
       };
       M.db.categories.push(c);
       M.persist();
-      var sum = c.name + ' (' + (c.kind === 'income' ? 'دخل' : 'مصروف') + ')';
-      M.log('setup', 'أضاف صنف', sum);
+      var sum = (parent ? parent.name + ' · ' : '') + c.name + ' (' + (c.kind === 'income' ? 'دخل' : 'مصروف') + ')';
+      M.log('setup', parent ? 'أضاف بند' : 'أضاف صنف', sum);
       M.op({ op: 'category_add', category: c, kind: 'setup', action: 'أضاف صنف', summary: sum });
       return c;
     },
-    removeCategory: function (id) {
+    /* تعديل صنف: الاسم واللون والصنف الرئيسي — بيتحول لعملية حذف+إضافة بنفس الـid عشان يشتغل على السيرفر للعضو */
+    updateCategory: function (id, patch) {
       if (!M.can('add_categories')) return M.denied('مش مسموح لك تضيف أصناف.');
-      var catN = (M.category(id) || {}).name || '';
-      M.db.categories = M.db.categories.filter(function (c) { return c.id !== id; });
+      var c = M.category(id);
+      if (!c) return null;
+      patch = patch || {};
+      if (patch.name !== undefined) {
+        var nm = String(patch.name || '').trim();
+        if (!nm) return null;
+        c.name = nm;
+      }
+      if (patch.color) c.color = patch.color;
+      if (patch.parentId !== undefined) {
+        var p = patch.parentId ? M.category(patch.parentId) : null;
+        if (p && (p.parentId || p.id === id)) p = null;
+        c.parentId = p ? p.id : null;
+        if (p) c.kind = p.kind;
+      }
+      M.persist();
+      M.log('setup', 'عدّل صنف', M.catLabel(id));
+      M.op({ op: 'category_delete', id: id, kind: 'setup', action: 'عدّل صنف', summary: c.name });
+      M.op({ op: 'category_add', category: c, kind: 'setup', action: 'عدّل صنف', summary: c.name });
+      return c;
+    },
+    renameCategory: function (id, name) { return M.updateCategory(id, { name: name }); },
+    /* نقل بند لصنف رئيسي تاني */
+    setCategoryParent: function (id, parentId) {
+      if (!M.can('add_categories')) return M.denied('مش مسموح لك تضيف أصناف.');
+      var c = M.category(id);
+      var p = parentId ? M.category(parentId) : null;
+      if (!c || !p || p.parentId || p.id === id) return null;
+      c.parentId = p.id;
+      c.kind = p.kind;
+      M.persist();
+      M.log('setup', 'نقل بند', c.name + ' ← ' + p.name);
+      M.op({ op: 'category_delete', id: id, kind: 'setup', action: 'نقل بند', summary: c.name });
+      M.op({ op: 'category_add', category: c, kind: 'setup', action: 'نقل بند', summary: c.name });
+      return c;
+    },
+    /* حذف صنف. لو رئيسي وفيه بنود: opts.items = 'move' مع opts.moveTo، أو 'delete' */
+    removeCategory: function (id, opts) {
+      if (!M.can('add_categories')) return M.denied('مش مسموح لك تضيف أصناف.');
+      opts = opts || {};
+      var c = M.category(id);
+      if (!c) return null;
+      var catN = c.name;
+      var kids = M.childrenOf(id);
+      var dropped = [];
+      kids.forEach(function (k) {
+        if (opts.items === 'move' && opts.moveTo && opts.moveTo !== id && M.category(opts.moveTo) && !M.category(opts.moveTo).parentId) {
+          k.parentId = opts.moveTo;
+          k.kind = M.category(opts.moveTo).kind;
+          M.op({ op: 'category_delete', id: k.id, kind: 'setup', action: 'نقل بند', summary: k.name });
+          M.op({ op: 'category_add', category: k, kind: 'setup', action: 'نقل بند', summary: k.name });
+        } else {
+          dropped.push(k.id);
+          M.db.categories = M.db.categories.filter(function (x) { return x.id !== k.id; });
+          M.db.budgets = (M.db.budgets || []).filter(function (b) { return b.categoryId !== k.id; });
+          M.op({ op: 'category_delete', id: k.id, kind: 'setup', action: 'حذف صنف', summary: k.name });
+        }
+      });
+      /* لو بننقل البنود، حركات الصنف نفسه تروح معاهم عشان ماتضيعش من التقارير */
+      var movedTxns = 0;
+      if (opts.items === 'move' && opts.moveTo && M.category(opts.moveTo)) {
+        M.db.transactions.forEach(function (t) {
+          if (t.categoryId === id) {
+            t.categoryId = opts.moveTo;
+            movedTxns++;
+            M.op({ op: 'txn_update', id: t.id, patch: { categoryId: opts.moveTo }, kind: 'txn', action: 'نقل حركة', summary: t.note || '' });
+          }
+        });
+      }
+      M.db.categories = M.db.categories.filter(function (x) { return x.id !== id; });
       M.db.budgets = (M.db.budgets || []).filter(function (b) { return b.categoryId !== id; });
       M.persist();
-      M.log('setup', 'حذف صنف', catN);
+      M.log('setup', 'حذف صنف', catN + (dropped.length ? ' (ومعاه ' + dropped.length + ' بند)' : '') + (movedTxns ? ' ونقل ' + movedTxns + ' حركة' : ''));
       M.op({ op: 'category_delete', id: id, kind: 'setup', action: 'حذف صنف', summary: catN });
+      return { id: id, name: catN, dropped: dropped.length, moved: kids.length - dropped.length, movedTxns: movedTxns };
     },
 
     /* ---------- الأطراف (المستحق عندهم) ---------- */
@@ -702,6 +829,15 @@
     db.cards = db.cards || [];
     db.parties = db.parties || [];
     db.categories = db.categories || [];
+    /* الأصناف القديمة كلها بقت أصناف رئيسية (parentId = null) — والبنود مستوى واحد بس */
+    var catById = {};
+    db.categories.forEach(function (c) { if (!c.parentId) c.parentId = null; catById[c.id] = c; });
+    db.categories.forEach(function (c) {
+      if (!c.parentId) return;
+      var p = catById[c.parentId];
+      if (!p || p.id === c.id || p.parentId) { c.parentId = null; return; }
+      c.kind = p.kind;
+    });
     db.budgets = db.budgets || [];
     db.transactions = db.transactions || [];
     db.settings = db.settings || { currency: 'EGP' };

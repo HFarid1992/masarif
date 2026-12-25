@@ -3,6 +3,53 @@
   'use strict';
   var U = window.U, M = window.M, VH = window.VH, Views = window.Views = window.Views || {};
 
+  /* ============================ إدارة الأصناف ============================ */
+  /* صنف رئيسي وجواه بنود — بيستخدمها كارت الإعدادات للمالك والعضو */
+  function catsManager() {
+    var canEdit = VH.can('add_categories');
+
+    function mainRow(m) {
+      var kids = M.childrenOf(m.id);
+      return '<div class="cat-main">' +
+        '<div class="row-between" style="gap:8px">' +
+        '<div class="row" style="gap:8px;min-width:0"><span class="cat-dot" style="background:' + m.color + '"></span>' +
+        '<b style="font-size:13.5px">' + U.esc(m.name) + '</b>' +
+        (kids.length ? '<span class="badge soft">' + kids.length + ' بند</span>' : '') + '</div>' +
+        (canEdit ? '<div class="row" style="gap:2px">' +
+          '<button type="button" class="btn btn-sm btn-ghost" data-add-item="' + m.id + '">＋ بند</button>' +
+          '<button type="button" class="icon-btn" data-edit-cat="' + m.id + '" title="تعديل الاسم واللون">' + U.icon('edit', 15) + '</button>' +
+          '<button type="button" class="icon-btn" data-del-cat="' + m.id + '" title="حذف">' + U.icon('trash', 15) + '</button></div>' : '') +
+        '</div>' +
+        (kids.length
+          ? '<div class="row wrap" style="gap:6px;margin:8px 14px 0 0">' + kids.map(function (k) {
+              return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px"' + (canEdit ? ' data-edit-cat="' + k.id + '" title="اضغط للتعديل"' : '') + '><span class="cat-dot" style="background:' + k.color + '"></span>' + U.esc(k.name) +
+                (canEdit ? ' <button type="button" class="icon-btn" style="width:20px;height:20px" data-edit-cat="' + k.id + '" title="تعديل">' + U.icon('edit', 11) + '</button>' +
+                  '<button type="button" class="icon-btn" style="width:20px;height:20px" data-del-cat="' + k.id + '" title="حذف">' + U.icon('x', 11) + '</button>' : '') +
+                '</span>';
+            }).join('') + '</div>'
+          : '<div class="small muted" style="margin:6px 14px 0 0">مفيش بنود جوه الصنف ده</div>') +
+        '</div>';
+    }
+
+    function kindBlock(kind, label) {
+      var mains = M.mainCats(kind);
+      return '<div style="margin-bottom:16px"><div class="lbl-sm" style="margin-bottom:8px">' + label + '</div>' +
+        (mains.length ? mains.map(mainRow).join('') : '<div class="small muted" style="margin-bottom:8px">مفيش أصناف لسه</div>') +
+        (canEdit
+          ? '<form data-add-cat="' + kind + '" class="row wrap" style="gap:8px;margin-top:10px">' +
+            '<input class="input grow" name="name" placeholder="اسم جديد…" style="height:40px">' +
+            '<select class="select" name="parent" style="width:190px;height:40px"><option value="">صنف رئيسي جديد</option>' +
+            mains.map(function (m) { return '<option value="' + m.id + '">بند جوه: ' + U.esc(m.name) + '</option>'; }).join('') +
+            '</select>' +
+            '<button class="btn btn-sm btn-primary" type="submit">＋ ضيف</button></form>'
+          : '') +
+        '</div>';
+    }
+
+    return '<div class="card">' + VH.cardHead('الأصناف', 'صنف رئيسي وجواه بنود — البنود بتتجمع تحت رئيسيها') +
+      '<div class="card-pad">' + kindBlock('expense', 'أصناف المصاريف') + kindBlock('income', 'مصادر الدخل') + '</div></div>';
+  }
+
   /* ============================ الميزانية ============================ */
   Views.budget = {
     title: 'الميزانية',
@@ -11,9 +58,8 @@
 
     render: function () {
       var m = M.state.month;
-      var cats = M.categories('expense');
-      var totalBudget = U.sum(cats, function (c) { return M.budgetFor(c.id); });
-      var totalSpent = U.sum(cats, function (c) { return M.spentInCategory(c.id, m); });
+      var bt = M.budgetTotals(m);
+      var totalBudget = bt.budget, totalSpent = bt.spent;
       var remain = totalBudget - totalSpent;
 
       var html = '<div class="grid kpis" style="margin-bottom:16px">' +
@@ -28,21 +74,34 @@
         '<th>الفئة</th><th>الميزانية</th><th>المصروف</th><th>الباقي</th><th style="width:30%">الاستهلاك</th><th></th>' +
         '</tr></thead><tbody>';
 
-      cats.forEach(function (c) {
-        var b = M.budgetFor(c.id), s = M.spentInCategory(c.id, m);
-        var p = U.pct(s, b || 1);
-        var over = b > 0 && s > b;
-        html += '<tr data-cat="' + c.id + '">' +
-          '<td><div class="row" style="gap:8px"><span class="cat-dot" style="background:' + c.color + '"></span>' + U.esc(c.name) + '</div></td>' +
+      function budgetRow(c, b, spent, isSub, toggle) {
+        var p = U.pct(spent, b || 1);
+        var over = b > 0 && spent > b;
+        return '<tr data-cat="' + c.id + '"' + (isSub ? ' class="sub"' : '') + '>' +
+          '<td><div class="row" style="gap:8px' + (isSub ? ';padding-right:18px' : '') + '">' +
+          (toggle ? VH.chev(c.id, toggle.open) : '<span style="width:22px;display:inline-block"></span>') +
+          '<span class="cat-dot" style="background:' + c.color + ';opacity:' + (isSub ? '.7' : '1') + '"></span>' +
+          (isSub ? '<span class="muted">— ' + U.esc(c.name) + '</span>' : '<b>' + U.esc(c.name) + '</b>') + '</div></td>' +
           '<td>' + (VH.can('budgets')
             ? '<input class="input" style="height:36px;width:110px;font-size:13px" type="number" step="any" min="0" value="' + b + '" data-budget="' + c.id + '">'
             : '<span class="num">' + U.money(b) + '</span>') + '</td>' +
-          '<td class="num exp">' + U.money(s) + '</td>' +
-          '<td class="num ' + (over ? 'exp' : '') + '">' + U.money(b - s) + '</td>' +
-          '<td><div class="progress ' + (over ? 'over' : p > 80 ? 'warn' : '') + '"><i style="width:' + Math.min(100, p) + '%"></i></div>' +
-          '<div class="small muted" style="margin-top:3px">' + Math.round(p) + '%' + (over ? ' — تعديت الميزانية' : '') + '</div></td>' +
-          '<td><span class="badge ' + (over ? 'out' : 'soft') + '">' + (over ? 'زيادة' : b ? 'تمام' : 'بدون سقف') + '</span></td>' +
+          '<td class="num exp">' + U.money(spent) + '</td>' +
+          '<td class="num ' + (over ? 'exp' : '') + '">' + (b ? U.money(b - spent) : '—') + '</td>' +
+          '<td>' + (b
+            ? '<div class="progress ' + (over ? 'over' : p > 80 ? 'warn' : '') + '"><i style="width:' + Math.min(100, p) + '%"></i></div>' +
+              '<div class="small muted" style="margin-top:3px">' + Math.round(p) + '%' + (over ? ' — تعديت الميزانية' : '') + '</div>'
+            : '<span class="small muted">بدون سقف</span>') + '</td>' +
+          '<td><span class="badge ' + (over ? 'out' : b ? 'soft' : '') + '">' + (over ? 'زيادة' : b ? 'تمام' : '—') + '</span></td>' +
           '</tr>';
+      }
+      M.mainCats('expense').forEach(function (mn) {
+        var kids = M.childrenOf(mn.id);
+        var open = VH.catOpen(mn.id);
+        html += budgetRow(mn, M.budgetFor(mn.id), M.spentInCategory(mn.id, m), false, kids.length ? { open: open } : null);
+        if (!open) return;
+        kids.forEach(function (k) {
+          html += budgetRow(k, M.budgetFor(k.id), M.directSpent(k.id, m), true);
+        });
       });
 
       html += '</tbody></table></div>' +
@@ -86,17 +145,33 @@
           '<td class="num">' + U.money(x.net) + '</td></tr>';
       }).join('');
 
-      var catRows = s.byCat.map(function (c) {
-        var prevAmt = 0;
-        M.inMonth(U.shiftMonth(m, -1)).forEach(function (t) {
-          if (t.type === 'expense' && t.categoryId === c.id) prevAmt += M.personalAmount(t);
-        });
-        var diff = prevAmt ? Math.round(((c.amount - prevAmt) / prevAmt) * 100) : null;
-        return '<tr><td><div class="row" style="gap:8px"><span class="cat-dot" style="background:' + c.color + '"></span>' + U.esc(c.name) + '</div></td>' +
-          '<td class="num">' + U.money(c.amount) + '</td>' +
-          '<td class="num">' + Math.round(U.pct(c.amount, s.expense)) + '%</td>' +
-          '<td class="num">' + (prevAmt ? U.money(prevAmt) : '—') + '</td>' +
+      var prevMonth = U.shiftMonth(m, -1);
+      function catRow(c, amount, isSub, bold, toggle) {
+        var prevAmt = isSub ? M.directSpent(c.id, prevMonth) : M.spentInCategory(c.id, prevMonth);
+        var diff = prevAmt ? Math.round(((amount - prevAmt) / prevAmt) * 100) : null;
+        return '<tr' + (isSub ? ' class="sub"' : '') + '><td><div class="row" style="gap:8px' + (isSub ? ';padding-right:18px' : '') + '">' +
+          (toggle ? VH.chev(c.id, toggle.open) : '<span style="width:22px;display:inline-block"></span>') +
+          '<span class="cat-dot" style="background:' + c.color + ';opacity:' + (isSub ? '.7' : '1') + '"></span>' +
+          (bold ? '<b>' + U.esc(c.name) + '</b>' : U.esc(c.name)) + '</div></td>' +
+          '<td class="num' + (bold ? '' : ' muted') + '">' + U.money(amount) + '</td>' +
+          '<td class="num muted">' + Math.round(U.pct(amount, s.expense)) + '%</td>' +
+          '<td class="num muted">' + (prevAmt ? U.money(prevAmt) : '—') + '</td>' +
           '<td>' + (diff === null ? '<span class="muted">—</span>' : Math.abs(diff) < 1 ? '<span class="muted">زي الشهر اللي فات</span>' : '<span class="delta ' + (diff > 0 ? 'down' : 'up') + '">' + (diff > 0 ? '▲' : '▼') + ' ' + Math.abs(diff) + '%</span>') + '</td></tr>';
+      }
+      var catRows = M.rollupMain('expense', m).filter(function (r) { return r.total > 0; }).map(function (r) {
+        var kids = r.items.filter(function (i) { return i.amount > 0; });
+        var open = VH.catOpen(r.id);
+        var out = catRow(r.cat, r.total, false, true, kids.length ? { open: open } : null);
+        if (!open) return out;
+        kids.forEach(function (i) {
+          out += catRow(i.cat, i.amount, true, false);
+        });
+        if (r.own > 0 && kids.length) {
+          out += '<tr class="sub"><td><div class="row" style="padding-right:18px"><span class="muted">— على الصنف الرئيسي نفسه</span></div></td>' +
+            '<td class="num muted">' + U.money(r.own) + '</td><td class="num muted">' + Math.round(U.pct(r.own, s.expense)) + '%</td>' +
+            '<td class="num muted">' + (M.directSpent(r.id, prevMonth) ? U.money(M.directSpent(r.id, prevMonth)) : '—') + '</td><td><span class="muted">—</span></td></tr>';
+        }
+        return out;
       }).join('');
 
       var recv = M.receivables();
@@ -251,18 +326,7 @@
       if (remote && !owner) {
         var parties0 = M.db.parties || [];
         var body = '';
-        if (VH.can('add_categories')) {
-          body += '<div class="card">' + VH.cardHead('الأصناف', 'بتظهر في قائمة الصنف عند التسجيل') +
-            '<div class="card-pad"><form id="cat-form" class="row" style="gap:8px;margin-bottom:14px">' +
-            '<input class="input grow" name="name" placeholder="صنف جديد…" style="height:40px">' +
-            '<select class="select" name="kind" style="width:120px;height:40px"><option value="expense">مصروف</option><option value="income">دخل</option></select>' +
-            '<button class="btn btn-sm btn-primary" type="submit">＋ ضيف</button></form>' +
-            '<div class="row wrap" style="gap:6px">' +
-            M.db.categories.map(function (c) {
-              return '<span class="badge" style="padding:5px 10px"><span class="cat-dot" style="background:' + c.color + '"></span>' + U.esc(c.name) +
-                ' <button class="icon-btn" style="width:20px;height:20px" data-del-cat="' + c.id + '">' + U.icon('x', 11) + '</button></span>';
-            }).join('') + '</div></div></div>';
-        }
+        if (VH.can('add_categories')) { body += catsManager(); }
         if (parties0.length) {
           body += '<div class="card">' + VH.cardHead('الأطراف (مستحق عندهم)', 'أسماء محفوظة') +
             '<div class="card-pad"><div class="row wrap" style="gap:6px">' + parties0.map(function (p) {
@@ -271,7 +335,7 @@
         }
         body += appearanceCard();
         body += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-          '<div class="kv"><span class="k">الإصدار</span><span class="v">1.3</span></div>' +
+          '<div class="kv"><span class="k">الإصدار</span><span class="v">1.4</span></div>' +
           '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
           '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">Supabase (سحابي)</span></div>' +
           '<div class="help" style="margin-top:10px">الصلاحيات بتتغير من صاحب الحساب، والبيانات بتوصلك مفلترة من السيرفر.</div>' +
@@ -321,7 +385,7 @@
 
       /* ---------- عن التطبيق ---------- */
       html += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-        '<div class="kv"><span class="k">الإصدار</span><span class="v">1.3</span></div>' +
+        '<div class="kv"><span class="k">الإصدار</span><span class="v">1.4</span></div>' +
         '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
         '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">' + (isSync ? 'Supabase (سحابي)' : 'المتصفح (محلي)') + '</span></div>' +
         '<div class="help" style="margin-top:10px">التطبيق بيشتغل من الموبايل والكمبيوتر. لو عايز تنزّله على الاستضافة، الملفات كلها جاهزة في مجلد المشروع ومعاها خطوات النشر.</div>' +
@@ -351,22 +415,7 @@
         '</div></div>';
 
       /* ---------- الأصناف ---------- */
-      html += '<div class="card">' + VH.cardHead('الأصناف', 'بتظهر في قائمة الصنف عند التسجيل') +
-        '<div class="card-pad"><form id="cat-form" class="row" style="gap:8px;margin-bottom:14px">' +
-        '<input class="input grow" name="name" placeholder="صنف جديد…" style="height:40px">' +
-        '<select class="select" name="kind" style="width:120px;height:40px"><option value="expense">مصروف</option><option value="income">دخل</option></select>' +
-        '<button class="btn btn-sm btn-primary" type="submit">＋ ضيف</button></form>' +
-        '<div style="margin-bottom:12px"><div class="lbl-sm" style="margin-bottom:6px">أصناف المصاريف</div><div class="row wrap" style="gap:6px">' +
-        M.categories('expense').map(function (c) {
-          return '<span class="badge" style="padding:5px 10px"><span class="cat-dot" style="background:' + c.color + '"></span>' + U.esc(c.name) +
-            ' <button class="icon-btn" style="width:20px;height:20px" data-del-cat="' + c.id + '">' + U.icon('x', 11) + '</button></span>';
-        }).join('') + '</div></div>' +
-        '<div><div class="lbl-sm" style="margin-bottom:6px">مصادر الدخل</div><div class="row wrap" style="gap:6px">' +
-        M.categories('income').map(function (c) {
-          return '<span class="badge" style="padding:5px 10px"><span class="cat-dot" style="background:' + c.color + '"></span>' + U.esc(c.name) +
-            ' <button class="icon-btn" style="width:20px;height:20px" data-del-cat="' + c.id + '">' + U.icon('x', 11) + '</button></span>';
-        }).join('') + '</div></div>' +
-        '</div></div>';
+      html += catsManager();
 
       /* ---------- الأطراف ---------- */
       var parties = M.db.parties || [];
@@ -593,16 +642,89 @@
         }
       };
 
-      var catForm = root.querySelector('#cat-form');
-      if (catForm) catForm.onsubmit = function (e) {
+      /* ---------- الأصناف: إضافة صنف رئيسي أو بند ---------- */
+      U.on(root, 'submit', '[data-add-cat]', function (e, el) {
         e.preventDefault();
-        var fd = new FormData(catForm);
-        var name = (fd.get('name') || '').trim();
-        if (!name) { U.toast('اكتب اسم الصنف', 'err'); return; }
-        M.addCategory(name, fd.get('kind'));
-        U.toast('تم إضافة الصنف', 'ok');
+        var kind = el.getAttribute('data-add-cat');
+        var name = (el.querySelector('[name=name]').value || '').trim();
+        var parent = el.querySelector('[name=parent]').value || null;
+        if (!name) { U.toast('اكتب الاسم', 'err'); return; }
+        M.addCategory(name, kind, parent);
+        U.toast(parent ? 'تم إضافة البند' : 'تم إضافة الصنف', 'ok');
         App.render();
-      };
+      });
+
+      /* بند جديد جوه صنف */
+      U.on(root, 'click', '[data-add-item]', function (e, el) {
+        var mainId = el.getAttribute('data-add-item');
+        var main = M.category(mainId);
+        U.modal({
+          title: 'بند جديد جوه «' + (main ? main.name : '') + '»',
+          body: '<form id="item-form" class="form-grid"><div class="field span2"><label for="it-name">اسم البند</label>' +
+            '<input id="it-name" class="input" placeholder="مثال: أكل"><div class="hint">البند بيتجمع تحت الصنف الرئيسي في التقارير والميزانية.</div></div></form>',
+          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="item-form">ضيف البند</button>',
+          onMount: function (m, close) {
+            var inp = m.querySelector('#it-name');
+            setTimeout(function () { if (inp) inp.focus(); }, 70);
+            m.querySelector('#item-form').onsubmit = function (ev) {
+              ev.preventDefault();
+              var nm = (inp.value || '').trim();
+              if (!nm) { U.toast('اكتب اسم البند', 'err'); return; }
+              M.addCategory(nm, main ? main.kind : 'expense', mainId);
+              close(); U.toast('تم إضافة البند', 'ok'); App.render();
+            };
+          }
+        });
+      });
+
+      /* تعديل صنف أو بند: الاسم واللون والصنف الرئيسي */
+      U.on(root, 'click', '[data-edit-cat]', function (e, el) {
+        var c = M.category(el.getAttribute('data-edit-cat'));
+        if (!c) return;
+        var isItem = !!c.parentId;
+        var swatches = (M.PALETTE || []).map(function (col) {
+          return '<button type="button" class="swatch' + (col === c.color ? ' on' : '') + '" data-col="' + col + '" style="background:' + col + '" aria-label="' + col + '"></button>';
+        }).join('');
+        var parentOpts = '';
+        if (isItem) {
+          parentOpts = '<div class="field span2" style="margin-top:4px"><label for="ed-parent">الصنف الرئيسي</label><select id="ed-parent" class="select">' +
+            M.mainCats(c.kind).filter(function (x) { return x.id !== c.id; }).map(function (x) {
+              return '<option value="' + x.id + '"' + (x.id === c.parentId ? ' selected' : '') + '>' + U.esc(x.name) + '</option>';
+            }).join('') + '</select></div>';
+        }
+        U.modal({
+          title: 'تعديل ' + (isItem ? 'البند' : 'الصنف'),
+          body: '<form id="ed-form" class="form-grid">' +
+            '<div class="field span2"><label for="ed-name">الاسم</label><input id="ed-name" class="input" value="' + U.esc(c.name) + '"></div>' +
+            '<div class="field span2"><label>اللون</label><div class="swatches">' + swatches + '</div></div>' +
+            parentOpts +
+            '</form>',
+          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="ed-form">حفظ</button>',
+          onMount: function (m, close) {
+            var inp = m.querySelector('#ed-name');
+            var chosen = c.color;
+            m.querySelectorAll('.swatch').forEach(function (b) {
+              b.onclick = function () {
+                chosen = b.getAttribute('data-col');
+                m.querySelectorAll('.swatch').forEach(function (x) { x.classList.toggle('on', x === b); });
+              };
+            });
+            setTimeout(function () { if (inp) { inp.focus(); inp.select(); } }, 70);
+            m.querySelector('#ed-form').onsubmit = function (ev) {
+              ev.preventDefault();
+              var nm = (inp.value || '').trim();
+              if (!nm) { U.toast('اكتب الاسم', 'err'); return; }
+              var patch = { name: nm, color: chosen };
+              var psel = m.querySelector('#ed-parent');
+              if (psel) patch.parentId = psel.value;
+              M.updateCategory(c.id, patch);
+              close();
+              U.toast('تم حفظ التعديل', 'ok');
+              App.render();
+            };
+          }
+        });
+      });
 
       var partyForm = root.querySelector('#party-form');
       if (partyForm) partyForm.onsubmit = function (e) {
@@ -625,11 +747,50 @@
           .then(function (ok) { if (!ok) return; M.removeParty(id); App.render(); });
       });
 
+      /* حذف صنف أو بند — لو رئيسي وفيه بنود بنسأل: ننقلهم ولا نمسحهم معاه */
       U.on(root, 'click', '[data-del-cat]', function (e, el2) {
         var id = el2.getAttribute('data-del-cat');
         var c = M.category(id);
-        U.confirm({ title: 'حذف الصنف', danger: true, okText: 'احذف', message: 'هتحذف صنف «' + (c ? c.name : '') + '» من القائمة. الحركات القديمة مش هتتأثر.' })
-          .then(function (ok) { if (!ok) return; M.removeCategory(id); App.render(); });
+        if (!c) return;
+        var kids = M.childrenOf(id);
+        if (!kids.length) {
+          U.confirm({
+            title: 'حذف ' + (c.parentId ? 'البند' : 'الصنف'), danger: true, okText: 'احذف',
+            message: 'هتشيل «' + c.name + '» من القائمة. الحركات القديمة مش هتتأثر.'
+          }).then(function (ok) { if (!ok) return; M.removeCategory(id); U.toast('تم الحذف', 'ok'); App.render(); });
+          return;
+        }
+        var others = M.mainCats(c.kind).filter(function (m) { return m.id !== id; });
+        U.modal({
+          title: 'حذف «' + c.name + '» — جواه ' + kids.length + ' بند',
+          body: '<p style="font-size:13.5px;color:var(--ink-2);line-height:1.8">البنود اللي جواه لازم تروح مكان. اختار:</p>' +
+            (others.length
+              ? '<div class="field" style="margin-top:12px"><label for="mv-to">انقل البنود لصنف رئيسي</label>' +
+                '<select class="select" id="mv-to">' + others.map(function (m) {
+                  return '<option value="' + m.id + '">' + U.esc(m.name) + '</option>';
+                }).join('') + '</select></div>'
+              : '<div class="help" style="margin-top:10px">مفيش صنف رئيسي تاني تنقلهم عليه — لو مسحتهم مش هترجع.</div>') +
+            '<div class="help" style="margin-top:12px">في الحالتين حركاتك القديمة مش هتتأثر.</div>',
+          footer: '<button class="btn btn-ghost" data-close>إلغاء</button>' +
+            '<button class="btn btn-danger" data-del-all>امسحهم معاه</button>' +
+            (others.length ? '<button class="btn btn-primary" data-move>انقلهم واحذف</button>' : ''),
+          onMount: function (m, close) {
+            var mv = m.querySelector('[data-move]');
+            if (mv) mv.onclick = function () {
+              var to = m.querySelector('#mv-to').value;
+              close();
+              var r = M.removeCategory(id, { items: 'move', moveTo: to });
+              U.toast(r && r.moved ? 'اتنقل ' + r.moved + ' بند واتحذف الصنف' : 'تم الحذف', 'ok');
+              App.render();
+            };
+            m.querySelector('[data-del-all]').onclick = function () {
+              close();
+              var r = M.removeCategory(id, { items: 'delete' });
+              U.toast(r && r.dropped ? 'اتحذف الصنف و' + r.dropped + ' بند' : 'تم الحذف', 'ok');
+              App.render();
+            };
+          }
+        });
       });
     }
   };

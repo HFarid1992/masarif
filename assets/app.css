@@ -586,3 +586,21 @@ html[data-theme="dark"] img{filter:none}
 .nudge-s{font-size:11.5px;color:var(--ink-2);line-height:1.65;margin-top:2px}
 .nudge-actions{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:520px){.nudge-actions{width:100%}.nudge-actions .btn{flex:1}}
+
+/* ---------- أصناف على مستويين ---------- */
+.cat-main{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);margin-bottom:8px}
+.cat-main .badge{background:var(--surface)}
+.legend-sub{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11px;color:var(--ink-3);margin:2px 0 6px 0;padding-inline-start:18px}
+.legend-sub b{color:var(--ink-2);font-weight:700}
+table.tb tr.sub td{background:var(--surface-2);font-size:12.5px;padding-top:8px;padding-bottom:8px}
+table.tb tr.sub:last-child td{border-bottom:1px solid var(--line-2)}
+
+/* ---------- سهم فتح/قفل بنود الصنف ---------- */
+.chev{display:inline-grid;place-items:center;width:22px;height:22px;flex:0 0 22px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);cursor:pointer;padding:0;transition:transform .15s,background .15s,color .15s}
+.chev:hover{background:var(--brand-soft);color:var(--brand-ink);border-color:var(--brand-soft-2)}
+.chev.open{transform:rotate(180deg)}
+.badge-edit{cursor:pointer}
+.badge-edit:hover{border-color:var(--brand-soft-2)}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.swatch{width:28px;height:28px;border-radius:9px;border:2px solid transparent;cursor:pointer;padding:0}
+.swatch.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface) inset}

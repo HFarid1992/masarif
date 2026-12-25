@@ -158,6 +158,11 @@
         App.render();
         if (added.acc) { var ca = M.cashAccount(); if (ca && VH.askOpening) VH.askOpening(ca.id); }
       });
+      U.on(document.body, 'click', '[data-toggle-cat]', function (e, el) {
+        e.preventDefault();
+        if (VH.toggleCat) VH.toggleCat(el.getAttribute('data-toggle-cat'));
+        App.render();
+      });
       U.on(document.body, 'click', '[data-opening]', function (e, el) {
         e.preventDefault();
         if (VH.askOpening) VH.askOpening(el.getAttribute('data-opening'));

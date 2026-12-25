@@ -61,17 +61,27 @@
       var donutCard = '', barsCard = '';
 
       if (pExp) {
-        var cats = s.byCat.slice(0, 6);
+        var cats = M.rollupMain('expense', m).filter(function (r) { return r.total > 0; }).slice(0, 6).map(function (r) {
+          return { id: r.id, name: r.name, color: r.color, amount: r.total, items: r.items.filter(function (i) { return i.amount > 0; }) };
+        });
         donutCard = '<div class="card">' +
           VH.cardHead('المصروف على إيه؟', U.monthLabel(m), VH.can('reports') ? '<button class="btn btn-sm btn-ghost" data-goto="reports">التقارير</button>' : '') +
           '<div class="card-pad">' +
           (cats.length
             ? '<div class="donut-wrap">' + Charts.donut(cats, { centerLabel: 'مصروف الشهر' }) +
             '<div class="legend grow">' + cats.map(function (c) {
-              return '<div class="legend-item"><span class="cat-dot" style="background:' + c.color + '"></span>' +
+              var open = VH.catOpen(c.id);
+              return '<div class="legend-item">' +
+                (c.items.length ? VH.chev(c.id, open) : '<span style="width:22px;display:inline-block"></span>') +
+                '<span class="cat-dot" style="background:' + c.color + '"></span>' +
                 '<span class="lg-name">' + U.esc(c.name) + '</span>' +
                 '<span class="lg-val">' + U.money(c.amount) + '</span>' +
-                '<span class="small muted" style="width:38px;text-align:left">' + Math.round(U.pct(c.amount, s.expense)) + '%</span></div>';
+                '<span class="small muted" style="width:38px;text-align:left">' + Math.round(U.pct(c.amount, s.expense)) + '%</span></div>' +
+                (c.items.length && open
+                  ? '<div class="legend-sub">' + c.items.map(function (i) {
+                      return '<span>' + U.esc(i.name) + ' <b>' + U.money(i.amount) + '</b></span>';
+                    }).join('') + '</div>'
+                  : '');
             }).join('') + '</div></div>'
             : VH.empty({ icon: 'chart', title: 'مفيش مصاريف الشهر ده', text: 'سجّل أول حركة وهتلاقي هنا توزيع مصروفك على الفئات.' })) +
           '</div></div>';
