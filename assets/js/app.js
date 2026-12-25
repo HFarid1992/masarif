@@ -70,11 +70,12 @@
 
     /* ---------------- التشغيل ---------------- */
     boot: function () {
-      App.bind();
-      /* رابط استعادة كلمة السر: بنفتح بيه جلسة ونطلب باسورد جديد */
+      /* رابط استعادة كلمة السر أول حاجة: بنفتح بيه جلسة ونطلب باسورد جديد
+         (قبل App.bind عشان مفيش رسم ولا تنقّل على شاشات الاستعادة) */
       var rec = (window.Auth && Auth.recoveryFromUrl) ? Auth.recoveryFromUrl() : null;
       if (rec && rec.ok && window.AuthUI && AuthUI.reset) { AuthUI.reset(); return; }
       if (rec && rec.stale && window.AuthUI && AuthUI.resetStale) { AuthUI.resetStale(rec); return; }
+      App.bind();
       Auth.init().then(function (st) {
         if (st.status === 'login') { AuthUI.login({ onDone: App.boot }); return; }
         if (st.status === 'nomember') { AuthUI.noMember({ email: st.email, onDone: App.boot }); return; }
@@ -93,6 +94,7 @@
         var db = fresh ? M.empty() : r.db;
         M.init(r.ad, db);
         if (fresh && r.ad.kind === 'local') M.saveNow();
+        App.ready = true;
         AuthUI.hide();
         App.buildChrome();
         App.route();
@@ -204,6 +206,7 @@
     },
 
     route: function () {
+      if (!App.ready) return;
       var h = (location.hash || '').replace(/^#\/?/, '');
       var view = Views[h] ? h : 'dashboard';
       if (!App.allowed(view)) view = 'dashboard';
@@ -212,6 +215,7 @@
     },
 
     render: function () {
+      if (!App.ready) return;
       var v = Views[App.current];
       if (!v) return;
       App.buildSidebar();
@@ -260,6 +264,7 @@
     },
 
     buildSidebar: function () {
+      if (!App.ready) return;
       var sb = document.getElementById('sidebar');
       if (!sb) return;
       var cash = M.cashAccount();
