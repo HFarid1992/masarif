@@ -634,17 +634,17 @@
 
   /* ============================ صفحة الأصناف والأطراف ============================ */
   Views.cats = {
-    title: 'الأصناف والأطراف',
+    title: 'المصاريف والجهات',
     icon: 'grid',
-    sub: function () { return 'أصناف المصاريف ومصادر الدخل وأسماء الأطراف — كل واحد وجواه بنوده'; },
+    sub: function () { return 'المصاريف ببنودها، المحلات والأشخاص، ومصادر الدخل'; },
 
     render: function () {
       var tab = window.__catsTab;
       if (tab !== 'parties' && tab !== 'income') tab = 'cats';
       return '<div class="card" style="margin-bottom:16px"><div class="card-pad" style="padding-bottom:12px">' +
         '<div class="pill-tabs" style="gap:6px">' +
-        '<button class="chip ' + (tab === 'cats' ? 'active' : '') + '" data-catstabs="cats">' + U.icon('grid', 14) + ' الأصناف</button>' +
-        '<button class="chip ' + (tab === 'parties' ? 'active' : '') + '" data-catstabs="parties">' + U.icon('users', 14) + ' الأطراف</button>' +
+        '<button class="chip ' + (tab === 'cats' ? 'active' : '') + '" data-catstabs="cats">' + U.icon('grid', 14) + ' مصاريف</button>' +
+        '<button class="chip ' + (tab === 'parties' ? 'active' : '') + '" data-catstabs="parties">' + U.icon('users', 14) + ' الناس والمحلات</button>' +
         '<button class="chip ' + (tab === 'income' ? 'active' : '') + '" data-catstabs="income">' + U.icon('arrowDown', 14) + ' مصادر الدخل</button>' +
         '</div></div></div>' +
         '<div id="tab-cats"' + (tab === 'cats' ? '' : ' hidden') + '>' + catsManager('expense') + '</div>' +
