@@ -266,7 +266,7 @@
       var t = M.totals();
       sb.innerHTML =
         '<div class="brand">' +
-        '<div class="brand-mark">' + U.icon('chart', 22) + '</div>' +
+        '<div class="brand-mark"><img src="assets/icons/icon-192.png?v=1.17.0" alt="مصاريفي" width="22" height="22"></div>' +
         '<div class="brand-txt"><div class="brand-name">مصاريفي</div><div class="brand-sub">مصاريف ودخل بالجنيه</div></div>' +
         themeBtn() +
         '</div>' +
