@@ -595,6 +595,16 @@
     var dragging = root.querySelector('[data-cat-row="' + dragId + '"]');
       if (dragging) dragging.classList.add('dragging');
       row.classList.add('drop-hint');
+      /* تبديل حي: عدّي نص البند اللي جنبه = ينقله مكانه على طول */
+      if (!dragging || row === dragging) return;
+      var tr = row.getBoundingClientRect();
+      var sr = dragging.getBoundingClientRect();
+      var sameLine = Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height);
+      var after = sameLine ? (e.clientX < (tr.left + tr.width / 2)) : (e.clientY > (tr.top + tr.height / 2));
+      if (after) { if (row.nextElementSibling === dragging) return; }
+      else { if (row.previousElementSibling === dragging) return; }
+      if (after) row.parentNode.insertBefore(dragging, row.nextElementSibling);
+      else row.parentNode.insertBefore(dragging, row);
     });
     root.addEventListener('dragleave', function (e) {
       if (e.target.closest && e.target.closest('[data-cat-row]')) {
@@ -608,13 +618,22 @@
     var from = dragId; dragId = null;
       if (!row) { clearHints(); return; }
       e.preventDefault();
-      var targetId = row.getAttribute('data-cat-row');
-      var tr = row.getBoundingClientRect();
       var srcEl = root.querySelector('[data-cat-row="' + from + '"]');
-      var sr = srcEl ? srcEl.getBoundingClientRect() : null;
-      var sameRow = sr ? Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height) : false;
-      var after = sameRow ? (e.clientX < (tr.left + tr.width / 2)) : (e.clientY > (tr.top + tr.height / 2));
-      var moved = M.moveCategoryTo(from, targetId, after);
+      var group = row.getAttribute('data-cat-group') || (srcEl ? srcEl.getAttribute('data-cat-group') : '');
+      var ids = [];
+      if (group) {
+        ids = Array.prototype.map.call(root.querySelectorAll('[data-cat-group="' + group + '"]'), function (x) {
+          return x.getAttribute('data-cat-row');
+        });
+      }
+      var moved = ids.length ? M.setCategoryOrder(ids) : false;
+      if (!moved) {
+        var tr = row.getBoundingClientRect();
+        var sr = srcEl ? srcEl.getBoundingClientRect() : null;
+        var sameRow = sr ? Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height) : false;
+        var after = sameRow ? (e.clientX < (tr.left + tr.width / 2)) : (e.clientY > (tr.top + tr.height / 2));
+        moved = M.moveCategoryTo(from, row.getAttribute('data-cat-row'), after);
+      }
       clearHints();
       if (moved) U.toast('اتغيّر ترتيب الأصناف', 'ok');
       App.render();
