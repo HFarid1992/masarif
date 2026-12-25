@@ -100,6 +100,7 @@
         var boot = document.getElementById('boot');
         if (boot) { boot.classList.add('hide'); setTimeout(function () { if (boot.parentNode) boot.remove(); }, 320); }
         if (fresh && r.ad.kind === 'supabase') App.offerLocalImport();
+        App.watchResets();
       }).catch(function (e) {
         console.error(e);
         AuthUI.error('مش قادر أحمّل بياناتك', e.message || String(e), function () { location.reload(); });
@@ -188,6 +189,185 @@
       });
     },
 
+    /* ---------------- طلبات استعادة كلمة السر (للمالك) ----------------
+       الموظف بيعمل طلب من شاشة الدخول → المالك بيشوفه في الجرس → يوافق
+       → السيرفر بيطلع كود 6 أرقام → المالك يبعته للموظف.
+       المنع الحقيقي على القاعدة (RLS + دوال السيرفر)، مش على إخفاء الجرس.
+    */
+    resetOwner: function () {
+      return App.isRemote() && !!(window.Auth && Auth.isOwner && Auth.isOwner());
+    },
+
+    watchResets: function () {
+      if (!App.resetOwner() || App._bellTimer) return;
+      App.refreshResets();
+      App._bellTimer = setInterval(function () {
+        if (document.hidden) return;
+        App.refreshResets();
+      }, 60000);
+    },
+
+    refreshResets: function () {
+      if (!App.resetOwner() || !(window.Auth && Auth.Reset)) return Promise.resolve(null);
+      return Auth.Reset.pending().then(function (r) {
+        App._resets = r || { count: 0, items: [] };
+        App._resetReady = true;
+        App.paintBell();
+        return App._resets;
+      }).catch(function () {
+        /* الدالة لسه مش متظبطة على السيرفر: الجرس بيفضل من غير رقم، ومفيش كسر للتطبيق */
+        App._resetReady = false;
+        App._resets = { count: 0, items: [] };
+        App.paintBell();
+        return null;
+      });
+    },
+
+    paintBell: function () {
+      var dot = document.getElementById('bell-dot');
+      if (!dot) return;
+      var n = (App._resets && App._resets.count) || 0;
+      dot.textContent = n > 9 ? '9+' : String(n);
+      dot.hidden = n < 1;
+    },
+
+    waitLabel: function (mins) {
+      var m = Number(mins);
+      if (!isFinite(m) || m < 1) return 'مستني من دلوقتي';
+      /* جمع عربي بسيط: 1 مفرد، 2 مثنى، 3-10 جمع، 11+ مفرد */
+      function plural(n, one, two, few, many) {
+        if (n === 1) return one;
+        if (n === 2) return two;
+        if (n >= 3 && n <= 10) return n + ' ' + few;
+        return n + ' ' + many;
+      }
+      if (m < 60) return 'مستني من ' + plural(m, 'دقيقة', 'دقيقتين', 'دقايق', 'دقيقة');
+      var h = Math.floor(m / 60);
+      if (h < 24) return 'مستني من ' + plural(h, 'ساعة', 'ساعتين', 'ساعات', 'ساعة');
+      var d = Math.floor(h / 24);
+      return 'مستني من ' + plural(d, 'يوم', 'يومين', 'أيام', 'يوم');
+    },
+
+    resetSheet: function () {
+      if (!App.resetOwner()) return;
+      Auth.Reset.pending().then(function (r) {
+        App._resets = r || { count: 0, items: [] };
+        App._resetReady = true;
+        App.paintBell();
+        App.renderResets(App._resets);
+      }).catch(function (e) {
+        U.modal({
+          title: 'طلبات استعادة كلمة السر',
+          body: '<div class="help">' + U.esc((e && e.message) || 'مش قادر أجيب الطلبات دلوقتي.') + '</div>' +
+            '<div class="help" style="margin-top:8px">لو ده أول مرة، شغّل ملف <b>supabase/schema-password-reset.sql</b> من SQL Editor.</div>'
+        });
+      });
+    },
+
+    renderResets: function (data) {
+      var items = (data && data.items) || [];
+      var open = items.filter(function (x) { return x.status === 'pending' || x.status === 'approved'; });
+      var done = items.filter(function (x) { return x.status === 'used'; });
+
+      var row = function (x) {
+        var pending = x.status === 'pending';
+        return '<div class="rst-row">' +
+          '<div class="rst-main">' +
+          '<div class="rst-mail" dir="ltr">' + U.esc(x.email) + '</div>' +
+          '<div class="rst-sub">' + (pending ? App.waitLabel(x.waiting_minutes) : 'موافق عليه — الكود معاك') +
+          (x.attempts ? ' · ' + x.attempts + ' محاولة غلط' : '') + '</div>' +
+          '</div>' +
+          '<div class="rst-actions">' +
+          '<button class="btn btn-sm btn-primary" data-approve="' + U.esc(x.id) + '">' + (pending ? 'موافق' : 'كود جديد') + '</button>' +
+          '<button class="btn btn-sm btn-ghost" data-cancel="' + U.esc(x.id) + '">إلغاء</button>' +
+          '</div></div>';
+      };
+
+      var body = '';
+      if (!open.length) {
+        body += '<div class="rst-empty">مفيش طلبات مستنية دلوقتي.</div>';
+      } else {
+        body += '<div class="rst-list">' + open.map(row).join('') + '</div>';
+      }
+      if (done.length) {
+        body += '<div class="rst-done-head">اتغيّرت الأيام اللي فاتت</div>' +
+          done.map(function (x) {
+            return '<div class="rst-row done"><div class="rst-main"><div class="rst-mail" dir="ltr">' + U.esc(x.email) + '</div>' +
+              '<div class="rst-sub">اتغيّر الباسورد</div></div><span class="badge inc">تم</span></div>';
+          }).join('');
+      }
+      body += '<div class="help" style="margin-top:14px">الموظف بيدخل الكود مع الباسورد الجديد. الكود 6 أرقام، صالح 60 دقيقة، وبيشتغل مرة واحدة — ولو ضاع اعمل «كود جديد».</div>';
+
+      var close = U.modal({
+        title: 'طلبات استعادة كلمة السر',
+        body: body,
+        onMount: function (m) {
+          m.addEventListener('click', function (e) {
+            var ap = e.target.closest ? e.target.closest('[data-approve]') : null;
+            if (ap) {
+              e.preventDefault();
+              ap.disabled = true;
+              Auth.Reset.approve(ap.getAttribute('data-approve')).then(function (res) {
+                close();
+                App.showCode(res);
+                App.refreshResets();
+              }).catch(function (er) {
+                ap.disabled = false;
+                U.toast((er && er.message) || 'مش قادر أوافق', 'err');
+              });
+              return;
+            }
+            var cn = e.target.closest ? e.target.closest('[data-cancel]') : null;
+            if (cn) {
+              e.preventDefault();
+              cn.disabled = true;
+              Auth.Reset.cancel(cn.getAttribute('data-cancel')).then(function () {
+                close();
+                U.toast('الطلب اتلغى', 'ok');
+                App.refreshResets();
+              }).catch(function (er) {
+                cn.disabled = false;
+                U.toast((er && er.message) || 'مش قادر ألغي', 'err');
+              });
+            }
+          });
+        }
+      });
+    },
+
+    showCode: function (res) {
+      var code = String((res && res.code) || '');
+      U.modal({
+        title: 'الكود جاهز',
+        body: '<div class="rst-code" dir="ltr">' + U.esc(code) + '</div>' +
+          '<div class="help" style="text-align:center;margin-top:4px">ابعته لـ <b dir="ltr">' + U.esc((res && res.email) || '') + '</b> — صالح 60 دقيقة وبيشتغل مرة واحدة.</div>' +
+          '<div class="help" style="text-align:center;margin-top:10px;color:var(--warn-ink)">الكود بيظهر هنا مرة واحدة بس. لو قفلت النافذة، اعمل «كود جديد» من نفس الطلب.</div>',
+        footer: '<button class="btn btn-ghost" data-close>قفل</button><button class="btn btn-primary" data-copy>انسخ الكود</button>',
+        onMount: function (m, close) {
+          var cp = m.querySelector('[data-copy]');
+          if (cp) cp.onclick = function () {
+            App.copyText(code);
+            U.toast('اتنسخ — ابعته للموظف', 'ok');
+          };
+        }
+      });
+    },
+
+    copyText: function (t) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t); return true; }
+      } catch (e) {}
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = t; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e2) {}
+      return false;
+    },
+
     signOut: function () {
       U.confirm({
         title: 'تسجيل الخروج', okText: 'اخرج',
@@ -266,7 +446,7 @@
       var t = M.totals();
       sb.innerHTML =
         '<div class="brand">' +
-        '<div class="brand-mark"><img src="assets/icons/icon-192.png?v=1.17.0" alt="مصاريفي" width="22" height="22"></div>' +
+        '<div class="brand-mark"><img src="assets/icons/icon-192.png?v=1.18.0" alt="مصاريفي" width="22" height="22"></div>' +
         '<div class="brand-txt"><div class="brand-name">مصاريفي</div><div class="brand-sub">مصاريف ودخل بالجنيه</div></div>' +
         themeBtn() +
         '</div>' +
@@ -299,14 +479,22 @@
           '<button class="mn-btn" data-m="1" aria-label="الشهر التالي">' + U.icon('chevronLeft', 16) + '</button>' +
           '</div>' : '') +
         (App.current !== 'add' && App.can('add_txn') ? '<button class="btn btn-primary" data-quick-add>' + U.icon('plus', 17) + ' حركة جديدة</button>' : '') +
+        (App.resetOwner() ? '<button class="icon-btn bell-btn" data-resets title="طلبات استعادة كلمة السر" aria-label="طلبات استعادة كلمة السر">' +
+          U.icon('bell', 18) + '<span class="bell-dot" id="bell-dot" hidden>0</span></button>' : '') +
         themeBtn('theme-btn-top') +
         '</div>';
+
+      if (App.resetOwner()) App.paintBell();
 
       if (!tb._bound) {
         tb._bound = true;
         U.on(tb, 'click', '[data-m]', function (e, el) {
           M.state.month = U.shiftMonth(M.state.month, U.num(el.getAttribute('data-m')));
           App.render();
+        });
+        U.on(tb, 'click', '[data-resets]', function (e, el) {
+          e.preventDefault();
+          App.resetSheet();
         });
 
       }

@@ -13,6 +13,9 @@
     if (boot) { boot.classList.add('hide'); setTimeout(function () { if (boot.parentNode) boot.remove(); }, 320); }
     var app = document.getElementById('app');
     if (app) app.hidden = true;
+    /* الزرار العائم بتاع التطبيق مايطفش على شاشات الدخول (شريط التنقل جوه #app المخفي أصلاً) */
+    var fab = document.getElementById('fab');
+    if (fab) fab.remove();
     root.hidden = false;
     root.innerHTML = '<div class="auth-wrap"><div class="auth-card">' + inner + '</div>' +
       '<div class="auth-foot">بياناتك محفوظة على قاعدة بياناتك الخاصة — محدش يشوفها غير الحسابات اللي تضيفها.</div></div>';
@@ -21,7 +24,7 @@
 
   function brand(sub) {
     return '<div class="auth-brand">' +
-      '<div class="brand-mark"><img src="assets/icons/icon-192.png?v=1.17.0" alt="مصاريفي" width="24" height="24"></div>' +
+      '<div class="brand-mark"><img src="assets/icons/icon-192.png?v=1.18.0" alt="مصاريفي" width="24" height="24"></div>' +
       '<div class="brand-txt"><div class="brand-name">مصاريفي</div><div class="brand-sub">' + U.esc(sub || 'مصاريف ودخل بالجنيه') + '</div></div>' +
       ((window.Theme && window.Theme.buttonHtml) ? window.Theme.buttonHtml() : '') +
       '</div>';
@@ -142,25 +145,32 @@
     if (first && !first.value) setTimeout(function () { first.focus(); }, 60);
   }
 
-  /* ============================ نسيت كلمة السر ============================ */
-  /* نفس الرد سواء الإيميل موجود أو لأ — ومفيش أي تفصيل بيقول إنه موجود */
+  /* ============================ نسيت كلمة السر ============================
+     من غير إيميل: الموظف بيعمل طلب → المالك بيوافق من جوه التطبيق →
+     بيطلع كود 6 أرقام يبعتهوله → الموظف يدخل الكود ويعمل باسورد جديد.
+  */
   function showForgot(email) {
-    var cool = Number(localStorage.getItem('masarif.recover.at') || 0);
-    var left = Math.max(0, Math.ceil((cool + 60000 - Date.now()) / 1000));
+    var cool = Number(localStorage.getItem('masarif.resetreq.at') || 0);
+    var left = Math.max(0, Math.ceil((cool + 30000 - Date.now()) / 1000));
     shell(
       brand('استعادة كلمة السر') +
       '<h2 class="auth-h">نسيت كلمة السر؟</h2>' +
-      '<p class="auth-p">اكتب إيميل حسابك، وهنبعتلك لينك تحدّد منه باسورد جديد.</p>' +
+      '<p class="auth-p">اكتب إيميل حسابك، وهيوصل طلب لصاحب الحساب يوافق عليه، وبعدها يديك كود تدخل بيه وتعمل باسورد جديد.</p>' +
       '<div class="auth-err" id="auth-err" hidden></div>' +
       '<form id="forgot-form">' +
       '<div class="field"><label for="f-email">الإيميل</label>' +
       '<input class="input" id="f-email" type="email" dir="ltr" inputmode="email" autocomplete="username" placeholder="you@example.com" value="' + U.esc(email || '') + '"></div>' +
-      '<button class="btn btn-primary auth-btn" type="submit" id="forgot-go"' + (left > 0 ? ' disabled' : '') + '>' + (left > 0 ? 'استنى ' + left + ' ثانية' : 'ابعت لينك الاستعادة') + '</button>' +
+      '<button class="btn btn-primary auth-btn" type="submit" id="forgot-go"' + (left > 0 ? ' disabled' : '') + '>' + (left > 0 ? 'استنى ' + left + ' ثانية' : 'ابعت الطلب للمالك') + '</button>' +
       '</form>' +
+      '<div class="auth-switch"><button type="button" class="link-btn" id="forgot-have">عندي كود من المالك</button></div>' +
       '<div class="auth-switch"><button type="button" class="link-btn" id="forgot-back">رجوع لتسجيل الدخول</button></div>'
     );
     var form = root.querySelector('#forgot-form');
     root.querySelector('#forgot-back').onclick = function () { showLogin({ email: email }); };
+    root.querySelector('#forgot-have').onclick = function () {
+      var em = (root.querySelector('#f-email').value || '').trim();
+      showRedeem(em);
+    };
     form.onsubmit = function (e) {
       e.preventDefault();
       var em = (root.querySelector('#f-email').value || '').trim();
@@ -168,27 +178,107 @@
       var btn = root.querySelector('#forgot-go');
       btn.disabled = true;
       btn.innerHTML = '<span class="spin"></span> بنبعت…';
-      Auth.recover(em).then(function () {
-        localStorage.setItem('masarif.recover.at', String(Date.now()));
-        try { localStorage.setItem('masarif.recover.email', em); } catch (e) {}
-        shell(
-          brand('استعادة كلمة السر') +
-          '<h2 class="auth-h">شوف إيميلك</h2>' +
-          '<p class="auth-p">لو الإيميل ده متسجل عندنا، هتلاقي رسالة فيها لينك تحدّد منه باسورد جديد. اللينك صالح لمدة محدودة.</p>' +
-          '<div class="help" style="margin:10px 0 14px">مفيش رسالة؟ شوف الـ Spam، أو جرّب تاني بعد دقيقة.</div>' +
-          '<button class="btn btn-primary auth-btn" id="forgot-done">تمام</button>'
-        );
-        root.querySelector('#forgot-done').onclick = function () { showLogin({ email: em }); };
+      Auth.Reset.request(em).then(function () {
+        try { localStorage.setItem('masarif.resetreq.at', String(Date.now())); } catch (e2) {}
+        showRequestSent(em);
       }).catch(function (er) {
-        /* حتى لو حصل خطأ في الإرسال، الرد واحد — من غير ما نقول الإيميل موجود ولا لأ */
-        busy(false);
-        errBox(er && er.message ? 'مش قادر أبعت دلوقتي — جرّب تاني بعد شوية.' : 'مش قادر أبعت دلوقتي — جرّب تاني بعد شوية.');
         btn.disabled = false;
-        btn.textContent = 'ابعت لينك الاستعادة';
+        btn.textContent = 'ابعت الطلب للمالك';
+        errBox(er && er.message ? er.message : 'مش قادر أبعت الطلب — جرّب تاني.');
       });
     };
     var f = root.querySelector('#f-email');
     if (f && !f.value) setTimeout(function () { f.focus(); }, 60);
+  }
+
+  /* الطلب راح — الخطوة اللي بعدها: كود من المالك */
+  function showRequestSent(email) {
+    shell(
+      brand('استعادة كلمة السر') +
+      '<div class="auth-ico ok">' + U.icon('check', 22) + '</div>' +
+      '<h2 class="auth-h">الطلب راح لصاحب الحساب</h2>' +
+      '<p class="auth-p">صاحب الحساب هيشوف الطلب جوه التطبيق ويوافق عليه، وبعدها يديك كود 6 أرقام. الطلب بيفضل موجود لحد ما تخلص.</p>' +
+      '<div class="help" style="margin:8px 0 14px">لو الإيميل <b dir="ltr">' + U.esc(email) + '</b> مش مسجّل عند صاحب الحساب، مفيش طلب هيتعمل.</div>' +
+      '<button class="btn btn-primary auth-btn" id="sent-have">معايا الكود</button>' +
+      '<div class="auth-switch"><button type="button" class="link-btn" id="sent-back">رجوع لتسجيل الدخول</button></div>'
+    );
+    root.querySelector('#sent-have').onclick = function () { showRedeem(email); };
+    root.querySelector('#sent-back').onclick = function () { showLogin({ email: email }); };
+  }
+
+  /* شاشة الكود + الباسورد الجديد */
+  function showRedeem(email, note) {
+    shell(
+      brand('استعادة كلمة السر') +
+      '<h2 class="auth-h">الكود والباسورد الجديد</h2>' +
+      '<p class="auth-p">اكتب الكود اللي بعتهولك صاحب الحساب، وبعده الباسورد الجديد.</p>' +
+      '<div class="auth-err" id="auth-err" hidden></div>' +
+      (note ? '<div class="auth-note">' + U.esc(note) + '</div>' : '') +
+      '<form id="redeem-form" novalidate>' +
+      '<div class="field"><label for="d-email">الإيميل</label>' +
+      '<input class="input" id="d-email" type="email" dir="ltr" inputmode="email" autocomplete="username" placeholder="you@example.com" value="' + U.esc(email || '') + '"></div>' +
+      '<div class="field" style="margin-top:12px"><label for="d-code">الكود (6 أرقام)</label>' +
+      '<input class="input code-input" id="d-code" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div>' +
+      '<div class="field" style="margin-top:12px"><label for="d-pass">الباسورد الجديد</label>' +
+      '<input class="input" id="d-pass" type="password" dir="ltr" autocomplete="new-password" placeholder="••••••••"></div>' +
+      '<div class="field" style="margin-top:12px"><label for="d-pass2">تأكيد الباسورد</label>' +
+      '<input class="input" id="d-pass2" type="password" dir="ltr" autocomplete="new-password" placeholder="••••••••"></div>' +
+      '<div class="help" id="d-hint" style="margin:8px 0 0">6 حروف أو أرقام على الأقل.</div>' +
+      '<button class="btn btn-primary auth-btn" type="submit" id="redeem-go">حفظ الباسورد الجديد</button>' +
+      '</form>' +
+      '<div class="auth-switch"><button type="button" class="link-btn" id="redeem-again">محتاج كود جديد؟ اطلب تاني</button></div>' +
+      '<div class="auth-switch"><button type="button" class="link-btn" id="redeem-back">رجوع لتسجيل الدخول</button></div>'
+    );
+
+    var form = root.querySelector('#redeem-form');
+    var codeEl = root.querySelector('#d-code');
+    var hint = root.querySelector('#d-hint');
+    codeEl.oninput = function () {
+      codeEl.value = String(codeEl.value || '').replace(/\D/g, '').slice(0, 6);
+    };
+    root.querySelector('#redeem-again').onclick = function () {
+      var em = (root.querySelector('#d-email').value || '').trim();
+      showForgot(em);
+    };
+    root.querySelector('#redeem-back').onclick = function () {
+      showLogin({ email: (root.querySelector('#d-email').value || '').trim() });
+    };
+
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      errBox('');
+      var em = (root.querySelector('#d-email').value || '').trim();
+      var code = String(codeEl.value || '').replace(/\D/g, '');
+      var a = root.querySelector('#d-pass').value || '';
+      var b2 = root.querySelector('#d-pass2').value || '';
+      if (!em || em.indexOf('@') < 1) { errBox('اكتب إيميل صحيح.'); return; }
+      if (code.length !== 6) { errBox('الكود 6 أرقام.'); return; }
+      if (a.length < 6) { errBox('الباسورد لازم 6 حروف أو أرقام على الأقل.'); return; }
+      if (a !== b2) { errBox('الباسورد مش زي التأكيد.'); return; }
+
+      var btn = root.querySelector('#redeem-go');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spin"></span> بنحفظ…';
+      hint.textContent = '';
+      Auth.Reset.redeem(em, code, a).then(function () {
+        shell(
+          brand('تم') +
+          '<div class="auth-ico ok">' + U.icon('check', 22) + '</div>' +
+          '<h2 class="auth-h">الباسورد اتغيّر</h2>' +
+          '<p class="auth-p">تقدر تدخل دلوقتي بالباسورد الجديد على <b dir="ltr">' + U.esc(em) + '</b>.</p>' +
+          '<button class="btn btn-primary auth-btn" id="redeem-done">ادخل على حسابي</button>'
+        );
+        root.querySelector('#redeem-done').onclick = function () { showLogin({ email: em }); };
+      }).catch(function (er) {
+        btn.disabled = false;
+        btn.textContent = 'حفظ الباسورد الجديد';
+        errBox(er && er.message ? er.message : 'مش قادر أغيّر الباسورد — جرّب تاني.');
+        if (er && (er.code === 'expired' || er.code === 'locked' || er.code === 'no_request')) {
+          hint.textContent = 'اطلب كود جديد من صاحب الحساب.';
+        }
+      });
+    };
+    setTimeout(function () { if (!root.querySelector('#d-email').value) root.querySelector('#d-email').focus(); else codeEl.focus(); }, 60);
   }
 
   /* شاشة تحديد باسورد جديد — بتيجي من لينك الاستعادة */
@@ -283,6 +373,7 @@
       '<h2 class="auth-h">إنت مسجّل، بس حسابك مش متضاف على التطبيق</h2>' +
       '<p class="auth-p">داخل بإيميل <b dir="ltr">' + U.esc(email) + '</b>.</p>' +
       '<div class="auth-err" id="auth-err" hidden></div>' +
+      '<p class="auth-p">الحساب بيتفعّل لما صاحب الحساب يوافق ويضيف إيميلك من الإعدادات ← المستخدمون.</p>' +
       '<p class="auth-p">لو إنت صاحب البيانات: اضغط الزرار ده مرة واحدة عشان تبقى المالك (بيشتغل بس لو مفيش مالك متسجل).</p>' +
       '<button class="btn btn-primary auth-btn" id="auth-claim">خلّي حسابي مالك التطبيق</button>' +
       '<details class="auth-details"><summary>أو من Supabase SQL Editor</summary>' +
@@ -325,5 +416,5 @@
     if (app) app.hidden = false;
   }
 
-  window.AuthUI = { login: showLogin, noMember: showNoMember, forgot: showForgot, reset: showReset, resetStale: showResetStale, error: showError, hide: hide };
+  window.AuthUI = { login: showLogin, noMember: showNoMember, forgot: showForgot, sent: showRequestSent, redeem: showRedeem, reset: showReset, resetStale: showResetStale, error: showError, hide: hide };
 })();
