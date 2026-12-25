@@ -302,7 +302,7 @@
     buildFab: function () {
       var old = document.getElementById('fab');
       if (old) old.remove();
-      if (!App.can('add_txn') || App.current === 'add') return;
+      if (!App.can('add_txn') || App.current === 'add' || App.current === 'settings') return;
       var b = document.createElement('button');
       b.id = 'fab';
       b.className = 'fab-add';
