@@ -813,7 +813,7 @@
         return '<div class="grid g-2"><div class="stack">' + html + '</div><div class="stack">' + body + '</div></div>';
       }
 
-      html += '<div class="stack" style="max-width:820px">';
+      html += '<div class="stack settings-sheet" style="max-width:820px">';
       /* ---------- البيانات والنسخ ---------- */
       html += '<div class="card">' + VH.cardHead('البيانات والنسخ الاحتياطي', 'صدّر نسخة قبل أي تغيير كبير') +
         '<div class="card-pad">' +
