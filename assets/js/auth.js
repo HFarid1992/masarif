@@ -165,29 +165,6 @@
     return tokenCall('recover', body);
   }
 
-  /* المالك يحدد باسورد مستخدم مباشرة — عن طريق Edge Function على السيرفر
-     (مفتاح service_role بيفضل هناك؛ الواجهة مبعتش أي سر) */
-  function ownerSetPassword(email, newPass) {
-    var b = base();
-    if (!b.url) return Promise.reject(new Error('مفيش اتصال بالسحابة.'));
-    if (String(newPass || '').length < 8) return Promise.reject(new Error('الباسورد لازم ٨ حروف على الأقل.'));
-    return jfetch(b.url + '/functions/v1/set-password', {
-      method: 'POST',
-      headers: headers(),
-      body: JSON.stringify({ email: String(email || '').trim().toLowerCase(), password: String(newPass) })
-    }).then(function (r) {
-      if (r && r.ok) return true;
-      var code = r && r.error;
-      var msg = code === 'forbidden' ? 'مش مسموح — المالك بس هو اللي بيغيّر الباسورد.'
-        : code === 'owner_protected' ? 'باسورد صاحب الحساب بيتغير من حسابه هو.'
-        : code === 'weak_password' ? 'الباسورد لازم ٨ حروف على الأقل.'
-        : code === 'no_auth_user' ? 'المستخدم ده لسه معملش حساب دخول.'
-        : code === 'use_self_change' ? 'باسوردك انت بيتغير من «تغيير الباسورد».'
-        : 'مش قادر أغيّر الباسورد.';
-      var e2 = new Error(msg); e2.code = code; throw e2;
-    });
-  }
-
   /* إرسال رابط إعادة تعيين الباسورد لإيميل (المستخدم هو اللي بيحط الباسورد الجديد) */
   function sendReset(email) {
     return recover(email);
@@ -411,7 +388,6 @@
     recover: recover,
     updatePassword: updatePassword,
     sendReset: sendReset,
-    ownerSetPassword: ownerSetPassword,
     recoveryFromUrl: recoveryFromUrl,
     whoami: whoami,
     signOut: signOut,

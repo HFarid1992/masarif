@@ -1103,28 +1103,12 @@
 
         U.on(root, 'click', '[data-chpw-member]', function (e, el2) {
           var em2 = el2.getAttribute('data-chpw-member');
-          U.modal({
-            title: 'تحديد باسورد لـ «' + em2 + '»',
-            body: '<form id="setpw-form" class="form-grid">' +
-              '<div class="field span2"><label for="setpw-a">الباسورد الجديد</label>' +
-              '<input class="input" id="setpw-a" type="password" dir="ltr" autocomplete="new-password" placeholder="٨ حروف أو أكتر"></div>' +
-              '<div class="field span2"><label for="setpw-b">تأكيد الباسورد</label>' +
-              '<input class="input" id="setpw-b" type="password" dir="ltr" autocomplete="new-password"></div>' +
-              '<div class="field span2"><div class="hint">هيتغيّر على طول من غير إيميل. المستخدم هيدخل بالباسورد الجديد ده.</div></div>' +
-              '</form>',
-            footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="setpw-form">حدّد الباسورد</button>',
-            onMount: function (m, close) {
-              m.querySelector('#setpw-form').onsubmit = function (ev) {
-                ev.preventDefault();
-                var a = (m.querySelector('#setpw-a').value || ''), b2 = (m.querySelector('#setpw-b').value || '');
-                if (a.length < 8) { U.toast('الباسورد لازم ٨ حروف على الأقل', 'err'); return; }
-                if (a !== b2) { U.toast('الباسوردين مش زي بعض', 'err'); return; }
-                Auth.ownerSetPassword(em2, a).then(function () {
-                  close(); U.toast('اتحدد الباسورد', 'ok');
-                }).catch(function (er) { U.toast(er.message || 'مش قادر أحدد الباسورد', 'err'); });
-              };
-            }
-          });
+          U.confirm({ title: 'تغيير الباسورد', okText: 'ابعت الرابط', message: 'هنبعت لـ «' + em2 + '» رابط يغيّر بيه باسورده بنفسه. محدش بيقدر يحدد باسورد حد تاني — ولا المالك.' })
+            .then(function (ok) {
+              if (!ok) return;
+              Auth.sendReset(em2).then(function () { U.toast('اتبعت رابط إعادة التعيين', 'ok'); })
+                .catch(function (er) { U.toast(er.message || 'مش قادر أبعت الرابط', 'err'); });
+            });
         });
 
         U.on(root, 'click', '[data-toggle-member]', function (e, el2) {
