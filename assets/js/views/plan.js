@@ -28,7 +28,7 @@
         '<span class="cat-dot" style="background:' + m.color + '"></span>' +
         '<b style="font-size:13.5px">' + U.esc(m.name) + '</b>' +
         (kids.length ? '<span class="badge soft">' + kids.length + ' بند</span>' : '') + '</div>' +
-        (canEdit ? '<div class="row" style="gap:2px">' + moveBtns(m, sib, false) +
+        (canEdit ? '<div class="row" style="gap:2px">' +
           '<button type="button" class="btn btn-sm btn-ghost" data-add-item="' + m.id + '">＋ بند</button>' +
           '<button type="button" class="icon-btn" data-edit-cat="' + m.id + '" title="تعديل الاسم واللون">' + U.icon('edit', 15) + '</button>' +
           '<button type="button" class="icon-btn" data-del-cat="' + m.id + '" title="حذف">' + U.icon('trash', 15) + '</button></div>' : '') +
@@ -36,7 +36,7 @@
         (kids.length
           ? '<div class="row wrap" style="gap:6px;margin:8px 14px 0 0">' + kids.map(function (k) {
               return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px"' + (canEdit ? ' data-edit-cat="' + k.id + '" data-cat-row="' + k.id + '" data-cat-group="item|' + k.parentId + '" data-drag="' + k.id + '" draggable="true" title="اضغط للتعديل · اسحب للترتيب"' : '') + '><span class="cat-dot" style="background:' + M.catColor(k) + '"></span>' + U.esc(k.name) +
-                (canEdit ? ' ' + moveBtns(k, kids, true) +
+                (canEdit ? ' ' +
                   '<button type="button" class="icon-btn" style="width:18px;height:18px" data-edit-cat="' + k.id + '" title="تعديل">' + U.icon('edit', 11) + '</button>' +
                   '<button type="button" class="icon-btn" style="width:18px;height:18px" data-del-cat="' + k.id + '" title="حذف">' + U.icon('x', 11) + '</button>' : '') +
                 '</span>';
@@ -347,6 +347,8 @@
     U.on(root, 'click', '[data-edit-cat]', function (e, el) {
       /* ضغطة على سهم الترتيب أو زرار الحذف جوه الصف مش معناها «عدّل» */
       if (e.target && e.target.closest && e.target.closest('[data-cat-move],[data-del-cat]')) return;
+      /* لو كان سحب فعلي، مش بنفتح التعديل */
+      if (Date.now() < suppressClickUntil) return;
     var c = M.category(el.getAttribute('data-edit-cat'));
       if (!c) return;
     var isItem = !!c.parentId;
@@ -487,6 +489,54 @@
     });
 
     /* ترتيب الأصناف: فوق/تحت (بيشتغل باللمس كمان) */
+    /* السحب بالإيد: ماوس على الديسكتوب ولمس على الموبايل — بيسيب ترتيب محفوظ */
+    var drag = null;
+    var suppressClickUntil = 0;
+    root.addEventListener('pointerdown', function (e) {
+      if (!VH.can('add_categories')) return;
+      var t = e.target.closest ? e.target.closest('[data-del-cat]') : null;
+      if (t) return;                                   /* زرار الحذف مش مقبض سحب */
+      var h = e.target.closest ? e.target.closest('[data-drag]') : null;
+      if (!h) return;
+      drag = { id: h.getAttribute('data-drag'), x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId };
+    });
+    root.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      if (!drag.moved) {
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if ((dx * dx + dy * dy) < 64) return;          /* أقل من 8px = كليك */
+        drag.moved = true;
+      }
+      try { e.preventDefault(); } catch (err) {}
+      var row = root.querySelector('[data-cat-row="' + drag.id + '"]');
+      if (row) row.classList.add('dragging');
+      var under = document.elementFromPoint(e.clientX, e.clientY);
+      var over = under && under.closest ? under.closest('[data-cat-row]') : null;
+      clearHints();
+      if (over && over.getAttribute('data-cat-row') !== drag.id &&
+          sameGroup(M.category(drag.id), M.category(over.getAttribute('data-cat-row')))) {
+        over.classList.add('drop-hint');
+      }
+    });
+    function endDrag(e) {
+      if (!drag) return;
+      var d = drag; drag = null;
+      clearHints();
+      if (!d.moved) return;                            /* كليك عادي — التعديل هيتصرف من معالجه */
+      suppressClickUntil = Date.now() + 600;
+      var under = document.elementFromPoint(e.clientX, e.clientY);
+      var over = under && under.closest ? under.closest('[data-cat-row]') : null;
+      if (!over) return;
+      var targetId = over.getAttribute('data-cat-row');
+      if (targetId === d.id) return;
+      if (M.moveCategoryBefore(d.id, targetId)) {
+        U.toast('اتغيّر الترتيب', 'ok');
+        App.render();
+      }
+    }
+    root.addEventListener('pointerup', endDrag);
+    root.addEventListener('pointercancel', function () { drag = null; clearHints(); });
+
     U.on(root, 'click', '[data-cat-move]', function (e, el) {
     e.preventDefault(); e.stopPropagation();
     var id = el.getAttribute('data-cat-id');

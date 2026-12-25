@@ -650,7 +650,7 @@ table.tb tr.sub:last-child td{border-bottom:1px solid var(--line-2)}
 .chev{display:inline-grid;place-items:center;width:22px;height:22px;flex:0 0 22px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);cursor:pointer;padding:0;transition:transform .15s,background .15s,color .15s}
 .chev:hover{background:var(--brand-soft);color:var(--brand-ink);border-color:var(--brand-soft-2)}
 .chev.open{transform:rotate(180deg)}
-.badge-edit{cursor:pointer}
+.badge-edit{touch-action:none;cursor:pointer}
 .badge-edit:hover{border-color:var(--brand-soft-2)}
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
 .swatch{width:28px;height:28px;border-radius:9px;border:2px solid transparent;cursor:pointer;padding:0}
