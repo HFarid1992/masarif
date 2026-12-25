@@ -644,7 +644,7 @@
       return '<div class="card" style="margin-bottom:16px"><div class="card-pad" style="padding-bottom:12px">' +
         '<div class="pill-tabs" style="gap:6px">' +
         '<button class="chip ' + (tab === 'cats' ? 'active' : '') + '" data-catstabs="cats">' + U.icon('grid', 14) + ' مصاريف</button>' +
-        '<button class="chip ' + (tab === 'parties' ? 'active' : '') + '" data-catstabs="parties">' + U.icon('users', 14) + ' الناس والمحلات</button>' +
+        '<button class="chip ' + (tab === 'parties' ? 'active' : '') + '" data-catstabs="parties">' + U.icon('users', 14) + ' سلف</button>' +
         '<button class="chip ' + (tab === 'income' ? 'active' : '') + '" data-catstabs="income">' + U.icon('arrowDown', 14) + ' مصادر الدخل</button>' +
         '</div></div></div>' +
         '<div id="tab-cats"' + (tab === 'cats' ? '' : ' hidden') + '>' + catsManager('expense') + '</div>' +
