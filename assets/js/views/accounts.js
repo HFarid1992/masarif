@@ -3,7 +3,7 @@
   'use strict';
   var U = window.U, M = window.M, VH = window.VH, Views = window.Views = window.Views || {};
 
-  var KIND_LABEL = { bank: 'حساب بنكي', cash: 'خزنة كاش', wallet: 'محفظة' };
+  var KIND_LABEL = { bank: 'حسابات بنكية', cash: 'الخزنة', wallet: 'محافظ إلكترونية' };
   var KIND_ICON = { bank: 'bank', cash: 'cash', wallet: 'phone' };
 
   /* ============================ الحسابات ============================ */
@@ -18,8 +18,8 @@
       var ro = !VH.can('edit_accounts');
       var html = '<div class="grid kpis" style="margin-bottom:16px">' +
         VH.kpi({ label: 'الخزنة (كاش)', value: cash ? M.accountBalance(cash.id) : 0, icon: 'cash', cls: 'dark', hint: '<span>بيتخصم منها كل مصروف كاش</span>' }) +
-        VH.kpi({ label: 'الحسابات البنكية', value: t.banks, icon: 'bank', hint: '<span>' + M.db.accounts.filter(function (a) { return a.kind === 'bank'; }).length + ' حساب</span>' }) +
-        VH.kpi({ label: 'المحافظ', value: t.wallets, icon: 'phone', hint: '<span>' + M.db.accounts.filter(function (a) { return a.kind === 'wallet'; }).length + ' محفظة</span>' }) +
+        VH.kpi({ label: 'حسابات بنكية', value: t.banks, icon: 'bank', hint: '<span>' + M.db.accounts.filter(function (a) { return a.kind === 'bank'; }).length + ' حساب</span>' }) +
+        VH.kpi({ label: 'محافظ إلكترونية', value: t.wallets, icon: 'phone', hint: '<span>' + M.db.accounts.filter(function (a) { return a.kind === 'wallet'; }).length + ' محفظة</span>' }) +
         VH.kpi({ label: 'إجمالي الفلوس', value: t.accountsTotal, icon: 'wallet', hint: '<span>قبل خصم مستحقات الكروت</span>' }) +
         '</div>';
 

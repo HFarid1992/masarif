@@ -650,9 +650,9 @@
         '<select class="select" id="f-src-type" style="min-width:140px">' +
         '<option value="all"' + (f.srcType === 'all' || !f.srcType ? ' selected' : '') + '>كل الأنواع</option>' +
         (M.db.accounts.some(function (a) { return a.kind === 'cash'; }) ? '<option value="cash"' + (f.srcType === 'cash' ? ' selected' : '') + '>الخزنة</option>' : '') +
-        (M.db.accounts.some(function (a) { return a.kind === 'bank'; }) ? '<option value="bank"' + (f.srcType === 'bank' ? ' selected' : '') + '>حسابات</option>' : '') +
-        (M.db.accounts.some(function (a) { return a.kind === 'wallet'; }) ? '<option value="wallet"' + (f.srcType === 'wallet' ? ' selected' : '') + '>محافظ</option>' : '') +
-        (M.db.cards.length ? '<option value="card"' + (f.srcType === 'card' ? ' selected' : '') + '>كروت</option>' : '') +
+        (M.db.accounts.some(function (a) { return a.kind === 'bank'; }) ? '<option value="bank"' + (f.srcType === 'bank' ? ' selected' : '') + '>حسابات بنكية</option>' : '') +
+        (M.db.accounts.some(function (a) { return a.kind === 'wallet'; }) ? '<option value="wallet"' + (f.srcType === 'wallet' ? ' selected' : '') + '>محافظ إلكترونية</option>' : '') +
+        (M.db.cards.length ? '<option value="card"' + (f.srcType === 'card' ? ' selected' : '') + '>كريدت كارد</option>' : '') +
         '</select>' +
         '<select class="select" id="f-src" style="min-width:150px">' + (function () {
           var t = f.srcType || 'all', out = '<option value="all">الكل</option>';

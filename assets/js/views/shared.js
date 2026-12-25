@@ -258,9 +258,9 @@
       var out = [];
       var accs = M.db.accounts || [];
       if (accs.some(function (a) { return a.kind === 'cash'; })) out.push({ key: 'cash', label: 'الخزنة' });
-      if (accs.some(function (a) { return a.kind === 'bank'; })) out.push({ key: 'bank', label: 'حسابات' });
-      if (accs.some(function (a) { return a.kind === 'wallet'; })) out.push({ key: 'wallet', label: 'محافظ' });
-      if ((M.db.cards || []).length) out.push({ key: 'card', label: 'كروت' });
+      if (accs.some(function (a) { return a.kind === 'bank'; })) out.push({ key: 'bank', label: 'حسابات بنكية' });
+      if (accs.some(function (a) { return a.kind === 'wallet'; })) out.push({ key: 'wallet', label: 'محافظ إلكترونية' });
+      if ((M.db.cards || []).length) out.push({ key: 'card', label: 'كريدت كارد' });
       return out;
     },
     /* نوع أي قيمة مختارة: acc:<id> / card:<id> / <id> */
@@ -305,7 +305,7 @@
         });
         out += '</optgroup>';
       }
-      [['bank', 'حسابات'], ['wallet', 'محافظ']].forEach(function (g) {
+      [['bank', 'حسابات بنكية'], ['wallet', 'محافظ إلكترونية']].forEach(function (g) {
         var list = M.db.accounts.filter(function (a) { return a.kind === g[0]; });
         if (!list.length) return;
         out += '<optgroup label="' + g[1] + '">';
@@ -315,7 +315,7 @@
         out += '</optgroup>';
       });
       if (M.db.cards.length) {
-        out += '<optgroup label="الكروت">';
+        out += '<optgroup label="كريدت كارد">';
         M.db.cards.forEach(function (c) {
           out += '<option value="card:' + c.id + '"' + (selected === 'card:' + c.id ? ' selected' : '') + '>' + U.esc(c.name) + ' — متاح ' + U.money(M.cardAvailable(c.id)) + '</option>';
         });

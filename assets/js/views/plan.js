@@ -773,6 +773,25 @@
     }
   };
 
+  /* أقسام صفحة الإعدادات — الترتيب اللي المستخدم وافق عليه */
+  var SETTINGS_SECS = [
+    { key: 'data', name: 'البيانات والنسخ الاحتياطي', desc: 'تصدير واستيراد ومسح', icon: 'download' },
+    { key: 'security', name: 'الأمان والقفل التلقائي', desc: 'قفل تلقائي وباسورد', icon: 'lock' },
+    { key: 'sync', name: 'التخزين والمزامنة', desc: 'الجهاز أو Supabase', icon: 'transfer' },
+    { key: 'users', name: 'المستخدمون والصلاحيات', desc: 'مين يفتح التطبيق', icon: 'users' },
+    { key: 'about', name: 'عن التطبيق', desc: 'الإصدار والتفاصيل', icon: 'info' }
+  ];
+  function settingsGrid(order, secMap) {
+    var tiles = SETTINGS_SECS.filter(function (x) { return secMap[x.key] != null; }).map(function (x) {
+      var wide = x.key === 'about' ? ' wide' : '';
+      return '<button type="button" class="stile' + wide + '" data-sec="' + x.key + '">' +
+        '<span class="st-ico">' + U.icon(x.icon, 18) + '</span>' +
+        '<span class="st-nm">' + U.esc(x.name) + '</span>' +
+        '<span class="st-ds">' + U.esc(x.desc) + '</span></button>';
+    }).join('');
+    return '<div class="setgrid">' + tiles + '</div>';
+  }
+
   Views.settings = {
     title: 'الإعدادات',
     icon: 'settings',
@@ -804,9 +823,9 @@
         return '<div class="grid g-2"><div class="stack">' + html + '</div><div class="stack">' + body + '</div></div>';
       }
 
-      html += '<div class="stack settings-sheet" style="max-width:820px">';
+      html += '';
       /* ---------- البيانات والنسخ ---------- */
-      html += '<div class="card">' + VH.cardHead('البيانات والنسخ الاحتياطي', 'صدّر نسخة قبل أي تغيير كبير') +
+      html += '\u0001data\u0001' + '<div class="card">' + VH.cardHead('البيانات والنسخ الاحتياطي', 'صدّر نسخة قبل أي تغيير كبير') +
         '<div class="card-pad">' +
         (remote ? '' : '<div class="field" style="margin-bottom:14px"><label for="dev-name">اسم الجهاز (بيظهر في السجل)</label><input class="input" id="dev-name" value="' + U.esc(M.deviceName()) + '"><div class="hint">مثلاً: لابتوب البيت، أو الموبايل.</div></div>') +
         '<div class="setting-row"><div><div class="s-t">تصدير نسخة (JSON)</div><div class="s-s">ملف فيه كل حساباتك وكروتك وحركاتك — تقدر تحميه بباسورد.</div></div>' +
@@ -828,7 +847,7 @@
       /* ---------- القفل التلقائي عند الخمول ---------- */
       var idleCfg = (window.Idle ? Idle.get() : { enabled: true, minutes: 30 });
       var idleOk = !!(window.Idle && Idle.usable());
-      html += '<div class="card">' + VH.cardHead('القفل التلقائي', idleOk ? (idleCfg.enabled ? 'مفعّل' : 'متوقف') : 'محتاج حساب مسجّل') +
+      html += '\u0001security\u0001' + '<div class="card">' + VH.cardHead('القفل التلقائي', idleOk ? (idleCfg.enabled ? 'مفعّل' : 'متوقف') : 'محتاج حساب مسجّل') +
         '<div class="card-pad">' +
         (idleOk
           ? '<div class="setting-row"><div><div class="s-t">اقفل التطبيق لوحدي بعد فترة خمول</div>' +
@@ -844,13 +863,13 @@
         '</div></div>';
 
       /* ---------- عن التطبيق (صفحة لوحدها) ---------- */
-      html += '<div class="card"><div class="card-pad"><div class="setting-row" style="border-bottom:0"><div><div class="s-t">عن التطبيق</div>' +
+      html += '\u0001about\u0001' + '<div class="card"><div class="card-pad"><div class="setting-row" style="border-bottom:0"><div><div class="s-t">عن التطبيق</div>' +
         '<div class="s-s">الإصدار ' + U.esc(App.version()) + ' · تاريخ الإصدار ' + U.esc((window.APP_VERSION || {}).released || '—') + '</div></div>' +
         '<button class="btn btn-sm" data-goto="about">افتح</button></div></div></div>';
 
       /* ---------- التخزين والمزامنة ---------- */
       if (remote) {
-        html += '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: متزامن') +
+        html += '\u0001sync\u0001' + '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: متزامن') +
           '<div class="card-pad">' +
           '<div class="setting-row"><div><div class="s-t">متزامن مع Supabase</div>' +
           '<div class="s-s">بياناتك على قاعدة بياناتك، وبتتزامن على كل الأجهزة اللي تدخل بنفس الحساب.</div></div>' +
@@ -861,7 +880,7 @@
           '<div class="help" style="margin-top:10px">لو فصلت، التطبيق هيرجع يخزّن على الجهاز ده بس (بياناتك على السحابة مش بتتمسح).</div>' +
           '</div></div>';
       } else {
-        html += '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: على الجهاز') +
+        html += '\u0001sync\u0001' + '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: على الجهاز') +
           '<div class="card-pad">' +
           '<div class="setting-row"><div><div class="s-t">محفوظ على الجهاز</div>' +
           '<div class="s-s">البيانات محفوظة في المتصفح على الجهاز ده بس. عشان تشوفها من الموبايل كمان وتبقى عليها يوزر، وصّل Supabase.</div></div>' +
@@ -874,8 +893,13 @@
       }
 
       /* ---------- المستخدمون ---------- */
+      if (!remote) {
+        html += '\u0001users\u0001' + '<div class="card">' + VH.cardHead('المستخدمون والصلاحيات', 'بيتظبطوا لما توصل Supabase') +
+          '<div class="card-pad"><div class="help">عشان تضيف مستخدمين وتحدد كل واحد يشوف إيه، لازم تكون متزامن مع Supabase. دلوقتي بياناتك على الجهاز ده بس، ومفيش مستخدمين تانيين.</div>' +
+          '<div class="row" style="margin-top:12px"><button class="btn btn-sm" data-goto-sec="sync">افتح التخزين والمزامنة</button></div></div></div>';
+      }
       if (remote) {
-        html += '<div class="card">' + VH.cardHead('المستخدمون', 'اللي يقدروا يفتحوا التطبيق — وكل واحد بيشوف إيه') +
+        html += '\u0001users\u0001' + '<div class="card">' + VH.cardHead('المستخدمون', 'اللي يقدروا يفتحوا التطبيق — وكل واحد بيشوف إيه') +
           '<div class="card-pad">' +
           '<div id="members-list"><div class="help">بنجيب القائمة…</div></div>' +
           '<form id="member-form" class="row" style="gap:8px;margin-top:14px">' +
@@ -885,8 +909,22 @@
           '</div></div>';
       }
 
-      html += '</div>';
-      return html;
+      /* ---------- تقسيم الأقسام: شبكة مربعات، وكل مربع يفتح قسمه ---------- */
+      var bits = html.split('\u0001');
+      var secMap = {}, secOrder = [];
+      for (var bi = 1; bi < bits.length; bi += 2) {
+        secMap[bits[bi]] = bits[bi + 1] || '';
+        secOrder.push(bits[bi]);
+      }
+      var cur = M.state.settingsSec || '';
+      if (cur && secMap[cur]) {
+        var label = SETTINGS_SECS.filter(function (x) { return x.key === cur; })[0];
+        return '<div class="stack" style="max-width:820px">' +
+          '<button class="btn btn-sm btn-ghost" data-sec-back style="align-self:flex-start">‹ الإعدادات</button>' +
+          '<div class="card settings-single">' + (secMap[cur] || '') + '</div>' +
+          '</div>';
+      }
+      return settingsGrid(secOrder, secMap);
     },
 
     mount: function (root) {
@@ -894,6 +932,18 @@
       var owner = !remote || Auth.isOwner();
 
       U.on(root, 'click', '[data-goto]', function (e, el) { App.go(el.getAttribute('data-goto')); });
+      U.on(root, 'click', '[data-sec]', function (e, el) {
+        M.state.settingsSec = el.getAttribute('data-sec');
+        App.render();
+      });
+      U.on(root, 'click', '[data-goto-sec]', function (e, el) {
+        M.state.settingsSec = el.getAttribute('data-goto-sec');
+        App.render();
+      });
+      U.on(root, 'click', '[data-sec-back]', function (e, el) {
+        M.state.settingsSec = '';
+        App.render();
+      });
 
       /* المظهر */
       /* القفل التلقائي */
