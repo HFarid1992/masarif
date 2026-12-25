@@ -1,0 +1,90 @@
+/* صفحة السجل: كل حركة اتعملت في التطبيق */
+(function () {
+  'use strict';
+  var U = window.U, M = window.M, VH = window.VH, Views = window.Views = window.Views || {};
+
+  var KIND_LABEL = { txn: 'حركة', setup: 'إعداد', data: 'بيانات' };
+  var KIND_ICON = { txn: 'receipt', setup: 'settings', data: 'save' };
+
+  var state = { kind: 'all', q: '' };
+
+  function dayKey(iso) { return String(iso || '').slice(0, 10); }
+  function dayLabel(k) {
+    var today = U.todayISO();
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    var yk = y.toISOString().slice(0, 10);
+    if (k === today) return 'النهاردة';
+    if (k === yk) return 'امبارح';
+    return U.fmtDate(k);
+  }
+  function timeOf(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h >= 12 ? 'م' : 'ص';
+    var hh = h % 12; if (hh === 0) hh = 12;
+    return hh + ':' + (m < 10 ? '0' + m : m) + ' ' + ap;
+  }
+
+  Views.log = {
+    title: 'السجل',
+    icon: 'clock',
+    sub: function () { return 'كل حركة اتعملت في التطبيق — امتى ومن مين'; },
+
+    render: function () {
+      var all = (M.db.log || []).slice();
+      var list = all.filter(function (e) {
+        if (state.kind !== 'all' && e.kind !== state.kind) return false;
+        if (state.q) {
+          var hay = ((e.summary || '') + ' ' + (e.action || '') + ' ' + (e.by || '')).toLowerCase();
+          if (hay.indexOf(state.q.toLowerCase()) === -1) return false;
+        }
+        return true;
+      }).slice(0, 400);
+
+      var groups = {}, order = [];
+      list.forEach(function (e) {
+        var k = dayKey(e.at);
+        if (!groups[k]) { groups[k] = []; order.push(k); }
+        groups[k].push(e);
+      });
+
+      var chips = [['all', 'الكل'], ['txn', 'حركات'], ['setup', 'إعدادات'], ['data', 'بيانات']];
+
+      var body = order.map(function (k) {
+        return '<div class="lbl-sm" style="margin:14px 0 6px">' + U.esc(dayLabel(k)) + '</div>' +
+          '<div class="list">' + groups[k].map(function (e) {
+            return '<div class="list-row">' +
+              '<div class="list-ico" style="background:var(--brand-soft);color:var(--brand)">' + U.icon(KIND_ICON[e.kind] || 'clock', 16) + '</div>' +
+              '<div class="list-main"><div class="list-t">' + U.esc(e.action || '') + ' ' + U.esc(e.summary || '') + '</div>' +
+              '<div class="list-s">' + U.esc(timeOf(e.at)) + ' · ' + U.esc(e.by || 'أنا') + ' · ' + U.esc(KIND_LABEL[e.kind] || '') + '</div></div>' +
+              '</div>';
+          }).join('') + '</div>';
+      }).join('');
+
+      return '<div class="card"><div class="card-pad">' +
+        '<div class="filters"><div class="pill-tabs">' + chips.map(function (c) {
+          return '<button class="chip ' + (state.kind === c[0] ? 'active' : '') + '" data-lkind="' + c[0] + '">' + c[1] + '</button>';
+        }).join('') + '</div>' +
+        '<div class="search"><span>' + U.icon('search', 16) + '</span><input class="input" id="l-q" placeholder="دوّر في السجل…" value="' + U.esc(state.q) + '"></div>' +
+        '</div>' +
+        (list.length ? body : VH.empty({ icon: 'clock', title: 'السجل فاضي', text: 'أي حركة أو تغيير تعمله هيتسجل هنا بوقته.' })) +
+        '<div class="help" style="margin-top:14px">السجل بيسجل الحركات والإعدادات وأي تغيير على البيانات. بيفضل محفوظ مع نسختك الاحتياطية.</div>' +
+        '</div></div>';
+    },
+
+    mount: function (root) {
+      U.on(root, 'click', '[data-lkind]', function (e, el) {
+        state.kind = el.getAttribute('data-lkind');
+        App.render();
+      });
+      var q = root.querySelector('#l-q');
+      if (q) q.addEventListener('input', U.debounce(function () {
+        state.q = q.value.trim();
+        App.render();
+        var nq = document.querySelector('#l-q');
+        if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
+      }, 260));
+    }
+  };
+})();

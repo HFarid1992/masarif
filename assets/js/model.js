@@ -1,0 +1,657 @@
+/* الموديل: البيانات، الحسابات، والتعديلات */
+(function () {
+  'use strict';
+
+  var U = window.U;
+
+  var PALETTE = ['#0e7c6b', '#3c7dd9', '#d98b3a', '#a15fb0', '#d95f6a', '#4aa3a3', '#8a8f3c', '#6b7a8f', '#c26b9a', '#5b8c5a', '#9c7a4a', '#4f6bd8'];
+
+  /* ============================ البيانات التجريبية ============================ */
+  function seed() {
+    var today = new Date();
+    var Y = today.getFullYear(), Mo = today.getMonth(), TD = today.getDate();
+
+    function day(off, d) {
+      var last = new Date(Y, Mo - off + 1, 0).getDate();
+      var dt = new Date(Y, Mo - off, Math.min(d, last));
+      return U.isoOf(dt);
+    }
+    function keep(off, d) { return !(off === 0 && d > TD); }
+
+    var accounts = [
+      { id: 'acc-cash', name: 'خزنة الكاش', bank: '—', kind: 'cash', opening: 5000, color: '#0e7c6b', note: 'فلوس الكاش اللي معاك' },
+      { id: 'acc-nbe', name: 'حساب البنك الأهلي', bank: 'البنك الأهلي المصري', kind: 'bank', opening: 42000, color: '#3c7dd9', note: 'حساب جاري — الراتب بينزل هنا' },
+      { id: 'acc-bmisr', name: 'حساب بنك مصر', bank: 'بنك مصر', kind: 'bank', opening: 68500, color: '#4aa3a3', note: 'حساب توفير' },
+      { id: 'acc-cib', name: 'حساب CIB', bank: 'CIB', kind: 'bank', opening: 31200, color: '#6b7a8f', note: 'حساب جاري' },
+      { id: 'acc-wallet', name: 'فودافون كاش', bank: 'Vodafone', kind: 'wallet', opening: 2350, color: '#d95f6a', note: 'محفظة موبايل' }
+    ];
+
+    var cards = [
+      {
+        id: 'card-nbe', name: 'فيزا الأهلي', bank: 'البنك الأهلي المصري', limit: 60000,
+        statementDay: 25, dueDay: 10, minPercent: 5, color: '#3c7dd9',
+        installments: [{ id: 'inst-1', label: 'لابتوب', monthly: 1250, monthsLeft: 8 }]
+      },
+      {
+        id: 'card-cib', name: 'ماستر CIB', bank: 'CIB', limit: 45000,
+        statementDay: 28, dueDay: 15, minPercent: 5, color: '#6b7a8f',
+        installments: [{ id: 'inst-2', label: 'موبايل', monthly: 900, monthsLeft: 4 }]
+      },
+      {
+        id: 'card-bmisr', name: 'كارت بنك مصر', bank: 'بنك مصر', limit: 25000,
+        statementDay: 5, dueDay: 20, minPercent: 5, color: '#4aa3a3',
+        installments: []
+      }
+    ];
+
+    var cats = [
+      ['cat-food', 'أكل وشرب', 'expense', 4500],
+      ['cat-trans', 'مواصلات وبنزين', 'expense', 1500],
+      ['cat-bills', 'فواتير (كهربا ونت)', 'expense', 1800],
+      ['cat-rent', 'إيجار', 'expense', 6500],
+      ['cat-health', 'صحة', 'expense', 800],
+      ['cat-clothes', 'ملابس', 'expense', 1200],
+      ['cat-fun', 'ترفيه وخروجات', 'expense', 900],
+      ['cat-home', 'مستلزمات منزل', 'expense', 700],
+      ['cat-gift', 'هدايا', 'expense', 500],
+      ['cat-edu', 'تعليم وكورسات', 'expense', 600],
+      ['cat-other', 'أخرى', 'expense', 500],
+      ['inc-salary', 'راتب', 'income', 0],
+      ['inc-free', 'شغل حر', 'income', 0],
+      ['inc-other', 'دخل آخر', 'income', 0]
+    ].map(function (c, i) {
+      return { id: c[0], name: c[1], kind: c[2], color: PALETTE[i % PALETTE.length] };
+    });
+
+    var budgets = cats.filter(function (c) { return c.kind === 'expense'; }).map(function (c, i) {
+      var map = { 'cat-food': 4500, 'cat-trans': 1500, 'cat-bills': 1800, 'cat-rent': 6500, 'cat-health': 800, 'cat-clothes': 1200, 'cat-fun': 900, 'cat-home': 700, 'cat-gift': 500, 'cat-edu': 600, 'cat-other': 500 };
+      return { categoryId: c.id, amount: map[c.id] || 0 };
+    });
+
+    var txns = [];
+    function add(off, d, t) {
+      if (!keep(off, d)) return;
+      t.id = 'txn-' + off + '-' + d + '-' + txns.length + '-' + Math.random().toString(36).slice(2, 6);
+      t.date = day(off, d);
+      t.qty = t.qty || 1;
+      t.unitPrice = t.unitPrice || t.amount;
+      t.createdAt = t.date;
+      txns.push(t);
+    }
+
+    var FACTOR = { 5: 1.08, 4: 0.92, 3: 1.15, 2: 0.86, 1: 1.07, 0: 1 };
+    function amt(v, off) { return Math.max(1, Math.round(v * (FACTOR[off] || 1) / 5) * 5); }
+
+    [5, 4, 3, 2, 1, 0].forEach(function (off) {
+      var A = function (v) { return amt(v, off); };
+      add(off, 1, { type: 'income', categoryId: 'inc-salary', note: 'راتب الشهر', amount: 28000, accountId: 'acc-nbe', payKind: 'account' });
+      add(off, 2, { type: 'expense', categoryId: 'cat-rent', note: 'إيجار الشقة', amount: 6500, accountId: 'acc-nbe', payKind: 'account' });
+      add(off, 3, { type: 'expense', categoryId: 'cat-food', note: 'سوبر ماركت', amount: A(640), accountId: 'acc-cash', payKind: 'account' });
+      add(off, 4, { type: 'expense', categoryId: 'cat-trans', note: 'بنزين', amount: A(600), cardId: 'card-nbe', payKind: 'card' });
+      add(off, 5, { type: 'expense', categoryId: 'cat-bills', note: 'اشتراك النت', amount: 400, cardId: 'card-cib', payKind: 'card' });
+      add(off, 6, { type: 'expense', categoryId: 'cat-bills', note: 'فاتورة الموبايل', amount: 250, accountId: 'acc-wallet', payKind: 'account' });
+      add(off, 7, { type: 'expense', categoryId: 'cat-fun', note: 'عشا بره', amount: A(320), cardId: 'card-nbe', payKind: 'card' });
+      add(off, 8, { type: 'expense', categoryId: 'cat-bills', note: 'فاتورة الكهربا', amount: A(380), accountId: 'acc-nbe', payKind: 'account' });
+      add(off, 9, { type: 'expense', categoryId: 'cat-food', note: 'خضار وفاكهة', amount: A(415), accountId: 'acc-cash', payKind: 'account' });
+      add(off, 10, { type: 'transfer', note: 'سحب كاش من البنك', amount: 5000, accountId: 'acc-nbe', toAccountId: 'acc-cash' });
+      add(off, 11, { type: 'expense', categoryId: 'cat-health', note: 'دوا من الصيدلية', amount: A(260), accountId: 'acc-cash', payKind: 'account' });
+      add(off, 11, { type: 'cardpay', note: 'سداد جزء من فيزا الأهلي', amount: 1500, accountId: 'acc-nbe', toCardId: 'card-nbe' });
+      add(off, 12, { type: 'expense', categoryId: 'cat-clothes', note: 'هدوم', amount: A(950), cardId: 'card-cib', payKind: 'card' });
+      add(off, 16, { type: 'expense', categoryId: 'cat-food', note: 'سوبر ماركت الشهر', amount: A(720), cardId: 'card-nbe', payKind: 'card' });
+      add(off, 18, { type: 'expense', categoryId: 'cat-trans', note: 'بنزين وتاكسي', amount: A(550), accountId: 'acc-cash', payKind: 'account' });
+      add(off, 19, { type: 'expense', categoryId: 'cat-fun', note: 'سينما', amount: A(300), cardId: 'card-nbe', payKind: 'card' });
+      add(off, 20, { type: 'expense', categoryId: 'cat-home', note: 'مستلزمات تنظيف', amount: A(430), accountId: 'acc-cash', payKind: 'account' });
+      add(off, 21, { type: 'expense', categoryId: 'cat-food', note: 'مطعم', amount: A(480), accountId: 'acc-cash', payKind: 'account' });
+      add(off, 22, { type: 'expense', categoryId: 'cat-edu', note: 'كورس أونلاين', amount: A(350), cardId: 'card-bmisr', payKind: 'card' });
+      add(off, 23, { type: 'expense', categoryId: 'cat-food', note: 'بقالة', amount: A(380), accountId: 'acc-cash', payKind: 'account' });
+      if (off % 2 === 0) add(off, 12, { type: 'income', categoryId: 'inc-free', note: 'شغل تصميم', amount: off === 0 ? 4500 : 5500, accountId: 'acc-cib', payKind: 'account' });
+      if (off >= 1) add(off, 14, { type: 'expense', categoryId: 'cat-other', note: 'تليفون لصاحبي أحمد', amount: 3000, cardId: 'card-cib', payKind: 'card', thirdParty: { name: 'أحمد', owed: 3000, collected: off === 1 ? 1000 : 0 } });
+      if (off >= 2) add(off, 24, { type: 'expense', categoryId: 'cat-gift', note: 'هدية عيد ميلاد', amount: A(400), accountId: 'acc-cash', payKind: 'account' });
+      if (off === 3) add(off, 15, { type: 'income', categoryId: 'inc-other', note: 'إيجار شقة قديمة', amount: 3000, accountId: 'acc-bmisr', payKind: 'account' });
+    });
+
+    txns.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+
+    return {
+      version: 1,
+      createdAt: new Date().toISOString(),
+      demo: true,
+      settings: { currency: 'EGP', locale: 'ar-EG' },
+      accounts: accounts,
+      cards: cards,
+      parties: [{ id: 'party-1', name: 'أحمد' }],
+      categories: cats,
+      budgets: budgets,
+      transactions: txns
+    };
+  }
+
+  function emptyDb() {
+    return {
+      version: 1,
+      createdAt: new Date().toISOString(),
+      demo: false,
+      settings: { currency: 'EGP', locale: 'ar-EG' },
+      accounts: [
+        { id: U.uid('acc'), name: 'خزنة الكاش', bank: '—', kind: 'cash', opening: 0, color: '#0e7c6b', note: '' }
+      ],
+      cards: [],
+      parties: [],
+      categories: [
+        { id: U.uid('cat'), name: 'أكل وشرب', kind: 'expense', color: PALETTE[0] },
+        { id: U.uid('cat'), name: 'مواصلات', kind: 'expense', color: PALETTE[1] },
+        { id: U.uid('cat'), name: 'فواتير', kind: 'expense', color: PALETTE[2] },
+        { id: U.uid('cat'), name: 'أخرى', kind: 'expense', color: PALETTE[3] },
+        { id: U.uid('cat'), name: 'راتب', kind: 'income', color: PALETTE[5] },
+        { id: U.uid('cat'), name: 'دخل آخر', kind: 'income', color: PALETTE[6] }
+      ],
+      budgets: [],
+      transactions: []
+    };
+  }
+
+  /* ============================ الموديل ============================ */
+  var M = {
+    db: null,
+    adapter: null,
+    state: { month: U.thisMonth(), txFilter: { type: 'all', src: 'all', q: '' }, editingId: null },
+    PALETTE: PALETTE,
+
+    init: function (adapter, db) {
+      M.adapter = adapter;
+      M.db = normalize(db);
+      M.state.month = U.thisMonth();
+    },
+
+    seed: seed,
+    empty: emptyDb,
+
+    /* ---------- الصلاحية ---------- */
+    /* المالك بيعدّل كل حاجة. العضو صلاحياته مفصّلة، والمنع الحقيقي على
+       قاعدة البيانات: كل عملية بتروح للسيرفر وبيتراجع عليها هناك. */
+    canWrite: function () {
+      return !(window.Auth && Auth.canEdit) || Auth.canEdit();
+    },
+    can: function (what) {
+      return !(window.Auth && Auth.can) || Auth.can(what);
+    },
+    isMember: function () {
+      return !!(window.Auth && Auth.configured && Auth.configured() && !Auth.isOwner());
+    },
+    ops: [],
+    op: function (o) { if (M.isMember()) M.ops.push(o); },
+    flushOps: function () {
+      if (!M.isMember()) return Promise.resolve(false);
+      if (M._flushing) { M._again = true; return M._flushing; }
+      if (!M.ops.length) return Promise.resolve(true);
+      var batch = M.ops.slice();
+      M.ops = [];
+      var rowId = Store.config().rowId;
+      M._flushing = Auth.applyOps(rowId, batch).then(function (data) {
+        if (data) M.db = normalize(data);
+        M._flushing = null;
+        document.dispatchEvent(new CustomEvent('db:saved', { detail: { at: new Date() } }));
+        if (M._again) { M._again = false; return M.flushOps(); }
+        if (M.ops.length) return M.flushOps();
+        return true;
+      }).catch(function (e) {
+        M._flushing = null;
+        M.ops = [];
+        U.toast(e.message || 'مش مسموح بالعملية دي.', 'err');
+        return M.reload();
+      });
+      return M._flushing;
+    },
+    reload: function () {
+      if (!M.adapter) return Promise.resolve(false);
+      return M.adapter.load().then(function (db) {
+        M.db = normalize(db);
+        if (window.App && App.render) App.render();
+        return true;
+      });
+    },
+    denied: function (msg) {
+      U.toast(msg || 'حسابك للاطلاع فقط — مفيش تعديل.', 'err');
+      return null;
+    },
+    actorName: function () {
+      var em = (window.Auth && Auth.email) ? Auth.email() : '';
+      return em || M.deviceName();
+    },
+
+    /* ---------- حفظ ---------- */
+    persist: U.debounce(function () {
+      if (!M.canWrite()) return;
+      M.saveNow();
+    }, 220),
+    saveNow: function () {
+      if (!M.adapter) return Promise.resolve(false);
+      if (M.isMember()) return M.flushOps();
+      if (!M.canWrite()) return Promise.resolve(false);
+      var payload = JSON.parse(JSON.stringify(M.db));
+      return M.adapter.save(payload).then(function () {
+        document.dispatchEvent(new CustomEvent('db:saved', { detail: { at: new Date() } }));
+        return true;
+      }).catch(function (e) {
+        U.toast('مشكلة في الحفظ: ' + (e.message || e), 'err');
+        return false;
+      });
+    },
+
+    /* ---------- السجل ---------- */
+    deviceName: function () {
+      try { return localStorage.getItem('masarif.device') || 'أنا'; } catch (e) { return 'أنا'; }
+    },
+    setDeviceName: function (n) {
+      try { localStorage.setItem('masarif.device', n || 'أنا'); } catch (e) {}
+    },
+    log: function (kind, action, summary) {
+      if (!M.canWrite()) return;
+      if (M.isMember()) return;   // السجل بيتكتب على السيرفر مع كل عملية
+      M.db.log = M.db.log || [];
+      M.db.log.unshift({
+        id: U.uid('log'), at: new Date().toISOString(),
+        kind: kind || 'txn', action: action || '', summary: summary || '', by: M.actorName()
+      });
+      if (M.db.log.length > 3000) M.db.log.length = 3000;
+      M.persist();
+    },
+    txnSummary: function (t) {
+      var label = { expense: 'مصروف', income: 'دخل', loan: 'سلفة', transfer: 'تحويل', cardpay: 'سداد كارت', collect: 'تحصيل' }[t.type] || t.type;
+      var s = label + ' ' + U.money(t.amount);
+      if (t.note) s += ' — ' + t.note;
+      if (t.thirdParty && t.thirdParty.name) s += ' (' + t.thirdParty.name + ')';
+      return s;
+    },
+
+    /* ---------- بحث ---------- */
+    account: function (id) { return M.db.accounts.filter(function (a) { return a.id === id; })[0] || null; },
+    card: function (id) { return M.db.cards.filter(function (c) { return c.id === id; })[0] || null; },
+    category: function (id) { return M.db.categories.filter(function (c) { return c.id === id; })[0] || null; },
+    categories: function (kind) {
+      return M.db.categories.filter(function (c) { return !kind || c.kind === kind; });
+    },
+    cashAccount: function () {
+      return M.db.accounts.filter(function (a) { return a.kind === 'cash'; })[0] || M.db.accounts[0] || null;
+    },
+    txn: function (id) { return M.db.transactions.filter(function (t) { return t.id === id; })[0] || null; },
+
+    /* ---------- الأرصدة ---------- */
+    accountBalance: function (id) {
+      var a = M.account(id);
+      if (!a) return 0;
+      var b = U.num(a.opening);
+      M.db.transactions.forEach(function (t) {
+        var amt = U.num(t.amount);
+        if (t.type === 'income' && t.accountId === id) b += amt;
+        else if (t.type === 'collect' && t.accountId === id) b += amt;
+        else if (t.type === 'expense' && t.payKind === 'account' && t.accountId === id) b -= amt;
+        else if (t.type === 'loan' && t.accountId === id) b -= amt;
+        else if (t.type === 'transfer') {
+          if (t.accountId === id) b -= amt;
+          if (t.toAccountId === id) b += amt;
+        } else if (t.type === 'cardpay' && t.accountId === id) b -= amt;
+      });
+      return b;
+    },
+    cardUsed: function (id) {
+      var used = 0;
+      M.db.transactions.forEach(function (t) {
+        if (t.type === 'expense' && t.payKind === 'card' && t.cardId === id) used += U.num(t.amount);
+        else if (t.type === 'cardpay' && t.toCardId === id) used -= U.num(t.amount);
+      });
+      return Math.max(0, used);
+    },
+    cardAvailable: function (id) {
+      var c = M.card(id);
+      return c ? Math.max(0, U.num(c.limit) - M.cardUsed(id)) : 0;
+    },
+    cardMinPayment: function (id) {
+      var c = M.card(id);
+      if (!c) return 0;
+      return Math.round(M.cardUsed(id) * (U.num(c.minPercent) || 5) / 100);
+    },
+    cardInstallmentsMonthly: function (id) {
+      var c = M.card(id);
+      if (!c || !c.installments) return 0;
+      return U.sum(c.installments, function (i) { return i.monthly; });
+    },
+
+    /* ---------- الحركات ---------- */
+    personalAmount: function (t) {
+      if (t.type !== 'expense') return 0;
+      var owed = t.thirdParty ? U.num(t.thirdParty.owed) : 0;
+      return Math.max(0, U.num(t.amount) - owed);
+    },
+    txnSourceName: function (t) {
+      if (t.type === 'transfer') {
+        var f = M.account(t.accountId), to = M.account(t.toAccountId);
+        return (f ? f.name : '؟') + ' ← ' + (to ? to.name : '؟');
+      }
+      if (t.type === 'cardpay') {
+        var a = M.account(t.accountId), c = M.card(t.toCardId);
+        return 'من ' + (a ? a.name : '؟') + ' لـ ' + (c ? c.name : '؟');
+      }
+      if (t.type === 'collect') {
+        return 'تحصيل من ' + ((t.thirdParty && t.thirdParty.name) || 'طرف تالت') + ' → ' + ((M.account(t.accountId) || {}).name || '');
+      }
+      if (t.payKind === 'card') {
+        var cc = M.card(t.cardId);
+        return cc ? cc.name : 'كارت';
+      }
+      var ac = M.account(t.accountId);
+      return ac ? ac.name : '';
+    },
+    inMonth: function (monthKey, list) {
+      return (list || M.db.transactions).filter(function (t) { return U.monthOf(t.date) === monthKey; });
+    },
+    monthStats: function (monthKey) {
+      var list = M.inMonth(monthKey);
+      var income = 0, expense = 0, byCat = {}, count = 0;
+      list.forEach(function (t) {
+        if (t.type === 'income') { income += U.num(t.amount); count++; }
+        else if (t.type === 'expense') {
+          var p = M.personalAmount(t);
+          expense += p; count++;
+          byCat[t.categoryId] = (byCat[t.categoryId] || 0) + p;
+        }
+      });
+      var cats = Object.keys(byCat).map(function (id) {
+        var c = M.category(id);
+        return { id: id, name: c ? c.name : 'أخرى', color: c ? c.color : '#9aa8a3', amount: byCat[id] };
+      }).filter(function (c) { return c.amount > 0; }).sort(function (a, b) { return b.amount - a.amount; });
+      return { income: income, expense: expense, net: income - expense, byCat: cats, count: count, list: list };
+    },
+    monthlySeries: function (n, endMonth) {
+      var out = [], key = endMonth || M.state.month;
+      for (var i = n - 1; i >= 0; i--) {
+        var k = U.shiftMonth(key, -i);
+        var s = M.monthStats(k);
+        out.push({ key: k, income: s.income, expense: s.expense, net: s.net });
+      }
+      return out;
+    },
+    totals: function () {
+      var cash = 0, banks = 0, wallets = 0;
+      M.db.accounts.forEach(function (a) {
+        var b = M.accountBalance(a.id);
+        if (a.kind === 'cash') cash += b;
+        else if (a.kind === 'wallet') wallets += b;
+        else banks += b;
+      });
+      var cardsDue = U.sum(M.db.cards, function (c) { return M.cardUsed(c.id); });
+      var recv = U.sum(M.receivables(), function (r) { return r.remaining; });
+      return {
+        cash: cash, banks: banks, wallets: wallets,
+        accountsTotal: cash + banks + wallets,
+        cardsDue: cardsDue, receivable: recv,
+        netWorth: cash + banks + wallets - cardsDue + recv
+      };
+    },
+    /* المتبقي على طرف في حركة واحدة (مصروف مستحق أو سلفة) */
+    remainingOf: function (t) {
+      if (!t || !t.thirdParty) return 0;
+      var owed = t.type === 'loan' ? U.num(t.amount) : U.num(t.thirdParty.owed);
+      return Math.max(0, owed - U.num(t.thirdParty.collected));
+    },
+    receivables: function () {
+      var map = {};
+      M.db.transactions.forEach(function (t) {
+        var owed = 0;
+        if (t.type === 'loan') owed = U.num(t.amount);
+        else if (t.type === 'expense' && t.thirdParty) owed = U.num(t.thirdParty.owed);
+        else return;
+        if (!owed) return;
+        var n = (t.thirdParty && t.thirdParty.name) || 'طرف تالت';
+        map[n] = map[n] || { name: n, owed: 0, collected: 0, remaining: 0, items: [] };
+        map[n].owed += owed;
+        map[n].collected += U.num(t.thirdParty && t.thirdParty.collected);
+        map[n].items.push(t);
+      });
+      return Object.keys(map).map(function (k) {
+        map[k].remaining = Math.max(0, map[k].owed - map[k].collected);
+        return map[k];
+      }).filter(function (r) { return r.owed > 0; });
+    },
+    budgetFor: function (catId) {
+      var b = (M.db.budgets || []).filter(function (x) { return x.categoryId === catId; })[0];
+      return b ? U.num(b.amount) : 0;
+    },
+    setBudget: function (catId, amount) {
+      if (M.isMember()) return M.denied('الميزانية للمالك بس.');
+      if (!M.canWrite()) return M.denied();
+      M.db.budgets = M.db.budgets || [];
+      var b = M.db.budgets.filter(function (x) { return x.categoryId === catId; })[0];
+      if (b) b.amount = U.num(amount);
+      else M.db.budgets.push({ categoryId: catId, amount: U.num(amount) });
+      M.persist();
+    },
+    spentInCategory: function (catId, monthKey) {
+      var total = 0;
+      M.inMonth(monthKey).forEach(function (t) {
+        if (t.type === 'expense' && t.categoryId === catId) total += M.personalAmount(t);
+      });
+      return total;
+    },
+
+    /* ---------- تعديل الحركات ---------- */
+    addTxn: function (t, opts) {
+      if (!M.can('add_txn')) return M.denied('مش مسموح لك تضيف حركة.');
+      t.id = t.id || U.uid('txn');
+      t.createdAt = new Date().toISOString();
+      M.db.transactions.unshift(t);
+      sortTxns();
+      M.persist();
+      if (!opts || !opts.silent) {
+        M.log('txn', 'سجّل', M.txnSummary(t));
+        M.op({ op: 'txn_add', txn: t, kind: 'txn', action: 'سجّل', summary: M.txnSummary(t) });
+      }
+      return t;
+    },
+    updateTxn: function (id, patch) {
+      if (!M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل حركة.');
+      var t = M.txn(id);
+      if (!t) return null;
+      for (var k in patch) t[k] = patch[k];
+      sortTxns();
+      M.persist();
+      M.log('txn', 'عدّل', M.txnSummary(t));
+      M.op({ op: 'txn_update', id: id, patch: patch, kind: 'txn', action: 'عدّل', summary: M.txnSummary(t) });
+      return t;
+    },
+    removeTxn: function (id) {
+      if (!M.can('delete_txn')) return M.denied('مش مسموح لك تحذف حركة.');
+      var t = M.txn(id);
+      if (!t) return;
+      if (t.type === 'collect' && t.refTxnId) {
+        var ref = M.txn(t.refTxnId);
+        if (ref && ref.thirdParty) {
+          ref.thirdParty.collected = Math.max(0, U.num(ref.thirdParty.collected) - U.num(t.amount));
+        }
+      }
+      var gone = M.txnSummary(t);
+      M.db.transactions = M.db.transactions.filter(function (x) { return x.id !== id; });
+      M.persist();
+      M.log('txn', 'حذف', gone);
+      M.op({ op: 'txn_delete', id: id, kind: 'txn', action: 'حذف', summary: gone });
+    },
+    collect: function (refTxnId, amount, accountId, date) {
+      if (!M.can('add_txn') || !M.can('edit_txn')) return M.denied('التحصيل محتاج صلاحية إضافة وتعديل حركة.');
+      var ref = M.txn(refTxnId);
+      if (!ref || !ref.thirdParty) return null;
+      var remaining = M.remainingOf(ref);
+      var amt = Math.min(U.num(amount), remaining);
+      if (amt <= 0) return null;
+      ref.thirdParty.collected = U.num(ref.thirdParty.collected) + amt;
+      var t = M.addTxn({
+        type: 'collect', date: date || U.todayISO(), amount: amt,
+        accountId: accountId, note: 'تحصيل من ' + ref.thirdParty.name,
+        thirdParty: { name: ref.thirdParty.name, owed: 0, collected: 0 },
+        refTxnId: ref.id
+      }, { silent: true });
+      M.log('txn', 'حصّل', U.money(amt) + ' من ' + ref.thirdParty.name);
+      M.op({
+        op: 'collect', refTxnId: ref.id, txn: t,
+        newCollected: U.num(ref.thirdParty.collected),
+        kind: 'txn', action: 'حصّل', summary: U.money(amt) + ' من ' + ref.thirdParty.name
+      });
+      return t;
+    },
+
+    /* ---------- حسابات ---------- */
+    addAccount: function (a) {
+      if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
+      a.id = a.id || U.uid('acc');
+      a.opening = U.num(a.opening);
+      M.db.accounts.push(a);
+      M.persist();
+      var sum = a.name + ' (رصيد افتتاحي ' + U.money(a.opening) + ')';
+      M.log('setup', 'أضاف حساب', sum);
+      M.op({ op: 'account_add', account: a, kind: 'setup', action: 'أضاف حساب', summary: sum });
+      return a;
+    },
+    updateAccount: function (id, patch) {
+      if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
+      var a = M.account(id); if (!a) return;
+      for (var k in patch) a[k] = patch[k];
+      a.opening = U.num(a.opening);
+      M.persist();
+      M.log('setup', 'عدّل حساب', a.name);
+      M.op({ op: 'account_update', id: id, patch: patch, kind: 'setup', action: 'عدّل حساب', summary: a.name });
+    },
+    removeAccount: function (id) {
+      if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
+      var accN = (M.account(id) || {}).name || '';
+      M.db.accounts = M.db.accounts.filter(function (a) { return a.id !== id; });
+      M.db.transactions = M.db.transactions.filter(function (t) {
+        return t.accountId !== id && t.toAccountId !== id;
+      });
+      M.persist();
+      M.log('setup', 'حذف حساب', accN + ' وكل حركاته');
+      M.op({ op: 'account_delete', id: id, kind: 'setup', action: 'حذف حساب', summary: accN + ' وكل حركاته' });
+    },
+
+    /* ---------- كروت ---------- */
+    addCard: function (c) {
+      if (!M.can('edit_cards')) return M.denied('مش مسموح لك تعدّل الكروت.');
+      c.id = c.id || U.uid('card');
+      c.limit = U.num(c.limit);
+      c.installments = c.installments || [];
+      M.db.cards.push(c);
+      M.persist();
+      M.log('setup', 'أضاف كارت', c.name);
+      M.op({ op: 'card_add', card: c, kind: 'setup', action: 'أضاف كارت', summary: c.name });
+      return c;
+    },
+    updateCard: function (id, patch) {
+      if (!M.can('edit_cards')) return M.denied('مش مسموح لك تعدّل الكروت.');
+      var c = M.card(id); if (!c) return;
+      for (var k in patch) c[k] = patch[k];
+      c.limit = U.num(c.limit);
+      M.persist();
+      M.log('setup', 'عدّل كارت', c.name);
+      M.op({ op: 'card_update', id: id, patch: patch, kind: 'setup', action: 'عدّل كارت', summary: c.name });
+    },
+    removeCard: function (id) {
+      if (!M.can('edit_cards')) return M.denied('مش مسموح لك تعدّل الكروت.');
+      var cardN = (M.card(id) || {}).name || '';
+      M.db.cards = M.db.cards.filter(function (c) { return c.id !== id; });
+      M.db.transactions = M.db.transactions.filter(function (t) {
+        return !(t.payKind === 'card' && t.cardId === id) && t.toCardId !== id;
+      });
+      M.persist();
+      M.log('setup', 'حذف كارت', cardN);
+      M.op({ op: 'card_delete', id: id, kind: 'setup', action: 'حذف كارت', summary: cardN });
+    },
+
+    /* ---------- فئات ---------- */
+    addCategory: function (name, kind) {
+      if (!M.can('add_categories')) return M.denied('مش مسموح لك تضيف أصناف.');
+      var c = {
+        id: U.uid('cat'), name: name, kind: kind || 'expense',
+        color: PALETTE[M.db.categories.length % PALETTE.length]
+      };
+      M.db.categories.push(c);
+      M.persist();
+      var sum = c.name + ' (' + (c.kind === 'income' ? 'دخل' : 'مصروف') + ')';
+      M.log('setup', 'أضاف صنف', sum);
+      M.op({ op: 'category_add', category: c, kind: 'setup', action: 'أضاف صنف', summary: sum });
+      return c;
+    },
+    removeCategory: function (id) {
+      if (!M.can('add_categories')) return M.denied('مش مسموح لك تضيف أصناف.');
+      var catN = (M.category(id) || {}).name || '';
+      M.db.categories = M.db.categories.filter(function (c) { return c.id !== id; });
+      M.db.budgets = (M.db.budgets || []).filter(function (b) { return b.categoryId !== id; });
+      M.persist();
+      M.log('setup', 'حذف صنف', catN);
+      M.op({ op: 'category_delete', id: id, kind: 'setup', action: 'حذف صنف', summary: catN });
+    },
+
+    /* ---------- الأطراف (المستحق عندهم) ---------- */
+    partyNames: function () {
+      var set = {};
+      (M.db.parties || []).forEach(function (p) { if (p && p.name) set[p.name] = 1; });
+      M.db.transactions.forEach(function (t) {
+        if (t.thirdParty && t.thirdParty.name) set[t.thirdParty.name] = 1;
+      });
+      return Object.keys(set);
+    },
+    addParty: function (name) {
+      if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
+      name = String(name || '').trim();
+      if (!name) return null;
+      M.db.parties = M.db.parties || [];
+      var found = M.db.parties.filter(function (p) { return p.name === name; })[0];
+      if (found) return found;
+      var p = { id: U.uid('party'), name: name, createdAt: new Date().toISOString() };
+      M.db.parties.push(p);
+      M.persist();
+      M.log('setup', 'أضاف طرف', name);
+      M.op({ op: 'party_add', party: p, kind: 'setup', action: 'أضاف طرف', summary: name });
+      return p;
+    },
+    removeParty: function (id) {
+      if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
+      var pn = ((M.db.parties || []).filter(function (p) { return p.id === id; })[0] || {}).name || '';
+      M.db.parties = (M.db.parties || []).filter(function (p) { return p.id !== id; });
+      M.persist();
+      M.log('setup', 'حذف طرف', pn);
+      M.op({ op: 'party_delete', id: id, kind: 'setup', action: 'حذف طرف', summary: pn });
+    },
+
+    /* ---------- بيانات ---------- */
+    resetToDemo: function () { if (M.isMember() || !M.canWrite()) return M.denied('ده للمالك بس.'); var l = (M.db && M.db.log) || []; M.db = normalize(seed()); M.db.log = l; M.log('data', 'حمّل', 'بيانات تجريبية'); M.persist(); },
+    resetToEmpty: function () { if (M.isMember() || !M.canWrite()) return M.denied('ده للمالك بس.'); var l = (M.db && M.db.log) || []; M.db = normalize(emptyDb()); M.db.log = l; M.log('data', 'مسح', 'مسح كل البيانات'); M.persist(); },
+    importDb: function (obj) { if (M.isMember() || !M.canWrite()) return M.denied('ده للمالك بس.'); var l = (M.db && M.db.log) || []; M.db = normalize(obj); M.db.log = l; M.log('data', 'استورد', 'نسخة احتياطية'); M.persist(); }
+  };
+
+  function sortTxns() {
+    M.db.transactions.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return (b.createdAt || '') < (a.createdAt || '') ? -1 : 1;
+    });
+  }
+
+  function normalize(db) {
+    if (!db || typeof db !== 'object') return emptyDb();
+    db.accounts = db.accounts || [];
+    db.cards = db.cards || [];
+    db.parties = db.parties || [];
+    db.categories = db.categories || [];
+    db.budgets = db.budgets || [];
+    db.transactions = db.transactions || [];
+    db.settings = db.settings || { currency: 'EGP' };
+    db.log = db.log || [];
+    db.cards.forEach(function (c) { c.installments = c.installments || []; });
+    db.transactions.forEach(function (t) {
+      t.amount = U.num(t.amount);
+      t.qty = U.num(t.qty) || 1;
+      t.unitPrice = U.num(t.unitPrice) || t.amount;
+      if (!t.payKind) t.payKind = t.cardId ? 'card' : 'account';
+    });
+    return db;
+  }
+
+  window.M = M;
+})();

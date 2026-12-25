@@ -1,0 +1,358 @@
+/* تشغيل التطبيق: التنقل، الشريط العلوي، التوجيه، والدخول */
+(function () {
+  'use strict';
+  var U = window.U, M = window.M, VH = window.VH, Views = window.Views;
+
+  var NAV = [
+    { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
+    { id: 'add', label: 'إضافة حركة', icon: 'plus' },
+    { id: 'transactions', label: 'الحركات', icon: 'list' },
+    { id: 'accounts', label: 'الحسابات', icon: 'wallet' },
+    { id: 'cards', label: 'الكروت', icon: 'card' },
+    { id: 'transfers', label: 'التحويلات', icon: 'transfer' },
+    { id: 'budget', label: 'الميزانية', icon: 'target' },
+    { id: 'reports', label: 'التقارير', icon: 'chart' },
+    { id: 'log', label: 'السجل', icon: 'clock' },
+    { id: 'settings', label: 'الإعدادات', icon: 'settings' }
+  ];
+  var MONTH_VIEWS = { dashboard: 1, transactions: 1, budget: 1, reports: 1 };
+
+  var App = {
+    current: 'dashboard',
+    saving: false,
+    bound: false,
+
+    canEdit: function () { return !(window.Auth && Auth.canEdit) || Auth.canEdit(); },
+    can: function (what) { return !(window.Auth && Auth.can) || Auth.can(what); },
+    isRemote: function () { return !!(window.Auth && Auth.configured && Auth.configured()); },
+
+    /* الصفحات اللي العضو يقدر يفتحها حسب صلاحياته */
+    allowed: function (id) {
+      var p = (window.Auth && Auth.perms) ? Auth.perms() : null;
+      if (!p) return true;
+      var anyTxn = p.tx_expense || p.tx_income || p.tx_transfer || p.tx_loan;
+      switch (id) {
+        case 'add': return p.add_txn;
+        case 'transactions': return anyTxn;
+        case 'accounts': return p.accounts;
+        case 'cards': return p.cards;
+        case 'transfers': return p.tx_transfer && p.accounts;
+        case 'budget': return p.budgets;
+        case 'reports': return p.reports;
+        case 'log': return p.log;
+        default: return true;
+      }
+    },
+
+    nav: function () {
+      return NAV.filter(function (n) { return App.allowed(n.id); });
+    },
+
+    go: function (view) {
+      if (!Views[view] || !App.allowed(view)) view = 'dashboard';
+      location.hash = '#/' + view;
+    },
+
+    /* ---------------- التشغيل ---------------- */
+    boot: function () {
+      App.bind();
+      Auth.init().then(function (st) {
+        if (st.status === 'login') { AuthUI.login({ onDone: App.boot }); return; }
+        if (st.status === 'nomember') { AuthUI.noMember({ email: st.email, onDone: App.boot }); return; }
+        return App.start();
+      }).catch(function (e) {
+        console.error(e);
+        AuthUI.error('مشكلة في التحميل', e.message || String(e), App.boot);
+      });
+    },
+
+    start: function () {
+      return Store.create().then(function (ad) {
+        return ad.load().then(function (db) { return { ad: ad, db: db }; });
+      }).then(function (r) {
+        var fresh = !(r.db && r.db.transactions);
+        var db = fresh ? M.empty() : r.db;
+        M.init(r.ad, db);
+        if (fresh && r.ad.kind === 'local') M.saveNow();
+        AuthUI.hide();
+        App.buildChrome();
+        App.route();
+        App.footnote();
+        var boot = document.getElementById('boot');
+        if (boot) { boot.classList.add('hide'); setTimeout(function () { if (boot.parentNode) boot.remove(); }, 320); }
+        if (fresh && r.ad.kind === 'supabase') App.offerLocalImport();
+      }).catch(function (e) {
+        console.error(e);
+        AuthUI.error('مش قادر أحمّل بياناتك', e.message || String(e), function () { location.reload(); });
+      });
+    },
+
+    footnote: function () {
+      var f = document.getElementById('footnote');
+      if (!f) return;
+      if (!App.isRemote()) { f.textContent = 'بياناتك محفوظة على جهازك — اعمل نسخة احتياطية من الإعدادات.'; return; }
+      f.textContent = App.canEdit()
+        ? 'بياناتك على Supabase ومربوطة بحسابك — بتتزامن على كل أجهزتك.'
+        : 'حسابك للاطلاع فقط — بتشوف بيانات صاحب الحساب من غير تعديل.';
+    },
+
+    /* أول دخول على حساب فاضي: لو فيه بيانات قديمة على الجهاز، اعرض نقلها */
+    offerLocalImport: function () {
+      if (!App.canEdit() || !Store.localSnapshot) return;
+      var local = Store.localSnapshot();
+      if (!local || !local.transactions || !local.transactions.length) return;
+      U.confirm({
+        title: 'بياناتك القديمة على الجهاز',
+        okText: 'انقلها لحسابي',
+        cancelText: 'ابدأ فاضي',
+        message: 'لقيت ' + local.transactions.length + ' حركة محفوظة على الجهاز من قبل ما تسجّل دخول. تحب تنقلها لحسابك دلوقتي؟ (النسخة على الجهاز هتفضل زي ما هي).'
+      }).then(function (ok) {
+        if (!ok) return;
+        M.importDb(local);
+        U.toast('تم نقل البيانات لحسابك', 'ok');
+        App.render();
+      });
+    },
+
+    bind: function () {
+      if (App.bound) return;
+      App.bound = true;
+      window.addEventListener('hashchange', App.route);
+      document.addEventListener('db:saved', App.markSaved);
+      document.addEventListener('click', function (e) {
+        var so = e.target.closest ? e.target.closest('[data-signout]') : null;
+        if (so) { e.preventDefault(); App.signOut(); }
+      });
+      U.on(document.body, 'click', '.list-row[data-txn] [data-edit]', function (e, el) {
+        var row = el.closest('[data-txn]');
+        if (row) { e.preventDefault(); App.editTxn(row.getAttribute('data-txn')); }
+      });
+      U.on(document.body, 'click', '.list-row[data-txn] [data-del]', function (e, el) {
+        var row = el.closest('[data-txn]');
+        if (row) { e.preventDefault(); App.deleteTxn(row.getAttribute('data-txn')); }
+      });
+    },
+
+    signOut: function () {
+      U.confirm({
+        title: 'تسجيل الخروج', okText: 'اخرج',
+        message: 'هتخرج من الحساب وهتحتاج تسجّل دخول تاني عشان تشوف البيانات.'
+      }).then(function (ok) {
+        if (!ok) return;
+        Auth.signOut().then(function () {
+          if (Auth.configured()) location.reload();
+          else App.boot();
+        });
+      });
+    },
+
+    route: function () {
+      var h = (location.hash || '').replace(/^#\/?/, '');
+      var view = Views[h] ? h : 'dashboard';
+      if (!App.allowed(view)) view = 'dashboard';
+      App.current = view;
+      App.render();
+    },
+
+    render: function () {
+      var v = Views[App.current];
+      if (!v) return;
+      App.buildSidebar();
+      App.buildTopbar();
+      /* بنستبدل عنصر الصفحة بعنصر جديد كل مرة عشان مستمعي الأحداث القديمة تتمسح
+         (لو استخدمنا نفس العنصر، كل رسمة بتضيف مستمع جديد ويفتح نفس النافذة أكتر من مرة) */
+      var old = document.getElementById('view');
+      var el = document.createElement('div');
+      el.id = 'view';
+      el.className = 'view';
+      old.parentNode.replaceChild(el, old);
+      el.innerHTML = v.render();
+      if (v.mount) v.mount(el);
+      window.scrollTo(0, 0);
+    },
+
+    buildChrome: function () {
+      App.buildSidebar();
+      App.buildTabbar();
+    },
+
+    userChip: function () {
+      if (!App.isRemote()) return '';
+      var em = Auth.email() || '';
+      var owner = Auth.role() === 'owner';
+      var p = Auth.perms();
+      var bits = [];
+      if (owner) bits.push('مالك · بيعدل');
+      else {
+        if (p.tx_expense) bits.push('مصروف');
+        if (p.tx_income) bits.push('دخل');
+        if (p.tx_transfer) bits.push('تحويلات');
+        if (p.tx_loan) bits.push('سلف');
+        if (p.accounts) bits.push('حسابات');
+        if (p.cards) bits.push('كروت');
+        if (p.reports) bits.push('تقارير');
+        if (p.add_txn || p.edit_txn || p.delete_txn || p.edit_accounts || p.edit_cards || p.add_categories) bits.push('بيعدل');
+        if (!bits.length) bits.push('مفيش صلاحيات');
+      }
+      return '<div class="user-chip">' +
+        '<span class="u-avatar">' + U.esc((em || '؟').charAt(0).toUpperCase()) + '</span>' +
+        '<span class="u-main"><span class="u-mail" dir="ltr" title="' + U.esc(em) + '">' + U.esc(em) + '</span>' +
+        '<span class="u-role">' + U.esc(bits.join(' · ')) + '</span></span>' +
+        '<button class="icon-btn" data-signout title="تسجيل الخروج" aria-label="تسجيل الخروج">' + U.icon('logout', 16) + '</button>' +
+        '</div>';
+    },
+
+    buildSidebar: function () {
+      var sb = document.getElementById('sidebar');
+      if (!sb) return;
+      var cash = M.cashAccount();
+      var t = M.totals();
+      sb.innerHTML =
+        '<div class="brand">' +
+        '<div class="brand-mark">' + U.icon('chart', 22) + '</div>' +
+        '<div><div class="brand-name">مصاريفي</div><div class="brand-sub">مصاريف ودخل بالجنيه</div></div>' +
+        '</div>' +
+        '<div class="nav">' + App.nav().map(function (n) {
+          return '<button class="nav-item ' + (App.current === n.id ? 'active' : '') + '" data-nav="' + n.id + '">' + U.icon(n.icon, 19) + '<span>' + n.label + '</span></button>';
+        }).join('') + '</div>' +
+        App.userChip() +
+        '<div class="sync-badge"><span class="dot ' + (M.adapter && M.adapter.kind === 'supabase' ? 'ok' : 'warn') + '"></span>' +
+        '<span id="sync-text">' + (M.adapter && M.adapter.kind === 'supabase' ? 'متزامن بين أجهزتك' : 'محفوظ على الجهاز') + '</span></div>';
+
+      if (!sb._bound) {
+        sb._bound = true;
+        U.on(sb, 'click', '[data-nav]', function (e, el) { App.go(el.getAttribute('data-nav')); });
+      }
+    },
+
+    buildTopbar: function () {
+      var tb = document.getElementById('topbar');
+      if (!tb) return;
+      var v = Views[App.current];
+      var showMonth = MONTH_VIEWS[App.current];
+      tb.innerHTML =
+        '<div><div class="page-title">' + U.esc(v.title) + '</div>' +
+        '<div class="page-sub">' + U.esc(typeof v.sub === 'function' ? v.sub() : (v.sub || '')) + '</div></div>' +
+        '<div class="topbar-actions">' +
+        (showMonth ? '<div class="monthnav">' +
+          '<button class="mn-btn" data-m="-1" aria-label="الشهر السابق">' + U.icon('chevronRight', 16) + '</button>' +
+          '<span class="mn-val">' + U.monthLabel(M.state.month) + '</span>' +
+          '<button class="mn-btn" data-m="1" aria-label="الشهر التالي">' + U.icon('chevronLeft', 16) + '</button>' +
+          '</div>' : '') +
+        (App.current !== 'add' && App.can('add_txn') ? '<button class="btn btn-primary" data-quick-add>' + U.icon('plus', 17) + ' حركة جديدة</button>' : '') +
+        '</div>';
+
+      if (!tb._bound) {
+        tb._bound = true;
+        U.on(tb, 'click', '[data-m]', function (e, el) {
+          M.state.month = U.shiftMonth(M.state.month, U.num(el.getAttribute('data-m')));
+          App.render();
+        });
+        U.on(tb, 'click', '[data-quick-add]', function () {
+          M.state.editingId = null;
+          M.state.draft = null;
+          App.go('add');
+        });
+      }
+    },
+
+    buildTabbar: function () {
+      var tab = document.getElementById('tabbar');
+      if (!tab) return;
+      var items = [
+        { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
+        { id: 'transactions', label: 'الحركات', icon: 'list' },
+        { id: '__add', label: '', icon: 'plus' },
+        { id: 'cards', label: 'الكروت', icon: 'card' },
+        { id: '__more', label: 'المزيد', icon: 'more' }
+      ];
+      if (!App.can('add_txn')) items = items.filter(function (n) { return n.id !== '__add'; });
+      if (!App.can('cards')) items = items.filter(function (n) { return n.id !== 'cards'; });
+      if (!App.allowed('transactions')) items = items.filter(function (n) { return n.id !== 'transactions'; });
+      tab.innerHTML = items.map(function (n) {
+        if (n.id === '__add') {
+          return '<button class="tab-add" data-tab="add" aria-label="إضافة حركة">' + U.icon('plus', 26) + '</button>';
+        }
+        return '<button class="tab ' + (App.current === n.id ? 'active' : '') + '" data-tab="' + n.id + '">' + U.icon(n.icon, 21) + '<span>' + n.label + '</span></button>';
+      }).join('');
+
+      if (!tab._bound) {
+        tab._bound = true;
+        U.on(tab, 'click', '[data-tab]', function (e, el) {
+          var id = el.getAttribute('data-tab');
+          if (id === '__more') return App.moreSheet();
+          if (id === 'add') { M.state.editingId = null; M.state.draft = null; }
+          App.go(id);
+        });
+      }
+    },
+
+    moreSheet: function () {
+      var rest = App.nav().filter(function (n) { return ['dashboard', 'transactions', 'cards', 'add'].indexOf(n.id) === -1; });
+      U.modal({
+        title: 'المزيد',
+        body: '<div class="list" style="margin:0 -20px">' + rest.map(function (n) {
+          return '<button class="list-row" data-more="' + n.id + '" style="width:100%;border:0;background:none;text-align:right;cursor:pointer">' +
+            '<span class="list-ico" style="background:var(--brand-soft);color:var(--brand)">' + U.icon(n.icon, 17) + '</span>' +
+            '<span class="list-main"><span class="list-t">' + n.label + '</span></span>' +
+            '<span class="muted">' + U.icon('chevronLeft', 16) + '</span></button>';
+        }).join('') + '</div>',
+        onMount: function (m, close) {
+          m.querySelectorAll('[data-more]').forEach(function (b) {
+            b.onclick = function () { close(); App.go(b.getAttribute('data-more')); };
+          });
+        }
+      });
+    },
+
+    editTxn: function (id) {
+      if (!App.can('edit_txn')) { U.toast('مش مسموح لك تعدّل حركة.', 'err'); return; }
+      var t = M.txn(id);
+      if (!t) return;
+      M.state.editingId = id;
+      M.state.draft = {
+        type: t.type, date: t.date,
+        qty: t.qty || 1, price: t.unitPrice != null ? t.unitPrice : '', amount: t.amount,
+        note: t.note || '',
+        catId: t.categoryId || '', newCat: '',
+        pay: t.payKind === 'card' ? 'card:' + t.cardId : (t.accountId ? 'acc:' + t.accountId : ''),
+        third: !!(t.thirdParty && U.num(t.thirdParty.owed) > 0),
+        thirdName: t.thirdParty ? t.thirdParty.name : '',
+        thirdOwed: t.thirdParty ? t.thirdParty.owed : '',
+        from: t.accountId || '',
+        to: t.toAccountId || t.toCardId || '',
+        collectRef: t.refTxnId || ''
+      };
+      App.go('add');
+    },
+
+    deleteTxn: function (id) {
+      if (!App.can('delete_txn')) { U.toast('مش مسموح لك تحذف حركة.', 'err'); return; }
+      var t = M.txn(id);
+      if (!t) return;
+      U.confirm({
+        title: 'حذف الحركة', danger: true, okText: 'احذف',
+        message: 'هتحذف «' + (t.note || VH.catOf(t)) + '» بمبلغ ' + U.money(t.amount) + '. الأرصدة هتتحدث لوحدها.'
+      }).then(function (ok) {
+        if (!ok) return;
+        M.removeTxn(id);
+        U.toast('تم حذف الحركة', 'ok');
+        App.render();
+      });
+    },
+
+    markSaved: function () {
+      var el = document.getElementById('sync-text');
+      if (!el) return;
+      var isSync = M.adapter && M.adapter.kind === 'supabase';
+      var d = new Date();
+      el.textContent = (isSync ? 'متزامن · ' : 'محفوظ · ') + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+  };
+
+  window.App = App;
+
+  document.addEventListener('DOMContentLoaded', function () {
+    App.boot();
+  });
+})();

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e7c6b">
+<title>مصاريفي — مصاريف ودخل</title>
+<meta name="description" content="تطبيق لتسجيل المصاريف والدخل بالجنيه المصري — حسابات وكروت وخزنة كاش وميزانية.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230e7c6b'/%3E%3Cpath d='M18 42V26m10 16V18m10 24V30m10 12V22' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+
+<div class="auth-root" id="auth-root" hidden></div>
+
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar" aria-label="القائمة"></aside>
+
+  <main class="main">
+    <div class="topbar" id="topbar"></div>
+    <div class="view" id="view"></div>
+    <div class="footnote" id="footnote">بياناتك محفوظة على جهازك — اعمل نسخة احتياطية من الإعدادات.</div>
+  </main>
+
+  <nav class="tabbar" id="tabbar" aria-label="التنقل"></nav>
+</div>
+
+<div id="modal-root"></div>
+<div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
+
+<div class="boot" id="boot">
+  <div class="boot-mark">
+    <svg viewBox="0 0 64 64" width="46" height="46" aria-hidden="true"><path d="M18 42V26m10 16V18m10 24V30m10 12V22" stroke="currentColor" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+  </div>
+  <p>لحظة…</p>
+</div>
+
+<script src="config.js"></script>
+<script src="assets/js/util.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/model.js"></script>
+<script src="assets/js/charts.js"></script>
+<script src="assets/js/views/shared.js"></script>
+<script src="assets/js/views/login.js"></script>
+<script src="assets/js/views/dashboard.js"></script>
+<script src="assets/js/views/entry.js"></script>
+<script src="assets/js/views/accounts.js"></script>
+<script src="assets/js/views/plan.js"></script>
+<script src="assets/js/views/log.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

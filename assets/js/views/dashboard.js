@@ -1,0 +1,162 @@
+/* صفحة الرئيسية */
+(function () {
+  'use strict';
+  var U = window.U, M = window.M, VH = window.VH, Views = window.Views = window.Views || {};
+
+  function deltaHtml(cur, prev, goodWhenDown) {
+    if (!prev) return '<span class="muted">مفيش مقارنة</span>';
+    var pct = Math.round(((cur - prev) / Math.abs(prev)) * 100);
+    if (!isFinite(pct)) return '';
+    if (Math.abs(pct) < 1) return '<span class="muted">زي الشهر اللي فات</span>';
+    var up = pct >= 0;
+    var good = goodWhenDown ? !up : up;
+    return '<span class="delta ' + (good ? 'up' : 'down') + '">' + (up ? '▲' : '▼') + ' ' + Math.abs(pct) + '%</span> عن الشهر اللي فات';
+  }
+
+  Views.dashboard = {
+    title: 'الرئيسية',
+    icon: 'home',
+    sub: function () { return 'نظرة سريعة على فلوسك'; },
+
+    render: function () {
+      var m = M.state.month;
+      var s = M.monthStats(m);
+      var prev = M.monthStats(U.shiftMonth(m, -1));
+      var t = M.totals();
+      var cash = M.cashAccount();
+      var cashBal = cash ? M.accountBalance(cash.id) : 0;
+
+      var pExp = VH.can('tx_expense'), pInc = VH.can('tx_income');
+      var pAcc = VH.can('accounts'), pCards = VH.can('cards'), pLoan = VH.can('tx_loan');
+
+      var html = '';
+
+      if (!M.db.transactions.length && VH.can('add_txn')) {
+        html += '<div class="card card-pad" style="margin-bottom:16px;border-color:var(--brand-soft-2);background:linear-gradient(150deg,#f2faf7,#fff)">' +
+          '<div class="row-between wrap" style="gap:12px">' +
+          '<div class="row" style="gap:12px"><span class="kpi-ico" style="background:var(--brand-soft);color:var(--brand)">' + U.icon('info', 16) + '</span>' +
+          '<div><div style="font-weight:700;font-size:13.5px">أهلاً بيك — التطبيق فاضي وجاهز لبياناتك</div>' +
+          '<div class="small muted">ابدأ بأول حركة، وضيف كروتك وحساباتك في أي وقت. كل الأرصدة بتتحسب لوحدها من الحركات.</div></div></div>' +
+          '<div class="row" style="gap:8px"><button class="btn btn-sm" data-goto="accounts">الحسابات</button>' +
+          '<button class="btn btn-sm btn-primary" data-goto="add">＋ إضافة حركة</button></div>' +
+          '</div></div>';
+      }
+
+      var kpis = '';
+      if (pInc) kpis += VH.kpi({ label: 'دخل الشهر', value: s.income, icon: 'arrowDown', hint: deltaHtml(s.income, prev.income, false) });
+      if (pExp) kpis += VH.kpi({ label: 'مصروف الشهر', value: s.expense, icon: 'arrowUp', cls: 'neg', hint: deltaHtml(s.expense, prev.expense, true) });
+      if (pInc && pExp) kpis += VH.kpi({ label: 'الصافي', value: s.net, icon: 'chart', hint: s.net > 0 ? '<span style="color:var(--income)">وفرت الشهر ده</span>' : s.net < 0 ? '<span style="color:var(--expense)">مصروفك أكتر من دخلك</span>' : '<span class="muted">لسه مفيش حركات الشهر ده</span>' });
+      if (pAcc) kpis += VH.kpi({ label: 'الكاش في الخزنة', value: cashBal, icon: 'cash', cls: 'dark', hint: '<span>كل مصروف كاش بيتخصم منها أوتوماتيك</span>' });
+      if (kpis) html += '<div class="grid kpis" style="margin-bottom:16px">' + kpis + '</div>';
+
+      /* الرسوم */
+      var donutCard = '', barsCard = '';
+
+      if (pExp) {
+        var cats = s.byCat.slice(0, 6);
+        donutCard = '<div class="card">' +
+          VH.cardHead('المصروف على إيه؟', U.monthLabel(m), VH.can('reports') ? '<button class="btn btn-sm btn-ghost" data-goto="reports">التقارير</button>' : '') +
+          '<div class="card-pad">' +
+          (cats.length
+            ? '<div class="donut-wrap">' + Charts.donut(cats, { centerLabel: 'مصروف الشهر' }) +
+            '<div class="legend grow">' + cats.map(function (c) {
+              return '<div class="legend-item"><span class="cat-dot" style="background:' + c.color + '"></span>' +
+                '<span class="lg-name">' + U.esc(c.name) + '</span>' +
+                '<span class="lg-val">' + U.money(c.amount) + '</span>' +
+                '<span class="small muted" style="width:38px;text-align:left">' + Math.round(U.pct(c.amount, s.expense)) + '%</span></div>';
+            }).join('') + '</div></div>'
+            : VH.empty({ icon: 'chart', title: 'مفيش مصاريف الشهر ده', text: 'سجّل أول حركة وهتلاقي هنا توزيع مصروفك على الفئات.' })) +
+          '</div></div>';
+      }
+
+      if (pExp || pInc) {
+        var series = M.monthlySeries(6).map(function (x) {
+          return { label: U.monthLabel(x.key, true), income: pInc ? x.income : 0, expense: pExp ? x.expense : 0 };
+        });
+        var hasBars = series.some(function (x) { return x.income || x.expense; });
+        barsCard = '<div class="card">' +
+          VH.cardHead(pInc ? 'الدخل والمصروف — 6 شهور' : 'المصروف — 6 شهور',
+            (pInc ? 'أخضر: دخل · ' : '') + 'أحمر: مصروف') +
+          '<div class="card-pad">' + (hasBars
+            ? Charts.bars(series) + '<div class="bars-legend" style="justify-content:center;margin-top:6px">' +
+            (pInc ? '<span><i style="background:#0e7c6b"></i>دخل</span>' : '') +
+            (pExp ? '<span><i style="background:#e2726f"></i>مصروف</span>' : '') + '</div>'
+            : VH.empty({ icon: 'chart', title: 'لسه مفيش أرقام', text: 'أول ما تسجل حركات، هنا هتشوف مقارنة الدخل والمصروف على 6 شهور.' })) +
+          '</div></div>';
+      }
+
+      if (donutCard || barsCard) {
+        html += '<div class="grid g-2" style="margin-bottom:16px">' + donutCard + barsCard + '</div>';
+      }
+
+      /* الحركات + الوضع المالي */
+      var recent = M.db.transactions.slice(0, 7);
+      var recentCard = '<div class="card">' +
+        VH.cardHead('آخر الحركات', 'أحدث 7 حركات مسجلة', '<button class="btn btn-sm btn-ghost" data-goto="transactions">كل الحركات</button>') +
+        '<div class="list">' +
+        (recent.length ? recent.map(function (tx) { return VH.txnRow(tx); }).join('')
+          : VH.empty({ icon: 'receipt', title: 'لسه مفيش حركات', text: VH.can('add_txn') ? 'ابدأ بإضافة أول مصروف أو دخل.' : 'مفيش حركات مسجلة لحد دلوقتي.', action: VH.can('add_txn') ? '<button class="btn btn-primary btn-sm" data-goto="add">＋ إضافة حركة</button>' : '' })) +
+        '</div></div>';
+
+      var side = '';
+
+      if (pAcc) {
+        side += '<div class="card">' +
+          VH.cardHead('فلوسك دلوقتي', 'الأرصدة محسوبة من الحركات') +
+          '<div class="card-pad" style="padding-top:10px">' +
+          '<div class="kv"><span class="k">' + U.icon('bank', 14) + ' حسابات البنوك</span><span class="v num">' + U.money(t.banks) + '</span></div>' +
+          '<div class="kv"><span class="k">' + U.icon('phone', 14) + ' المحافظ</span><span class="v num">' + U.money(t.wallets) + '</span></div>' +
+          '<div class="kv"><span class="k">' + U.icon('cash', 14) + ' الخزنة</span><span class="v num">' + U.money(t.cash) + '</span></div>' +
+          '<div class="divider"></div>' +
+          (pCards ? '<div class="kv"><span class="k">' + U.icon('card', 14) + ' مستخدم من الكروت</span><span class="v num exp">' + U.money(t.cardsDue) + '</span></div>' : '') +
+          (pLoan ? '<div class="kv"><span class="k">' + U.icon('user', 14) + ' مستحق عند آخرين</span><span class="v num" style="color:#2b6cb0">' + U.money(t.receivable) + '</span></div>' : '') +
+          '<div class="divider"></div>' +
+          '<div class="kv" style="font-size:14px"><span class="k" style="font-weight:700;color:var(--ink)">صافي المركز</span><span class="v num" style="font-size:17px">' + U.money(t.netWorth) + '</span></div>' +
+          '</div></div>';
+      }
+
+      if (pCards) {
+        var dues = M.db.cards.map(function (c) {
+          var due = U.nextDayOfMonth(c.dueDay);
+          return { card: c, due: due, days: U.daysBetween(U.todayISO(), due), used: M.cardUsed(c.id), min: M.cardMinPayment(c.id) };
+        }).sort(function (a, b) { return a.days - b.days; }).slice(0, 3);
+
+        side += '<div class="card">' +
+          VH.cardHead('استحقاقات الكروت', 'أقرب مواعيد سداد') +
+          '<div class="list">' +
+          (dues.length ? dues.map(function (d) {
+            var cls = d.days <= 3 ? 'now' : d.days <= 7 ? 'soon' : '';
+            var lbl = d.days === 0 ? 'النهاردة' : 'باقي ' + d.days + ' يوم';
+            return '<div class="list-row" style="padding:11px 20px">' +
+              '<div class="list-ico" style="background:' + (d.card.color || '#5b45a8') + '1a;color:' + (d.card.color || '#5b45a8') + '">' + U.icon('card', 16) + '</div>' +
+              '<div class="list-main"><div class="list-t">' + U.esc(d.card.name) + '</div>' +
+              '<div class="list-s">سداد ' + U.fmtDate(d.due) + (d.min ? ' · أقل مبلغ ' + U.money(d.min) : '') + '</div></div>' +
+              '<span class="due-chip ' + cls + '">' + lbl + '</span></div>';
+          }).join('')
+            : VH.empty({ icon: 'card', title: 'مفيش كروت مسجلة', text: VH.can('edit_cards') ? 'ضيف كروتك عشان تتابع مواعيد السداد.' : 'مفيش كروت مسجلة.', action: VH.can('edit_cards') ? '<button class="btn btn-sm" data-goto="cards">الكروت</button>' : '' })) +
+          '</div></div>';
+      }
+
+      if (pLoan && !pAcc) {
+        var recv = M.receivables();
+        side += '<div class="card">' + VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها') +
+          '<div class="list">' + (recv.length ? recv.map(function (r) {
+            return '<div class="list-row" style="padding:11px 20px"><div class="list-ico" style="background:#eaf4fd;color:#2b6cb0">' + VH.initial(r.name) + '</div>' +
+              '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
+              '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) + '</div></div>' +
+              '<div class="list-amt" style="color:#2b6cb0">' + U.money(r.remaining) + '</div></div>';
+          }).join('') : VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>';
+      }
+
+      html += side
+        ? '<div class="grid g-2-1">' + recentCard + '<div class="stack">' + side + '</div></div>'
+        : recentCard;
+
+      return html;
+    },
+
+    mount: function (root) {
+      U.on(root, 'click', '[data-goto]', function (e, el) { App.go(el.getAttribute('data-goto')); });
+    }
+  };
+})();

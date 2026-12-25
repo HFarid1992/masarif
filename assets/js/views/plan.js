@@ -1,0 +1,630 @@
+/* صفحات: الميزانية، التقارير، الإعدادات */
+(function () {
+  'use strict';
+  var U = window.U, M = window.M, VH = window.VH, Views = window.Views = window.Views || {};
+
+  /* ============================ الميزانية ============================ */
+  Views.budget = {
+    title: 'الميزانية',
+    icon: 'target',
+    sub: function () { return 'حدّد سقف شهري لكل فئة وتابع استهلاكه'; },
+
+    render: function () {
+      var m = M.state.month;
+      var cats = M.categories('expense');
+      var totalBudget = U.sum(cats, function (c) { return M.budgetFor(c.id); });
+      var totalSpent = U.sum(cats, function (c) { return M.spentInCategory(c.id, m); });
+      var remain = totalBudget - totalSpent;
+
+      var html = '<div class="grid kpis" style="margin-bottom:16px">' +
+        VH.kpi({ label: 'ميزانية الشهر', value: totalBudget, icon: 'target', hint: '<span>' + U.monthLabel(m) + '</span>' }) +
+        VH.kpi({ label: 'المصروف', value: totalSpent, icon: 'arrowUp', cls: 'neg', hint: '<span>' + Math.round(U.pct(totalSpent, totalBudget || 1)) + '% من الميزانية</span>' }) +
+        VH.kpi({ label: 'الباقي', value: remain, icon: 'wallet', hint: remain >= 0 ? '<span style="color:var(--income)">لسه معاك</span>' : '<span style="color:var(--expense)">تعديت الميزانية</span>' }) +
+        VH.kpi({ label: 'متوسط اليوم', value: Math.round(totalSpent / Math.max(1, new Date().getDate())), icon: 'clock', hint: '<span>بناءً على أيام الشهر</span>' }) +
+        '</div>';
+
+      html += '<div class="card">' + VH.cardHead('ميزانية كل فئة', (VH.can('budgets') ? 'اكتب السقف الشهري — بيتحفظ لوحده' : 'سقف شهري لكل فئة')) +
+        '<div class="table-wrap"><table class="tb"><thead><tr>' +
+        '<th>الفئة</th><th>الميزانية</th><th>المصروف</th><th>الباقي</th><th style="width:30%">الاستهلاك</th><th></th>' +
+        '</tr></thead><tbody>';
+
+      cats.forEach(function (c) {
+        var b = M.budgetFor(c.id), s = M.spentInCategory(c.id, m);
+        var p = U.pct(s, b || 1);
+        var over = b > 0 && s > b;
+        html += '<tr data-cat="' + c.id + '">' +
+          '<td><div class="row" style="gap:8px"><span class="cat-dot" style="background:' + c.color + '"></span>' + U.esc(c.name) + '</div></td>' +
+          '<td>' + (VH.can('budgets')
+            ? '<input class="input" style="height:36px;width:110px;font-size:13px" type="number" step="any" min="0" value="' + b + '" data-budget="' + c.id + '">'
+            : '<span class="num">' + U.money(b) + '</span>') + '</td>' +
+          '<td class="num exp">' + U.money(s) + '</td>' +
+          '<td class="num ' + (over ? 'exp' : '') + '">' + U.money(b - s) + '</td>' +
+          '<td><div class="progress ' + (over ? 'over' : p > 80 ? 'warn' : '') + '"><i style="width:' + Math.min(100, p) + '%"></i></div>' +
+          '<div class="small muted" style="margin-top:3px">' + Math.round(p) + '%' + (over ? ' — تعديت الميزانية' : '') + '</div></td>' +
+          '<td><span class="badge ' + (over ? 'out' : 'soft') + '">' + (over ? 'زيادة' : b ? 'تمام' : 'بدون سقف') + '</span></td>' +
+          '</tr>';
+      });
+
+      html += '</tbody></table></div>' +
+        '<div class="card-pad" style="border-top:1px solid var(--line-2)"><div class="row-between"><span class="small muted">إجمالي الميزانية ' + U.money(totalBudget) + ' · المصروف ' + U.money(totalSpent) + '</span>' +
+        '<span class="small">' + (remain >= 0 ? 'باقي ' + U.money(remain) : 'تعديت بـ ' + U.money(-remain)) + '</span></div></div>' +
+        '</div>';
+
+      return html;
+    },
+
+    mount: function (root) {
+      U.on(root, 'change', '[data-budget]', function (e, el) {
+        M.setBudget(el.getAttribute('data-budget'), U.num(el.value));
+        U.toast('تم حفظ الميزانية', 'ok');
+        App.render();
+      });
+    }
+  };
+
+  /* ============================ التقارير ============================ */
+  Views.reports = {
+    title: 'التقارير',
+    icon: 'chart',
+    sub: function () { return 'مقارنة الشهور وتفصيل المصاريف'; },
+
+    render: function () {
+      var m = M.state.month;
+      var s = M.monthStats(m);
+      var prev = M.monthStats(U.shiftMonth(m, -1));
+      var series = M.monthlySeries(6);
+
+      var hasBars = series.some(function (x) { return x.income || x.expense; });
+      var bars = hasBars
+        ? Charts.bars(series.map(function (x) { return { label: U.monthLabel(x.key, true), income: x.income, expense: x.expense }; }))
+        : VH.empty({ icon: 'chart', title: 'لسه مفيش أرقام', text: 'سجّل حركات وهتلاقي هنا مقارنة الشهور.' });
+
+      var monthRows = series.slice().reverse().map(function (x) {
+        return '<tr><td>' + U.monthLabel(x.key) + '</td>' +
+          '<td class="num inc">' + U.money(x.income) + '</td>' +
+          '<td class="num exp">' + U.money(x.expense) + '</td>' +
+          '<td class="num">' + U.money(x.net) + '</td></tr>';
+      }).join('');
+
+      var catRows = s.byCat.map(function (c) {
+        var prevAmt = 0;
+        M.inMonth(U.shiftMonth(m, -1)).forEach(function (t) {
+          if (t.type === 'expense' && t.categoryId === c.id) prevAmt += M.personalAmount(t);
+        });
+        var diff = prevAmt ? Math.round(((c.amount - prevAmt) / prevAmt) * 100) : null;
+        return '<tr><td><div class="row" style="gap:8px"><span class="cat-dot" style="background:' + c.color + '"></span>' + U.esc(c.name) + '</div></td>' +
+          '<td class="num">' + U.money(c.amount) + '</td>' +
+          '<td class="num">' + Math.round(U.pct(c.amount, s.expense)) + '%</td>' +
+          '<td class="num">' + (prevAmt ? U.money(prevAmt) : '—') + '</td>' +
+          '<td>' + (diff === null ? '<span class="muted">—</span>' : Math.abs(diff) < 1 ? '<span class="muted">زي الشهر اللي فات</span>' : '<span class="delta ' + (diff > 0 ? 'down' : 'up') + '">' + (diff > 0 ? '▲' : '▼') + ' ' + Math.abs(diff) + '%</span>') + '</td></tr>';
+      }).join('');
+
+      var recv = M.receivables();
+
+      var html = '<div class="grid g-2" style="margin-bottom:16px">' +
+        '<div class="card">' + VH.cardHead('الدخل والمصروف', 'آخر 6 شهور') + '<div class="card-pad">' + bars +
+        '<div class="bars-legend" style="justify-content:center;margin-top:6px"><span><i style="background:#0e7c6b"></i>دخل</span><span><i style="background:#e2726f"></i>مصروف</span></div></div></div>' +
+        '<div class="card">' + VH.cardHead('ملخص الشهور', 'الشهر الحالي ' + U.monthLabel(m)) +
+        '<div class="table-wrap"><table class="tb"><thead><tr><th>الشهر</th><th>دخل</th><th>مصروف</th><th>الصافي</th></tr></thead><tbody>' +
+        monthRows + '</tbody></table></div></div>' +
+        '</div>';
+
+      html += '<div class="grid g-2-1">' +
+        '<div class="card">' + VH.cardHead('مصاريف ' + U.monthLabel(m) + ' حسب الفئة', 'المقارنة بالشهر اللي فات') +
+        '<div class="table-wrap"><table class="tb"><thead><tr><th>الفئة</th><th>المبلغ</th><th>النسبة</th><th>الشهر السابق</th><th>التغيير</th></tr></thead><tbody>' +
+        (catRows || '<tr><td colspan="5"><div class="empty" style="padding:26px">مفيش مصاريف الشهر ده</div></td></tr>') +
+        '</tbody></table></div></div>' +
+
+        '<div class="stack">' +
+        '<div class="card">' + VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها — مستحقات وسلف') +
+        '<div class="list">' + (recv.length ? recv.map(function (r) {
+          return '<div class="list-row" style="padding:11px 20px"><div class="list-ico" style="background:#eaf4fd;color:#2b6cb0">' + VH.initial(r.name) + '</div>' +
+            '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
+            '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) + '</div></div>' +
+            '<div style="text-align:left"><div class="list-amt" style="color:#2b6cb0">' + U.money(r.remaining) + '</div>' +
+            (r.remaining > 0
+              ? (VH.can('add_txn') && VH.can('edit_txn')
+                  ? '<button class="btn btn-sm btn-ghost" data-collect="' + r.items[0].id + '">تحصيل</button>'
+                  : '<span class="badge" style="background:#eaf4fd;color:#2b6cb0">باقي</span>')
+              : '<span class="badge inc">خلص</span>') +
+            '</div></div>';
+        }).join('') : VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>' +
+
+        '<div class="card">' + VH.cardHead('أكبر مصاريف الشهر', '') + '<div class="list">' +
+        (M.inMonth(m).filter(function (t) { return t.type === 'expense' && M.personalAmount(t) > 0; }).sort(function (a, b) { return M.personalAmount(b) - M.personalAmount(a); }).slice(0, 5).map(function (t) {
+          return VH.txnRow(t, { noActions: true });
+        }).join('') || '<div class="empty" style="padding:24px">مفيش مصاريف</div>') +
+        '</div></div>' +
+        '</div></div>';
+
+      return html;
+    },
+
+    mount: function (root) {
+      U.on(root, 'click', '[data-collect]', function (e, el) {
+        if (!VH.can('add_txn') || !VH.can('edit_txn')) { U.toast('التحصيل محتاج صلاحية إضافة وتعديل حركة.', 'err'); return; }
+        collectModal(el.getAttribute('data-collect'));
+      });
+    }
+  };
+
+  function collectModal(txnId) {
+    var t = M.txn(txnId);
+    if (!t || !t.thirdParty) return;
+    var remaining = M.remainingOf(t);
+    U.modal({
+      title: 'تحصيل من ' + t.thirdParty.name,
+      body: '<form id="col-form" class="form-grid">' +
+        '<div class="field span2"><div class="row-between" style="background:var(--surface-2);padding:10px 14px;border-radius:12px"><span class="small muted">الباقي عليه</span><b style="color:#2b6cb0">' + U.money(remaining) + '</b></div></div>' +
+        '<div class="field"><label>المبلغ المحصّل</label><input class="input" name="amount" type="number" step="any" min="0" max="' + remaining + '" value="' + remaining + '"></div>' +
+        '<div class="field"><label>التاريخ</label><input class="input" name="date" type="date" value="' + U.todayISO() + '"></div>' +
+        '<div class="field span2"><label>الفلوس راحت فين</label><select class="select" name="acc">' + VH.accountOptions(M.cashAccount() ? M.cashAccount().id : '') + '</select></div>' +
+        '<div class="field span2"><div class="inline-note">التحصيل مش دخل — بيقلّل اللي على الطرف التالت ويزوّد رصيد الحساب.</div></div>' +
+        '</form>',
+      footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="col-form">تحصيل</button>',
+      onMount: function (m, close) {
+        m.querySelector('#col-form').onsubmit = function (e) {
+          e.preventDefault();
+          var fd = new FormData(e.target);
+          var amt = U.num(fd.get('amount'));
+          if (amt <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
+          M.collect(txnId, amt, fd.get('acc'), fd.get('date'));
+          close();
+          U.toast('تم تسجيل التحصيل', 'ok');
+          App.render();
+        };
+      }
+    });
+  }
+
+  /* ============================ الإعدادات ============================ */
+  var PERM_LABELS = {
+    tx_expense: 'مصروف', tx_income: 'دخل', tx_transfer: 'تحويلات', tx_loan: 'سلف',
+    accounts: 'الحسابات والأرصدة', cards: 'الكروت', reports: 'التقارير',
+    add_txn: 'يضيف حركة', edit_txn: 'يعدل حركة', delete_txn: 'يحذف حركة',
+    edit_accounts: 'يعدل حسابات', edit_cards: 'يعدل كروت', add_categories: 'يضيف أصناف'
+  };
+  var VIEW_KEYS = ['tx_expense', 'tx_income', 'tx_transfer', 'tx_loan', 'accounts', 'cards', 'reports'];
+  var EDIT_KEYS = ['add_txn', 'edit_txn', 'delete_txn', 'edit_accounts', 'edit_cards', 'add_categories'];
+
+  function permsSummary(perms) {
+    var p = Auth.effective('member', perms || {});
+    var bits = [];
+    VIEW_KEYS.forEach(function (k) { if (p[k]) bits.push(PERM_LABELS[k]); });
+    var ed = EDIT_KEYS.filter(function (k) { return p[k]; }).map(function (k) { return PERM_LABELS[k]; });
+    return {
+      view: bits.length ? bits.join(' · ') : 'مفيش حاجة',
+      edit: ed.length ? ed.join(' · ') : 'اطلاع فقط'
+    };
+  }
+
+  Views.settings = {
+    title: 'الإعدادات',
+    icon: 'settings',
+    sub: function () { return Auth.isOwner() ? 'البيانات والمزامنة والمستخدمون' : 'حسابك وصلاحياتك'; },
+
+    render: function () {
+      var remote = !!(window.Auth && Auth.configured());
+      var owner = !remote || Auth.isOwner();
+      var cfg = Store.config();
+      var ad = M.adapter || {};
+      var isSync = ad.kind === 'supabase';
+      var backup = (!isSync && ad.getBackup) ? ad.getBackup() : null;
+      var email = (window.Auth && Auth.email) ? Auth.email() : '';
+      var html = '';
+
+      /* ---------- حسابي ---------- */
+      if (remote) {
+        var pm = permsSummary(Auth.member() ? Auth.member().perms : {});
+        html += '<div class="card">' + VH.cardHead('حسابي', owner ? 'صاحب الحساب — بيعدل كل حاجة' : 'عضو — الصلاحيات تحت') +
+          '<div class="card-pad">' +
+          '<div class="setting-row"><div><div class="s-t" dir="ltr" style="text-align:right">' + U.esc(email) + '</div>' +
+          '<div class="s-s">' + (owner ? 'بيضيف ويعدل ويحذف، وهو الوحيد اللي بيضيف مستخدمين ويحدد صلاحياتهم.' : 'بيشوف: ' + U.esc(pm.view) + ' — ' + U.esc(pm.edit)) + '</div></div>' +
+          '<span class="badge ' + (owner ? 'inc' : 'soft') + '">' + (owner ? 'مالك' : 'عضو') + '</span></div>' +
+          '<div class="row" style="margin-top:12px;gap:8px">' +
+          (Auth.can('log') ? '<button class="btn btn-sm" data-golog>' + U.icon('clock', 15) + ' افتح السجل</button>' : '') +
+          '<button class="btn btn-sm" data-signout>' + U.icon('logout', 15) + ' تسجيل الخروج</button>' +
+          '</div>' +
+          (owner ? '<div class="help" style="margin-top:10px">السجل بيسجل كل حركة بوقتها وبإيميل اللي عملها، وتغيير الصلاحيات بيتسجل فيه كمان.</div>' : '') +
+          '</div></div>';
+      }
+
+      /* ---------- عضو: صفحة مختصرة ---------- */
+      if (remote && !owner) {
+        var parties0 = M.db.parties || [];
+        var body = '';
+        if (VH.can('add_categories')) {
+          body += '<div class="card">' + VH.cardHead('الأصناف', 'بتظهر في قائمة الصنف عند التسجيل') +
+            '<div class="card-pad"><form id="cat-form" class="row" style="gap:8px;margin-bottom:14px">' +
+            '<input class="input grow" name="name" placeholder="صنف جديد…" style="height:40px">' +
+            '<select class="select" name="kind" style="width:120px;height:40px"><option value="expense">مصروف</option><option value="income">دخل</option></select>' +
+            '<button class="btn btn-sm btn-primary" type="submit">＋ ضيف</button></form>' +
+            '<div class="row wrap" style="gap:6px">' +
+            M.db.categories.map(function (c) {
+              return '<span class="badge" style="padding:5px 10px"><span class="cat-dot" style="background:' + c.color + '"></span>' + U.esc(c.name) +
+                ' <button class="icon-btn" style="width:20px;height:20px" data-del-cat="' + c.id + '">' + U.icon('x', 11) + '</button></span>';
+            }).join('') + '</div></div></div>';
+        }
+        if (parties0.length) {
+          body += '<div class="card">' + VH.cardHead('الأطراف (مستحق عندهم)', 'أسماء محفوظة') +
+            '<div class="card-pad"><div class="row wrap" style="gap:6px">' + parties0.map(function (p) {
+              return '<span class="badge" style="padding:5px 10px">' + U.icon('user', 12) + ' ' + U.esc(p.name) + '</span>';
+            }).join('') + '</div></div></div>';
+        }
+        body += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
+          '<div class="kv"><span class="k">الإصدار</span><span class="v">1.1</span></div>' +
+          '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
+          '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">Supabase (سحابي)</span></div>' +
+          '<div class="help" style="margin-top:10px">الصلاحيات بتتغير من صاحب الحساب، والبيانات بتوصلك مفلترة من السيرفر.</div>' +
+          '</div></div>';
+        return '<div class="grid g-2"><div class="stack">' + html + '</div><div class="stack">' + body + '</div></div>';
+      }
+
+      html += '<div class="grid g-2"><div class="stack">';
+
+      /* ---------- التخزين والمزامنة ---------- */
+      if (remote) {
+        html += '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: متزامن') +
+          '<div class="card-pad">' +
+          '<div class="setting-row"><div><div class="s-t">متزامن مع Supabase</div>' +
+          '<div class="s-s">بياناتك على قاعدة بياناتك، وبتتزامن على كل الأجهزة اللي تدخل بنفس الحساب.</div></div>' +
+          '<span class="dot ok"></span></div>' +
+          '<div class="setting-row"><div><div class="s-t">معرّف البيانات (سري)</div><div class="s-s" dir="ltr" style="text-align:right;word-break:break-all">' + U.esc(cfg.rowId) + '</div></div>' +
+          '<span class="badge">محمي</span></div>' +
+          '<div class="row" style="margin-top:12px;gap:8px"><button class="btn btn-sm btn-ghost" data-disconnect>فصل الحساب والرجوع للجهاز</button></div>' +
+          '<div class="help" style="margin-top:10px">لو فصلت، التطبيق هيرجع يخزّن على الجهاز ده بس (بياناتك على السحابة مش بتتمسح).</div>' +
+          '</div></div>';
+      } else {
+        html += '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: على الجهاز') +
+          '<div class="card-pad">' +
+          '<div class="setting-row"><div><div class="s-t">محفوظ على الجهاز</div>' +
+          '<div class="s-s">البيانات محفوظة في المتصفح على الجهاز ده بس. عشان تشوفها من الموبايل كمان وتبقى عليها يوزر، وصّل Supabase.</div></div>' +
+          '<span class="dot warn"></span></div>' +
+          '<div class="field" style="margin-top:12px"><label>Supabase URL</label><input class="input" id="sb-url" dir="ltr" placeholder="https://xxxxx.supabase.co" value="' + U.esc(cfg.supabaseUrl) + '"></div>' +
+          '<div class="field" style="margin-top:10px"><label>Supabase anon key</label><input class="input" id="sb-key" dir="ltr" placeholder="eyJhbGciOi..." value="' + U.esc(cfg.supabaseAnonKey) + '"></div>' +
+          '<div class="row" style="margin-top:14px;gap:8px"><button class="btn btn-primary grow" data-connect>' + U.icon('check', 16) + ' حفظ واتصال</button></div>' +
+          '<div class="help" style="margin-top:12px">بعد الحفظ هتظهر شاشة تسجيل دخول. خطوات إنشاء الحساب المجاني في ملف README.</div>' +
+          '</div></div>';
+      }
+
+      /* ---------- السجل ---------- */
+      html += '<div class="card">' + VH.cardHead('السجل', 'كل حركة اتعملت — امتى ومن مين') +
+        '<div class="card-pad">' +
+        (remote
+          ? '<div class="setting-row"><div><div class="s-t">باسم الحساب</div><div class="s-s" dir="ltr" style="text-align:right">' + U.esc(email) + '</div></div><span class="badge soft">' + ((M.db.log || []).length) + ' حدث</span></div>'
+          : '<div class="field"><label for="dev-name">اسم الجهاز (بيظهر في السجل)</label><input class="input" id="dev-name" value="' + U.esc(M.deviceName()) + '"><div class="hint">مثلاً: لابتوب البيت، أو الموبايل.</div></div>') +
+        '<div class="row" style="margin-top:12px;gap:8px"><button class="btn btn-sm" data-golog>' + U.icon('clock', 15) + ' افتح السجل</button>' +
+        (remote ? '' : '<span class="badge soft">' + ((M.db.log || []).length) + ' حدث</span>') + '</div>' +
+        '</div></div>';
+
+      /* ---------- المستخدمون ---------- */
+      if (remote) {
+        html += '<div class="card">' + VH.cardHead('المستخدمون', 'اللي يقدروا يفتحوا التطبيق — وكل واحد بيشوف إيه') +
+          '<div class="card-pad">' +
+          '<div id="members-list"><div class="help">بنجيب القائمة…</div></div>' +
+          '<form id="member-form" class="row" style="gap:8px;margin-top:14px">' +
+          '<input class="input grow" name="email" type="email" dir="ltr" placeholder="name@example.com" style="height:40px">' +
+          '<button class="btn btn-sm btn-primary" type="submit">＋ إضافة</button></form>' +
+          '<div class="help" style="margin-top:10px">الشخص لازم يعمل حساب بنفس الإيميل من شاشة الدخول. بعد الإضافة اضغط «الصلاحيات» عشان تحدد يشوف إيه ويعدّل إيه.</div>' +
+          '</div></div>';
+      }
+
+      /* ---------- عن التطبيق ---------- */
+      html += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
+        '<div class="kv"><span class="k">الإصدار</span><span class="v">1.1</span></div>' +
+        '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
+        '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">' + (isSync ? 'Supabase (سحابي)' : 'المتصفح (محلي)') + '</span></div>' +
+        '<div class="help" style="margin-top:10px">التطبيق بيشتغل من الموبايل والكمبيوتر. لو عايز تنزّله على الاستضافة، الملفات كلها جاهزة في مجلد المشروع ومعاها خطوات النشر.</div>' +
+        '</div></div>';
+
+      html += '</div><div class="stack">';
+
+      /* ---------- البيانات والنسخ ---------- */
+      html += '<div class="card">' + VH.cardHead('البيانات والنسخ الاحتياطي', 'صدّر نسخة قبل أي تغيير كبير') +
+        '<div class="card-pad">' +
+        '<div class="setting-row"><div><div class="s-t">تصدير نسخة (JSON)</div><div class="s-s">ملف فيه كل حساباتك وكروتك وحركاتك.</div></div>' +
+        '<button class="btn btn-sm" data-export>' + U.icon('download', 15) + ' تصدير</button></div>' +
+        '<div class="setting-row"><div><div class="s-t">استيراد نسخة</div><div class="s-s">هيستبدل البيانات الحالية بالملف اللي تختاره.</div></div>' +
+        '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="imp-file" accept="application/json,.json" hidden></label></div>' +
+        '<div class="setting-row"><div><div class="s-t">مسح كل البيانات</div><div class="s-s">يمسح كل الحركات والحسابات والكروت، ويسيب التطبيق فاضي زي أول مرة.</div></div>' +
+        '<button class="btn btn-sm btn-danger" data-empty>امسح كل البيانات</button></div>' +
+        '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">' +
+        (backup
+          ? 'آخر حالة للبيانات قبل ما تفتح التطبيق (' + backup.transactions.length + ' حركة). لو حصل أي مشكلة تقدر ترجّعها.'
+          : 'بتتحفظ لوحدها أول ما تفتح التطبيق على الجهاز. ' + (isSync ? 'مع المزامنة النسخ على السحابة.' : 'لسه مفيش نسخة.')) +
+        '</div>' + (backup ? '<button class="btn btn-sm" data-restore>استرجاع</button>' : '<span class="badge">—</span>') + '</div>' +
+        '<div class="setting-row"><div><div class="s-t">عدد الحركات المسجلة</div><div class="s-s">' + M.db.transactions.length + ' حركة · ' + M.db.accounts.length + ' حساب · ' + M.db.cards.length + ' كارت</div></div>' +
+        '<span class="badge soft">' + (M.db.demo ? 'بيانات تجريبية' : 'بياناتك') + '</span></div>' +
+        '</div></div>';
+
+      /* ---------- الأصناف ---------- */
+      html += '<div class="card">' + VH.cardHead('الأصناف', 'بتظهر في قائمة الصنف عند التسجيل') +
+        '<div class="card-pad"><form id="cat-form" class="row" style="gap:8px;margin-bottom:14px">' +
+        '<input class="input grow" name="name" placeholder="صنف جديد…" style="height:40px">' +
+        '<select class="select" name="kind" style="width:120px;height:40px"><option value="expense">مصروف</option><option value="income">دخل</option></select>' +
+        '<button class="btn btn-sm btn-primary" type="submit">＋ ضيف</button></form>' +
+        '<div style="margin-bottom:12px"><div class="lbl-sm" style="margin-bottom:6px">أصناف المصاريف</div><div class="row wrap" style="gap:6px">' +
+        M.categories('expense').map(function (c) {
+          return '<span class="badge" style="padding:5px 10px"><span class="cat-dot" style="background:' + c.color + '"></span>' + U.esc(c.name) +
+            ' <button class="icon-btn" style="width:20px;height:20px" data-del-cat="' + c.id + '">' + U.icon('x', 11) + '</button></span>';
+        }).join('') + '</div></div>' +
+        '<div><div class="lbl-sm" style="margin-bottom:6px">مصادر الدخل</div><div class="row wrap" style="gap:6px">' +
+        M.categories('income').map(function (c) {
+          return '<span class="badge" style="padding:5px 10px"><span class="cat-dot" style="background:' + c.color + '"></span>' + U.esc(c.name) +
+            ' <button class="icon-btn" style="width:20px;height:20px" data-del-cat="' + c.id + '">' + U.icon('x', 11) + '</button></span>';
+        }).join('') + '</div></div>' +
+        '</div></div>';
+
+      /* ---------- الأطراف ---------- */
+      var parties = M.db.parties || [];
+      html += '<div class="card">' + VH.cardHead('الأطراف (مستحق عندهم)', 'أسماء محفوظة تختارها بسرعة عند تسجيل مستحق') +
+        '<div class="card-pad"><form id="party-form" class="row" style="gap:8px;margin-bottom:14px">' +
+        '<input class="input grow" name="name" placeholder="اسم جديد… مثال: محمود" style="height:40px">' +
+        '<button class="btn btn-sm btn-primary" type="submit">＋ ضيف</button></form>' +
+        (parties.length
+          ? '<div class="row wrap" style="gap:6px">' + parties.map(function (p) {
+            return '<span class="badge" style="padding:5px 10px">' + U.icon('user', 12) + ' ' + U.esc(p.name) +
+              ' <button class="icon-btn" style="width:20px;height:20px" data-del-party="' + p.id + '">' + U.icon('x', 11) + '</button></span>';
+          }).join('') + '</div>'
+          : '<div class="help">مفيش أطراف محفوظة لحد دلوقتي. ضيف الاسم من هنا، أو من صفحة «إضافة حركة» وانت بتسجل مستحق — والاتنين بيتحفظوا في نفس القائمة.</div>') +
+        '<div class="help" style="margin-top:10px">لو حذفت اسم من القائمة، الحركات القديمة بتفضل زي ما هي — بس مش هيظهر في القائمة عند التسجيل.</div>' +
+        '</div></div>';
+
+      html += '</div></div>';
+      return html;
+    },
+
+    mount: function (root) {
+      var remote = !!(window.Auth && Auth.configured());
+      var owner = !remote || Auth.isOwner();
+
+      var connect = root.querySelector('[data-connect]');
+      if (connect) connect.onclick = function () {
+        var url = root.querySelector('#sb-url').value.trim();
+        var key = root.querySelector('#sb-key').value.trim();
+        if (!url || !key) { U.toast('اكتب رابط Supabase والمفتاح', 'err'); return; }
+        Store.saveConfig({ mode: 'supabase', supabaseUrl: url.replace(/\/+$/, ''), supabaseAnonKey: key });
+        U.toast('تمام — هيفتح شاشة تسجيل الدخول');
+        setTimeout(function () { location.reload(); }, 500);
+      };
+
+      var dis = root.querySelector('[data-disconnect]');
+      if (dis) dis.onclick = function () {
+        U.confirm({
+          title: 'فصل الحساب', danger: true, okText: 'افصل',
+          message: 'هتخرج من الحساب والتطبيق هيرجع يخزّن على الجهاز ده بس. بياناتك على Supabase مش هتتمسح.'
+        }).then(function (ok) {
+          if (!ok) return;
+          Auth.signOut().then(function () {
+            Store.saveConfig({ mode: 'local' });
+            location.reload();
+          });
+        });
+      };
+
+      var devName = root.querySelector('#dev-name');
+      if (devName) devName.onchange = function () {
+        M.setDeviceName(devName.value.trim());
+        U.toast('تم حفظ اسم الجهاز', 'ok');
+      };
+      var goLog = root.querySelector('[data-golog]');
+      if (goLog) goLog.onclick = function () { App.go('log'); };
+
+      /* ---------- المستخدمون والصلاحيات ---------- */
+      var listEl = root.querySelector('#members-list');
+      if (listEl && remote && owner) {
+        var rows = [];
+
+        var rowHtml = function (m) {
+          var isOwner = m.role === 'owner';
+          var pm = permsSummary(m.perms);
+          return '<div class="list-row" style="padding:12px 4px;align-items:flex-start">' +
+            '<div class="list-ico" style="background:var(--brand-soft);color:var(--brand)">' + U.icon('user', 16) + '</div>' +
+            '<div class="list-main"><div class="list-t" dir="ltr" style="text-align:right">' + U.esc(m.email) + '</div>' +
+            '<div class="list-s">' + (isOwner ? 'صاحب الحساب — كل الصلاحيات' : 'بيشوف: ' + U.esc(pm.view) + '<br>' + U.esc(pm.edit)) + '</div></div>' +
+            (isOwner
+              ? '<span class="badge inc">مالك</span>'
+              : '<div class="row" style="gap:4px"><button class="btn btn-sm btn-ghost" data-perms="' + U.esc(m.email) + '">الصلاحيات</button>' +
+                '<button class="icon-btn" data-del-member="' + U.esc(m.email) + '" title="شيل الصلاحية">' + U.icon('trash', 16) + '</button></div>') +
+            '</div>';
+        };
+
+        var renderList = function () {
+          listEl.innerHTML = '<div class="list">' + rows.map(rowHtml).join('') + '</div>';
+        };
+        var loadList = function () {
+          Auth.Members.list().then(function (r) { rows = r; renderList(); }).catch(function (e) {
+            listEl.innerHTML = '<div class="help">مش قادر أجيب القائمة: ' + U.esc(e.message) + '</div>';
+          });
+        };
+        loadList();
+
+        var mform = root.querySelector('#member-form');
+        if (mform) mform.onsubmit = function (e) {
+          e.preventDefault();
+          var em = (new FormData(mform).get('email') || '').trim().toLowerCase();
+          if (!em || em.indexOf('@') < 1) { U.toast('اكتب إيميل صحيح', 'err'); return; }
+          var start = { tx_expense: true, tx_income: false, tx_transfer: false, tx_loan: false,
+            accounts: false, cards: false, reports: false,
+            add_txn: false, edit_txn: false, delete_txn: false,
+            edit_accounts: false, edit_cards: false, add_categories: false };
+          Auth.Members.add(em, start).then(function () {
+            M.log('setup', 'أضاف مستخدم', em + ' (مصروف بس — اطلاع)');
+            U.toast('تمت الإضافة — اضغط «الصلاحيات» وحدد له', 'ok');
+            mform.reset();
+            loadList();
+          }).catch(function (er) { U.toast(er.message || 'مش قادر أضيف', 'err'); });
+        };
+
+        U.on(root, 'click', '[data-perms]', function (e, el2) {
+          var em = el2.getAttribute('data-perms');
+          var m = rows.filter(function (x) { return x.email === em; })[0] || { email: em, perms: {} };
+          permsModal(em, m.perms || {}, function (next) {
+            Auth.Members.setPerms(em, next).then(function () {
+              var pm = permsSummary(next);
+              M.log('setup', 'غيّر صلاحيات', em + ' — بيشوف: ' + pm.view + ' | ' + pm.edit);
+              U.toast('تم حفظ الصلاحيات', 'ok');
+              loadList();
+            }).catch(function (er) { U.toast(er.message || 'مش قادر أحفظ', 'err'); });
+          });
+        });
+
+        U.on(root, 'click', '[data-del-member]', function (e, el2) {
+          var em = el2.getAttribute('data-del-member');
+          U.confirm({ title: 'شيل الصلاحية', danger: true, okText: 'شيل', message: 'هتشيل وصول «' + em + '» للبيانات. مش هيقدر يفتح التطبيق تاني.' })
+            .then(function (ok) {
+              if (!ok) return;
+              Auth.Members.remove(em).then(function () {
+                M.log('setup', 'شال مستخدم', em);
+                U.toast('تم شيل الصلاحية', 'ok');
+                loadList();
+              }).catch(function (er) { U.toast(er.message || 'مش قادر أشيل', 'err'); });
+            });
+        });
+      }
+
+      var restore = root.querySelector('[data-restore]');
+      if (restore) restore.onclick = function () {
+        var b = M.adapter.getBackup ? M.adapter.getBackup() : null;
+        if (!b) { U.toast('مفيش نسخة أمان', 'err'); return; }
+        U.confirm({
+          title: 'استرجاع نسخة الأمان', danger: true, okText: 'استرجع',
+          message: 'هيتم استبدال البيانات الحالية بالنسخة اللي فيها ' + b.transactions.length + ' حركة. متأكد؟'
+        }).then(function (ok) {
+          if (!ok) return;
+          M.importDb(b);
+          U.toast('تم الاسترجاع', 'ok');
+          App.render();
+        });
+      };
+
+      var exp = root.querySelector('[data-export]');
+      if (exp) exp.onclick = function () {
+        M.log('data', 'صدّر', 'نسخة احتياطية');
+        var blob = new Blob([JSON.stringify(M.db, null, 2)], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'masarif-backup-' + U.todayISO() + '.json';
+        document.body.appendChild(a); a.click(); a.remove();
+        U.toast('تم تصدير النسخة', 'ok');
+      };
+
+      var imp = root.querySelector('#imp-file');
+      if (imp) imp.onchange = function () {
+        var f = imp.files[0];
+        if (!f) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          try {
+            var obj = JSON.parse(fr.result);
+            if (!obj || !obj.transactions) throw new Error('ملف غير صالح');
+            M.importDb(obj);
+            U.toast('تم استيراد البيانات', 'ok');
+            App.render();
+          } catch (e) { U.toast('الملف مش صالح: ' + e.message, 'err'); }
+        };
+        fr.readAsText(f);
+      };
+
+      var em2 = root.querySelector('[data-empty]');
+      if (em2) em2.onclick = function () {
+        U.confirm({ title: 'مسح كل البيانات', danger: true, okText: 'امسح', message: 'هيتم مسح كل الحركات والحسابات والكروت. خد نسخة احتياطية الأول لو محتاج.' })
+          .then(function (ok) { if (!ok) return; M.resetToEmpty(); U.toast('تم المسح — التطبيق فاضي', 'ok'); App.go('dashboard'); });
+      };
+
+      var catForm = root.querySelector('#cat-form');
+      if (catForm) catForm.onsubmit = function (e) {
+        e.preventDefault();
+        var fd = new FormData(catForm);
+        var name = (fd.get('name') || '').trim();
+        if (!name) { U.toast('اكتب اسم الصنف', 'err'); return; }
+        M.addCategory(name, fd.get('kind'));
+        U.toast('تم إضافة الصنف', 'ok');
+        App.render();
+      };
+
+      var partyForm = root.querySelector('#party-form');
+      if (partyForm) partyForm.onsubmit = function (e) {
+        e.preventDefault();
+        var nm = (new FormData(partyForm).get('name') || '').trim();
+        if (!nm) { U.toast('اكتب الاسم', 'err'); return; }
+        if (M.partyNames().indexOf(nm) > -1 && (M.db.parties || []).some(function (p) { return p.name === nm; })) {
+          U.toast('الاسم موجود في القائمة بالفعل', 'err');
+          return;
+        }
+        M.addParty(nm);
+        U.toast('تم إضافة الطرف', 'ok');
+        App.render();
+      };
+
+      U.on(root, 'click', '[data-del-party]', function (e, el2) {
+        var id = el2.getAttribute('data-del-party');
+        var p = (M.db.parties || []).filter(function (x) { return x.id === id; })[0];
+        U.confirm({ title: 'حذف الطرف', danger: true, okText: 'احذف', message: 'هتشيل «' + (p ? p.name : '') + '» من قائمة الأطراف. الحركات القديمة مش هتتأثر.' })
+          .then(function (ok) { if (!ok) return; M.removeParty(id); App.render(); });
+      });
+
+      U.on(root, 'click', '[data-del-cat]', function (e, el2) {
+        var id = el2.getAttribute('data-del-cat');
+        var c = M.category(id);
+        U.confirm({ title: 'حذف الصنف', danger: true, okText: 'احذف', message: 'هتحذف صنف «' + (c ? c.name : '') + '» من القائمة. الحركات القديمة مش هتتأثر.' })
+          .then(function (ok) { if (!ok) return; M.removeCategory(id); App.render(); });
+      });
+    }
+  };
+
+  /* ---------- نافذة صلاحيات العضو ---------- */
+  function permsModal(email, cur, onSave) {
+    var p = Auth.effective('member', cur);
+    function box(key, label, hint, disabled) {
+      return '<label class="switch" style="display:flex;align-items:center;gap:10px;padding:7px 0' + (disabled ? ';opacity:.45' : '') + '">' +
+        '<input type="checkbox" data-perm="' + key + '"' + (p[key] ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
+        '<span class="track"></span><span class="sw-lbl">' + U.esc(label) +
+        (hint ? '<span class="hint" style="display:block;font-weight:400">' + U.esc(hint) + '</span>' : '') + '</span></label>';
+    }
+
+    U.modal({
+      title: 'صلاحيات ' + email,
+      wide: true,
+      body: '<div class="help" style="margin-bottom:10px">اختار اللي يشوفه واللي يقدر يعمله. أي حاجة مش مسموحة مش بتتبعت لجهازه أصلاً، والسيرفر بيرفضها لو حاول.</div>' +
+        '<div class="grid g-2" style="gap:18px">' +
+        '<div><div class="lbl-sm" style="margin-bottom:4px">يشوف إيه</div>' +
+        box('tx_expense', 'المصروفات') +
+        box('tx_income', 'الدخل') +
+        box('tx_transfer', 'التحويلات وسداد الكروت') +
+        box('tx_loan', 'السلف والمستحق عند الآخرين') +
+        box('accounts', 'الحسابات والأرصدة', p.tx_income ? 'بيتطلب صلاحية الدخل — الرصيد بيفضح الدخل' : 'محتاج صلاحية «الدخل» الأول', !p.tx_income) +
+        box('cards', 'الكروت') +
+        box('reports', 'التقارير') +
+        '</div>' +
+        '<div><div class="lbl-sm" style="margin-bottom:4px">يقدر يعمل إيه</div>' +
+        box('add_txn', 'يضيف حركة') +
+        box('edit_txn', 'يعدل حركة') +
+        box('delete_txn', 'يحذف حركة') +
+        box('edit_accounts', 'يعدل حسابات') +
+        box('edit_cards', 'يعدل كروت') +
+        box('add_categories', 'يضيف أصناف') +
+        '</div></div>' +
+        '<div class="help" style="margin-top:10px">التحصيل محتاج «يضيف حركة» و«يعدل حركة» مع بعض. الميزانية والسجل للمالك بس.</div>',
+      footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" data-save-perms>حفظ</button>',
+      onMount: function (m, close) {
+        var boxes = m.querySelectorAll('[data-perm]');
+        function sync() {
+          var income = m.querySelector('[data-perm="tx_income"]').checked;
+          var acc = m.querySelector('[data-perm="accounts"]');
+          acc.disabled = !income;
+          if (!income) acc.checked = false;
+        }
+        boxes.forEach(function (b) { b.onchange = sync; });
+        sync();
+        m.querySelector('[data-save-perms]').onclick = function () {
+          var out = {};
+          boxes.forEach(function (b) { out[b.getAttribute('data-perm')] = !!b.checked; });
+          if (out.accounts && !out.tx_income) out.accounts = false;
+          close();
+          onSave(out);
+        };
+      }
+    });
+  }
+})();

@@ -1,0 +1,477 @@
+/* صفحة إضافة حركة + صفحة الحركات */
+(function () {
+  'use strict';
+  var U = window.U, M = window.M, VH = window.VH, Views = window.Views = window.Views || {};
+
+  function blankDraft() {
+    return {
+      type: 'expense', date: U.todayISO(), qty: 1, price: '', amount: '', note: '',
+      catId: '', newCat: '', pay: '', third: false, thirdName: '', thirdNew: '', thirdOwed: '',
+      from: '', to: '', collectRef: ''
+    };
+  }
+  function draft() {
+    if (!M.state.draft) M.state.draft = blankDraft();
+    return M.state.draft;
+  }
+
+  function catOptions(kind, selected) {
+    var cats = M.categories(kind);
+    return cats.map(function (c) {
+      return '<option value="' + c.id + '"' + (selected === c.id ? ' selected' : '') + '>' + U.esc(c.name) + '</option>';
+    }).join('') + '<option value="__new"' + (selected === '__new' ? ' selected' : '') + '>＋ صنف جديد…</option>';
+  }
+
+  function partyOptions(selected) {
+    var names = M.partyNames();
+    var out = '<option value=""' + (!selected ? ' selected' : '') + '>اختار الطرف…</option>';
+    out += names.map(function (n) {
+      return '<option value="' + U.esc(n) + '"' + (selected === n ? ' selected' : '') + '>' + U.esc(n) + '</option>';
+    }).join('');
+    out += '<option value="__new"' + (selected === '__new' ? ' selected' : '') + '>＋ طرف جديد…</option>';
+    return out;
+  }
+
+  function amountField(d) {
+    return '<div class="field span2"><div class="total-box"><span class="lbl">الإجمالي</span>' +
+      '<input id="f-amount" class="input-lg" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + (d.amount === '' ? '' : d.amount) + '" style="border:0;background:transparent;text-align:left;padding:0;height:auto;color:var(--brand-dark);font-weight:700;width:55%">' +
+      '</div><div class="inline-note">الكمية × السعر بيتحسبوا لوحدهم، وتقدر تعدّل الإجمالي على طول.</div></div>';
+  }
+
+  function renderForm(d) {
+    var h = '';
+    var segs = [['expense', 'مصروف', 'exp'], ['income', 'دخل', 'inc'], ['loan', 'سلفة', ''], ['transfer', 'تحويل', ''], ['cardpay', 'سداد كارت', ''], ['collect', 'تحصيل', '']];
+    var canType = function (t) {
+      if (t === 'expense') return VH.can('tx_expense');
+      if (t === 'income') return VH.can('tx_income');
+      if (t === 'loan') return VH.can('tx_loan');
+      if (t === 'transfer' || t === 'cardpay') return VH.can('tx_transfer');
+      if (t === 'collect') return VH.can('tx_loan') && VH.can('edit_txn');
+      return true;
+    };
+    segs = segs.filter(function (x) { return canType(x[0]); });
+    h += '<div class="segmented" style="margin-bottom:16px">' + segs.map(function (s) {
+      return '<button type="button" class="seg ' + (d.type === s[0] ? 'active ' + s[2] : '') + '" data-type="' + s[0] + '">' + s[1] + '</button>';
+    }).join('') + '</div>';
+
+    h += '<div class="form-grid">';
+    h += '<div class="field"><label for="f-date">التاريخ</label><input id="f-date" class="input" type="date" value="' + U.esc(d.date || U.todayISO()) + '"><div class="hint">متسجل لوحده بتاريخ النهاردة</div></div>';
+
+    if (d.type === 'expense' || d.type === 'income') {
+      h += '<div class="field"><label for="f-cat">' + (d.type === 'income' ? 'مصدر الدخل' : 'الصنف') + '</label><select id="f-cat" class="select">' + catOptions(d.type, d.catId) + '</select></div>';
+      h += '<div class="field span2" id="newcat-wrap"' + (d.catId === '__new' ? '' : ' hidden') + '><label for="f-newcat">اسم الصنف الجديد</label><input id="f-newcat" class="input" placeholder="مثال: صيانة عربية" value="' + U.esc(d.newCat) + '"><div class="hint">هيتضاف للقائمة على طول ويبقى تختاره بعد كده.</div></div>';
+      h += '<div class="field span2"><label for="f-note">البيان / الوصف</label><input id="f-note" class="input" placeholder="مثال: سوبر ماركت" value="' + U.esc(d.note) + '"></div>';
+      h += '<div class="field"><label for="f-qty">الكمية</label><input id="f-qty" class="input" type="number" inputmode="decimal" step="any" min="0" value="' + U.esc(d.qty) + '"></div>';
+      h += '<div class="field"><label for="f-price">سعر الوحدة</label><input id="f-price" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.price) + '"></div>';
+      h += amountField(d);
+      h += '<div class="field span2"><label for="f-pay">' + (d.type === 'income' ? 'استلمت الفلوس في' : 'طريقة الدفع') + '</label><select id="f-pay" class="select">' + VH.payOptions(d.pay) + '</select><div class="inline-note" id="pay-note"></div></div>';
+      if (d.type === 'expense') {
+        h += '<div class="field span2" style="padding:12px 14px;background:var(--surface-2);border-radius:12px;border:1px solid var(--line)">' +
+          '<label class="switch"><input type="checkbox" id="f-3p"' + (d.third ? ' checked' : '') + '><span class="track"></span><span class="sw-lbl">الحركة دي مستحق عند طرف تالت (مش مصروفك الشخصي)</span></label>' +
+          '<div class="hint">مثال: اشتريت حاجة لصاحبك على الكارت، وهو هيرجّعلك فلوسها.</div></div>';
+        h += '<div class="form-grid span2" id="third-wrap" style="padding:0 2px"' + (d.third ? '' : ' hidden') + '>' +
+          '<div class="field"><label for="f-3p-name">الطرف التالت</label><select id="f-3p-name" class="select">' + partyOptions(d.thirdName) + '</select></div>' +
+          '<div class="field"><label for="f-3p-owed">المبلغ المستحق عليه</label><input id="f-3p-owed" class="input" type="number" step="any" min="0" placeholder="كل المبلغ" value="' + U.esc(d.thirdOwed) + '"><div class="hint">الباقي (الإجمالي − المستحق) بيتحسب مصروفك الشخصي.</div></div>' +
+          '<div class="field span2" id="newparty-wrap"' + (d.thirdName === '__new' ? '' : ' hidden') + '><label for="f-3p-new">اسم الطرف الجديد</label><input id="f-3p-new" class="input" placeholder="مثال: محمود" value="' + U.esc(d.thirdNew) + '"><div class="hint">هيتحفظ في قائمة الأطراف وتقدر تختاره بعد كده من غير ما تكتبه تاني.</div></div>' +
+          '</div>';
+      }
+    }
+
+    if (d.type === 'loan') {
+      h += '<div class="field"><label for="f-3p-name">سلفت لمين</label><select id="f-3p-name" class="select">' + partyOptions(d.thirdName) + '</select></div>';
+      h += '<div class="field"><label for="f-amount">المبلغ</label><input id="f-amount" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
+      h += '<div class="field span2" id="newparty-wrap"' + (d.thirdName === '__new' ? '' : ' hidden') + '><label for="f-3p-new">اسم الشخص الجديد</label><input id="f-3p-new" class="input" placeholder="مثال: محمود" value="' + U.esc(d.thirdNew) + '"><div class="hint">هيتحفظ في قائمة الأطراف وتختاره بعد كده على طول.</div></div>';
+      h += '<div class="field span2"><label for="f-from">طلعت منين</label><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select><div class="inline-note">الفلوس بتتخصم من الحساب بس مش بتتحسب مصروف — بتتحسب مستحقة عند الشخص لحد ما ترجع.</div></div>';
+      h += '<div class="field span2"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
+    }
+
+    if (d.type === 'transfer' || d.type === 'cardpay') {
+      h += '<div class="field"><label for="f-from">من حساب</label><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>';
+      if (d.type === 'transfer') {
+        h += '<div class="field"><label for="f-to">إلى حساب</label><select id="f-to" class="select">' + VH.accountOptions(d.to) + '</select></div>';
+      } else {
+        h += '<div class="field"><label for="f-to">الكارت</label><select id="f-to" class="select">' + M.db.cards.map(function (c) {
+          return '<option value="' + c.id + '"' + (d.to === c.id ? ' selected' : '') + '>' + U.esc(c.name) + ' — مستخدم ' + U.money(M.cardUsed(c.id)) + ' · أقل سداد ' + U.money(M.cardMinPayment(c.id)) + '</option>';
+        }).join('') + '</select></div>';
+      }
+      h += '<div class="field"><label for="f-amount">المبلغ</label><input id="f-amount" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
+      h += '<div class="field"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
+      h += '<div class="field span2"><div class="inline-note" id="pay-note"></div></div>';
+    }
+
+    if (d.type === 'collect') {
+      var recv = M.receivables();
+      h += '<div class="field span2"><label for="f-collect">المستحق من مين</label><select id="f-collect" class="select">' +
+        (recv.length ? recv.map(function (r) {
+          return '<option value="' + U.esc(r.items[0].id) + '"' + (d.collectRef === r.items[0].id ? ' selected' : '') + '>' + U.esc(r.name) + ' — باقي ' + U.money(r.remaining) + '</option>';
+        }).join('') : '<option value="">مفيش مستحقات مسجلة</option>') + '</select></div>';
+      h += '<div class="field"><label for="f-amount">المبلغ المحصّل</label><input id="f-amount" class="input" type="number" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
+      h += '<div class="field"><label for="f-pay">يتحط في</label><select id="f-pay" class="select">' + VH.payOptions(d.pay) + '</select></div>';
+      h += '<div class="field span2"><label for="f-date">التاريخ</label><input id="f-date" class="input" type="date" value="' + U.esc(d.date) + '"></div>';
+      h += '<div class="field span2"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
+    }
+
+    h += '</div>';
+
+    h += '<div class="row" style="margin-top:18px;gap:10px">' +
+      '<button class="btn btn-primary" type="submit" style="flex:1">' + U.icon('check', 18) + (M.state.editingId ? ' حفظ التعديل' : ' تسجيل الحركة') + '</button>' +
+      (M.state.editingId ? '<button class="btn btn-ghost" type="button" id="cancel-edit">إلغاء</button>' : '<button class="btn btn-ghost" type="button" id="reset-form">مسح</button>') +
+      '</div>';
+
+    return h;
+  }
+
+  function summaryCard() {
+    var t = M.totals(), cash = M.cashAccount();
+    return '<div class="card">' + VH.cardHead('ملخص سريع', 'الأرصدة الحالية') +
+      '<div class="card-pad" style="padding-top:10px">' +
+      '<div class="kv"><span class="k">' + U.icon('cash', 14) + ' الخزنة</span><span class="v num">' + U.money(cash ? M.accountBalance(cash.id) : 0) + '</span></div>' +
+      '<div class="kv"><span class="k">' + U.icon('bank', 14) + ' البنوك والمحافظ</span><span class="v num">' + U.money(t.banks + t.wallets) + '</span></div>' +
+      '<div class="kv"><span class="k">' + U.icon('card', 14) + ' مستخدم من الكروت</span><span class="v num exp">' + U.money(t.cardsDue) + '</span></div>' +
+      '<div class="kv"><span class="k">' + U.icon('user', 14) + ' عند آخرين</span><span class="v num" style="color:#2b6cb0">' + U.money(t.receivable) + '</span></div>' +
+      '</div></div>';
+  }
+
+  function tipCard() {
+    return '<div class="card"><div class="card-pad">' +
+      '<div class="row" style="gap:9px;margin-bottom:8px"><span class="kpi-ico">' + U.icon('info', 15) + '</span><b style="font-size:13.5px">إزاي تسجّل بسرعة</b></div>' +
+      '<div class="help">' +
+      '1. التاريخ بيتسجل لوحده — غيّره بس لو الحركة قديمة.<br>' +
+      '2. اختار الصنف، أو اختار «＋ صنف جديد» واكتبه.\n<br>' +
+      '3. الكمية × السعر = الإجمالي.\n<br>' +
+      '4. اختار طريقة الدفع، والمبلغ بيتخصم من رصيدها على طول.\n' +
+      '</div></div></div>';
+  }
+
+  /* ============================ صفحة إضافة حركة ============================ */
+  Views.add = {
+    title: 'إضافة حركة',
+    icon: 'plus',
+    sub: function () { return M.state.editingId ? 'بتعدّل حركة مسجلة' : 'سجّل مصروف أو دخل في ثواني'; },
+
+    render: function () {
+      var d = draft();
+      if (!d.pay) d.pay = (M.cashAccount() ? 'acc:' + M.cashAccount().id : '');
+      if (!d.from && M.db.accounts.length) d.from = M.db.accounts[0].id;
+      if (!d.to) {
+        if (d.type === 'cardpay' && M.db.cards.length) d.to = M.db.cards[0].id;
+        else if (M.db.accounts.length > 1) d.to = M.db.accounts[1].id;
+      }
+      if (!d.catId) d.catId = (M.categories('expense')[0] || {}).id || '';
+      if (d.type === 'income' && d.catId && !M.category(d.catId)) d.catId = (M.categories('income')[0] || {}).id;
+
+      var editing = M.state.editingId ? M.txn(M.state.editingId) : null;
+      return '<div class="grid g-2-1">' +
+        '<div class="card">' +
+        VH.cardHead(editing ? 'تعديل حركة' : 'حركة جديدة', editing ? 'عدّل البيانات واحفظ' : 'املأ الخانات والسعر والإجمالي بيتحسبوا لوحدهم') +
+        '<div class="card-pad"><form id="entry-form" autocomplete="off">' + renderForm(d) + '</form></div>' +
+        '</div>' +
+        '<div class="stack">' + summaryCard() + tipCard() + '</div>' +
+        '</div>';
+    },
+
+    mount: function (root) {
+      var form = root.querySelector('#entry-form');
+      if (!form) return;
+      var d = draft();
+
+      function capture() {
+        var g = function (id) { var el = form.querySelector(id); return el ? el.value : undefined; };
+        if (g('#f-date') !== undefined) d.date = g('#f-date');
+        if (g('#f-note') !== undefined) d.note = g('#f-note');
+        if (g('#f-qty') !== undefined) d.qty = g('#f-qty');
+        if (g('#f-price') !== undefined) d.price = g('#f-price');
+        if (g('#f-amount') !== undefined) d.amount = g('#f-amount');
+        if (g('#f-cat') !== undefined) d.catId = g('#f-cat');
+        if (g('#f-newcat') !== undefined) d.newCat = g('#f-newcat');
+        if (g('#f-pay') !== undefined) d.pay = g('#f-pay');
+        if (g('#f-from') !== undefined) d.from = g('#f-from');
+        if (g('#f-to') !== undefined) d.to = g('#f-to');
+        if (g('#f-3p')) d.third = form.querySelector('#f-3p').checked;
+        if (g('#f-3p-name') !== undefined) d.thirdName = g('#f-3p-name');
+        if (g('#f-3p-new') !== undefined) d.thirdNew = g('#f-3p-new');
+        if (g('#f-3p-owed') !== undefined) d.thirdOwed = g('#f-3p-owed');
+        if (g('#f-collect') !== undefined) d.collectRef = g('#f-collect');
+      }
+
+      function payNote() {
+        var note = form.querySelector('#pay-note');
+        if (!note) return;
+        var amt = U.num((form.querySelector('#f-amount') || {}).value);
+        var pay = (form.querySelector('#f-pay') || {}).value || '';
+        if (!pay) { note.textContent = ''; return; }
+        var parts = pay.split(':');
+        if (parts[0] === 'acc') {
+          var bal = M.accountBalance(parts[1]);
+          note.innerHTML = 'الرصيد الحالي ' + U.money(bal) + (amt ? ' — هيبقى <b>' + U.money(bal - amt) + '</b> بعد الحركة' : '');
+        } else {
+          var used = M.cardUsed(parts[1]), avail = M.cardAvailable(parts[1]);
+          note.innerHTML = 'المتاح على الكارت ' + U.money(avail) + (amt ? ' — هيبقى <b>' + U.money(avail - amt) + '</b> بعد الحركة' : '');
+        }
+      }
+
+      function recalc() {
+        var q = U.num((form.querySelector('#f-qty') || {}).value);
+        var p = (form.querySelector('#f-price') || {}).value;
+        var amtEl = form.querySelector('#f-amount');
+        if (!amtEl) return;
+        if (p !== '' && p != null) amtEl.value = Math.round(q * U.num(p) * 100) / 100;
+        payNote();
+      }
+
+      U.on(form, 'click', '.seg', function (e, el) {
+        capture();
+        var t = el.getAttribute('data-type');
+        if (t !== d.type) {
+          d.type = t; d.amount = ''; d.price = '';
+          if (t === 'income') d.catId = (M.categories('income')[0] || {}).id || '';
+          if (t === 'expense') d.catId = (M.categories('expense')[0] || {}).id || '';
+        }
+        App.render();
+      });
+
+      form.addEventListener('input', function (e) {
+        if (e.target.id === 'f-qty' || e.target.id === 'f-price') recalc();
+        if (e.target.id === 'f-amount') payNote();
+      });
+
+      form.addEventListener('change', function (e) {
+        if (e.target.id === 'f-cat') {
+          var wrap = form.querySelector('#newcat-wrap');
+          if (wrap) wrap.hidden = e.target.value !== '__new';
+          if (e.target.value !== '__new') {
+            var nc = form.querySelector('#f-newcat'); if (nc) nc.value = '';
+          }
+        }
+        if (e.target.id === 'f-pay') payNote();
+        if (e.target.id === 'f-3p-name') {
+          var npw = form.querySelector('#newparty-wrap');
+          if (npw) npw.hidden = e.target.value !== '__new';
+          if (e.target.value === '__new') {
+            var ni = form.querySelector('#f-3p-new');
+            if (ni) setTimeout(function () { ni.focus(); }, 30);
+          }
+        }
+        if (e.target.id === 'f-3p') {
+          var tw = form.querySelector('#third-wrap');
+          if (tw) {
+            tw.hidden = !e.target.checked;
+            if (e.target.checked) {
+              var owed = form.querySelector('#f-3p-owed');
+              if (owed && !owed.value) owed.value = (form.querySelector('#f-amount') || {}).value || '';
+            }
+          }
+        }
+        if (e.target.id === 'f-from' || e.target.id === 'f-to' || e.target.id === 'f-amount') payNote();
+      });
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        capture();
+        save(form, d);
+      });
+
+      var cancel = form.querySelector('#cancel-edit');
+      if (cancel) cancel.onclick = function () {
+        M.state.editingId = null;
+        M.state.draft = blankDraft();
+        U.toast('تم إلغاء التعديل');
+        App.render();
+      };
+      var reset = form.querySelector('#reset-form');
+      if (reset) reset.onclick = function () {
+        M.state.draft = blankDraft();
+        App.render();
+      };
+
+      payNote();
+    }
+  };
+
+  function save(form, d) {
+    var date = d.date || U.todayISO();
+    var amount = U.num(d.amount);
+    var t = null;
+
+    if (d.type === 'expense' || d.type === 'income') {
+      if (amount <= 0) { U.toast('اكتب مبلغ أكبر من صفر', 'err'); return; }
+      var catId = d.catId;
+      if (catId === '__new' || !catId) {
+        var nm = (d.newCat || '').trim();
+        if (!nm) { U.toast('اكتب اسم الصنف الجديد', 'err'); return; }
+        var existing = M.categories(d.type).filter(function (c) { return c.name === nm; })[0];
+        catId = existing ? existing.id : M.addCategory(nm, d.type).id;
+      }
+      var pay = (d.pay || '').split(':');
+      if (!pay[1]) { U.toast('اختار طريقة الدفع', 'err'); return; }
+      t = {
+        type: d.type, date: date, categoryId: catId, note: (d.note || '').trim(),
+        qty: U.num(d.qty) || 1, unitPrice: U.num(d.price) || amount, amount: amount,
+        payKind: pay[0] === 'card' ? 'card' : 'account',
+        accountId: pay[0] === 'acc' ? pay[1] : null,
+        cardId: pay[0] === 'card' ? pay[1] : null
+      };
+      if (d.type === 'expense' && d.third) {
+        var name = (d.thirdName || '').trim();
+        if (name === '__new') {
+          name = (d.thirdNew || '').trim();
+          if (!name) { U.toast('اكتب اسم الطرف الجديد', 'err'); return; }
+          M.addParty(name);
+        }
+        if (!name) { U.toast('اختار الطرف التالت أو ضيف طرف جديد', 'err'); return; }
+        var owed = d.thirdOwed === '' ? amount : U.num(d.thirdOwed);
+        t.thirdParty = { name: name, owed: Math.min(owed, amount), collected: 0 };
+      }
+    } else if (d.type === 'loan') {
+      if (amount <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
+      var ln = (d.thirdName || '').trim();
+      if (ln === '__new') {
+        ln = (d.thirdNew || '').trim();
+        if (!ln) { U.toast('اكتب اسم الشخص', 'err'); return; }
+        M.addParty(ln);
+      }
+      if (!ln) { U.toast('اختار الشخص أو ضيف واحد جديد', 'err'); return; }
+      if (!d.from) { U.toast('اختار طلعت منين', 'err'); return; }
+      t = {
+        type: 'loan', date: date, amount: amount, accountId: d.from, payKind: 'account',
+        note: (d.note || '').trim() || 'سلفة لـ ' + ln,
+        thirdParty: { name: ln, owed: 0, collected: 0 }
+      };
+    } else if (d.type === 'transfer') {
+      if (amount <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
+      if (!d.from || !d.to) { U.toast('اختار الحسابين', 'err'); return; }
+      if (d.from === d.to) { U.toast('الحسابين لازم يختلفوا', 'err'); return; }
+      t = { type: 'transfer', date: date, amount: amount, accountId: d.from, toAccountId: d.to, note: (d.note || '').trim() || 'تحويل بين الحسابات' };
+    } else if (d.type === 'cardpay') {
+      if (amount <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
+      if (!d.from || !d.to) { U.toast('اختار الحساب والكارت', 'err'); return; }
+      t = { type: 'cardpay', date: date, amount: amount, accountId: d.from, toCardId: d.to, note: (d.note || '').trim() || 'سداد كارت' };
+    } else if (d.type === 'collect') {
+      if (!d.collectRef) { U.toast('مفيش مستحق مختار', 'err'); return; }
+      if (amount <= 0) { U.toast('اكتب المبلغ المحصّل', 'err'); return; }
+      var acc = (d.pay || '').split(':')[1];
+      M.collect(d.collectRef, amount, acc, date);
+      afterSave('تم تسجيل التحصيل');
+      return;
+    }
+
+    if (!t) return;
+    if (M.state.editingId) {
+      var old = M.txn(M.state.editingId);
+      if (t.type !== 'expense' && t.type !== 'loan') t.thirdParty = null;
+      /* نحافظ على المبالغ اللي اتحصّلت قبل كده */
+      if (old && old.thirdParty && t.thirdParty) t.thirdParty.collected = U.num(old.thirdParty.collected);
+      M.updateTxn(M.state.editingId, t);
+      M.state.editingId = null;
+      afterSave('تم حفظ التعديل');
+    } else {
+      M.addTxn(t);
+      afterSave('تم تسجيل ' + VH.TYPE_LABEL[t.type] + ' — ' + U.money(t.amount));
+    }
+    M.state.month = U.monthOf(date);
+  }
+
+  function afterSave(msg) {
+    M.state.draft = blankDraft();
+    M.state.editingId = null;
+    U.toast(msg, 'ok');
+    App.render();
+  }
+
+  /* ============================ صفحة الحركات ============================ */
+  Views.transactions = {
+    title: 'الحركات',
+    icon: 'list',
+    sub: function () { return 'كل المصاريف والدخل والتحويلات'; },
+
+    render: function () {
+      var f = M.state.txFilter;
+      var all = f.allMonths ? M.db.transactions.slice() : M.inMonth(M.state.month);
+      var list = all.filter(function (t) {
+        if (f.type !== 'all' && t.type !== f.type) return false;
+        if (f.src !== 'all') {
+          if (f.src === 'cash') { var ca = M.cashAccount(); if (!ca || t.accountId !== ca.id) return false; }
+          else if (f.src.indexOf('acc:') === 0 && t.accountId !== f.src.slice(4) && t.toAccountId !== f.src.slice(4)) return false;
+          else if (f.src.indexOf('card:') === 0 && t.cardId !== f.src.slice(5) && t.toCardId !== f.src.slice(5)) return false;
+        }
+        if (f.q) {
+          var q = f.q.trim();
+          var hay = [t.note, VH.catOf(t), M.txnSourceName(t), t.thirdParty ? t.thirdParty.name : ''].join(' ');
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+
+      var exp = 0, inc = 0;
+      list.forEach(function (t) {
+        if (t.type === 'expense') exp += M.personalAmount(t);
+        if (t.type === 'income') inc += U.num(t.amount);
+      });
+
+      var chips = [['all', 'الكل'], ['expense', 'مصروف'], ['income', 'دخل'], ['loan', 'سلف'], ['transfer', 'تحويل'], ['cardpay', 'سداد كارت'], ['collect', 'تحصيل']]
+        .filter(function (c) {
+          if (c[0] === 'all') return true;
+          if (c[0] === 'expense') return VH.can('tx_expense');
+          if (c[0] === 'income') return VH.can('tx_income');
+          if (c[0] === 'loan' || c[0] === 'collect') return VH.can('tx_loan');
+          return VH.can('tx_transfer');
+        });
+
+      return '<div class="card" style="margin-bottom:16px"><div class="card-pad">' +
+        '<div class="filters">' +
+        '<div class="pill-tabs">' + chips.map(function (c) {
+          return '<button class="chip ' + (f.type === c[0] ? 'active' : '') + '" data-ftype="' + c[0] + '">' + c[1] + '</button>';
+        }).join('') + '</div>' +
+        '<select class="select" id="f-src" style="min-width:150px">' +
+        '<option value="all">كل الحسابات والكروت</option>' +
+        '<option value="cash"' + (f.src === 'cash' ? ' selected' : '') + '>الخزنة</option>' +
+        M.db.accounts.filter(function (a) { return a.kind !== 'cash'; }).map(function (a) {
+          return '<option value="acc:' + a.id + '"' + (f.src === 'acc:' + a.id ? ' selected' : '') + '>' + U.esc(a.name) + '</option>';
+        }).join('') +
+        M.db.cards.map(function (c) {
+          return '<option value="card:' + c.id + '"' + (f.src === 'card:' + c.id ? ' selected' : '') + '>' + U.esc(c.name) + '</option>';
+        }).join('') +
+        '</select>' +
+        '<div class="search"><span>' + U.icon('search', 16) + '</span><input class="input" id="f-q" placeholder="دوّر على بيان أو صنف…" value="' + U.esc(f.q) + '"></div>' +
+        '<label class="switch" style="white-space:nowrap"><input type="checkbox" id="f-allmonths"' + (f.allMonths ? ' checked' : '') + '><span class="track"></span><span class="sw-lbl">كل الشهور</span></label>' +
+        '</div>' +
+        '<div class="row wrap" style="margin-top:12px;gap:16px;font-size:12.5px;color:var(--ink-2)">' +
+        '<span>' + U.icon('list', 14) + ' <b>' + list.length + '</b> حركة</span>' +
+        (VH.can('tx_expense') ? '<span>مصروف: <b class="exp">' + U.money(exp) + '</b></span>' : '') +
+        (VH.can('tx_income') ? '<span>دخل: <b class="inc">' + U.money(inc) + '</b></span>' : '') +
+        (VH.can('tx_income') && VH.can('tx_expense') ? '<span>الصافي: <b>' + U.money(inc - exp) + '</b></span>' : '') +
+        '</div>' +
+        '</div></div>' +
+        '<div class="card"><div class="list">' +
+        (list.length ? list.map(function (t) { return VH.txnRow(t); }).join('')
+          : VH.empty({ icon: 'receipt', title: 'مفيش حركات مطابقة', text: VH.can('add_txn') ? 'جرّب تغيّر الفلتر أو أضف حركة جديدة.' : 'جرّب تغيّر الفلتر.', action: VH.can('add_txn') ? '<button class="btn btn-primary btn-sm" data-goto="add">＋ إضافة حركة</button>' : '' })) +
+        '</div></div>';
+    },
+
+    mount: function (root) {
+      var f = M.state.txFilter;
+      U.on(root, 'click', '[data-ftype]', function (e, el) {
+        f.type = el.getAttribute('data-ftype');
+        App.render();
+      });
+      var src = root.querySelector('#f-src');
+      if (src) src.onchange = function () { f.src = src.value; App.render(); };
+      var allm = root.querySelector('#f-allmonths');
+      if (allm) allm.onchange = function () { f.allMonths = allm.checked; App.render(); };
+      var q = root.querySelector('#f-q');
+      if (q) {
+        var t;
+        q.oninput = function () {
+          clearTimeout(t);
+          t = setTimeout(function () {
+            f.q = q.value;
+            App.render();
+            var nq = document.querySelector('#f-q');
+            if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
+          }, 260);
+        };
+      }
+      U.on(root, 'click', '[data-goto]', function (e, el) { App.go(el.getAttribute('data-goto')); });
+    }
+  };
+})();
