@@ -265,25 +265,36 @@ input,select,textarea{font-family:inherit}
 .delta.down{background:var(--danger-soft);color:var(--danger)}
 
 /* ---------- كارت إجمالي الكاش ---------- */
-.cash-card{background:linear-gradient(150deg,var(--brand-grad-a),var(--brand-grad-b));border-color:transparent;color:#fff}
-.cash-card .cash-lbl{font-size:13px;font-weight:700;color:rgba(255,255,255,.92)}
-.cash-card .cash-val{font-size:31px;font-weight:700;letter-spacing:-.8px;color:#fff;margin-top:6px;font-variant-numeric:tabular-nums}
-.cash-card .cash-sub{font-size:12px;color:rgba(255,255,255,.82);margin-top:6px}
-.cash-card .cash-chev{width:36px;height:36px;flex:0 0 36px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .18s,background .18s}
-.cash-card .cash-chev:hover{background:rgba(255,255,255,.28)}
-.cash-card .cash-chev.open{transform:rotate(180deg)}
-.cash-card .cash-sep{border-top:1px solid rgba(255,255,255,.25);margin:14px 0 6px}
-.cash-card .cash-row{padding:7px 0;gap:10px}
-.cash-card .cash-dot{width:9px;height:9px;border-radius:50%;flex:0 0 9px;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
-.cash-card .cash-name{font-size:13px;color:rgba(255,255,255,.95);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cash-card .cash-amt{font-size:13.5px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cash-card .cash-amt.neg{color:#ffc9c9}
-.cash-card #cash-detail{max-height:250px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-inline-end:2px}
-.cash-card .cash-more{font-size:11px;color:rgba(255,255,255,.85);margin-top:8px;display:flex;align-items:center;gap:5px}
-.cash-card .cash-note{font-size:11px;color:rgba(255,255,255,.7);margin-top:10px;border-top:1px dashed rgba(255,255,255,.25);padding-top:9px}
-.cash-card .empty{background:rgba(255,255,255,.1);border-radius:14px;padding:16px}
-.cash-card .empty h4,.cash-card .empty p{color:#fff}
-.cash-card .empty .e-ico{background:rgba(255,255,255,.16);color:#fff}
+.kpi.cash{background:linear-gradient(150deg,var(--brand-grad-a),var(--brand-grad-b));border-color:transparent;color:#fff}
+.kpi.cash .kpi-lbl{color:rgba(255,255,255,.92)}
+.kpi.cash .kpi-val{color:#fff;text-align:center;margin-top:2px}
+.kpi.cash .kpi-val.neg{color:#ffd2c8}
+.cash-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.cash-tools{display:flex;flex-direction:column;align-items:center;gap:6px}
+.cash-ico{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.18);color:#fff}
+.cash-chev{width:24px;height:24px;flex:0 0 24px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .16s,background .16s}
+.cash-chev:hover{background:rgba(255,255,255,.3)}
+.cash-chev:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.cash-chev.open{transform:rotate(180deg)}
+.kpi.cash .cash-sub2{font-size:11px;color:rgba(255,255,255,.85);margin-top:5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi.cash .cash-owe{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.88);margin-top:3px;text-align:center}
+.cash-pop-bg{position:fixed;inset:0;z-index:120;background:transparent}
+.cash-pop{position:fixed;z-index:121;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);padding:6px 16px 10px;max-height:min(70vh,460px);display:flex;flex-direction:column;outline:none}
+.cash-pop-rows{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 0}
+.cash-pop .cash-row{display:flex;align-items:center;gap:8px;padding:9px 0}
+.cash-pop .cash-dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
+.cash-pop .cash-name{flex:1;min-width:0;font-size:12.5px;color:var(--ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cash-pop .cash-amt{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cash-pop .cash-amt.neg{color:var(--expense)}
+.cash-pop-sec{border-top:1px solid var(--line-2);margin-top:2px;padding-top:2px}
+.cash-pop-sec-t{font-size:11px;font-weight:600;color:var(--ink-3);margin:6px 0 0}
+.cash-pop-net{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px;font-size:13px;font-weight:700}
+.cash-pop-net b{font-size:16px;font-variant-numeric:tabular-nums}
+.cash-pop-net b.neg{color:var(--expense)}
+/* أربع كروت في صف واحد: الرقم يصغر شوية عشان مفيش قص */
+.kpis .kpi{padding:14px 15px}
+.kpis .kpi .kpi-val{font-size:20px;letter-spacing:-.4px;white-space:nowrap}
+@media (max-width:1240px){.kpis .kpi .kpi-val{font-size:18px}}
 
 /* ---------- tables ---------- */
 .table-wrap{overflow:auto;border-radius:0 0 var(--r-lg) var(--r-lg)}
@@ -492,6 +503,8 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
   .tab-add{width:52px;height:52px;border-radius:18px;background:linear-gradient(150deg,var(--brand-grad-a),var(--brand-grad-b));color:var(--on-brand);display:grid;place-items:center;border:0;box-shadow:0 8px 20px rgba(10,95,82,.32);cursor:pointer;margin-top:-16px}
   .form-grid{grid-template-columns:1fr}
   .kpis{grid-template-columns:1fr 1fr;gap:10px}
+  .cash-pop{left:10px;right:10px!important;top:auto!important;bottom:calc(76px + env(safe-area-inset-bottom));width:auto!important;max-height:56vh;border-radius:18px}
+  .cash-pop-bg{background:rgba(9,20,18,.42)}
   .kpi{padding:13px 14px}
   .kpi .kpi-val{font-size:19px}
   .card-pad{padding:14px 15px}

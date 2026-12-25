@@ -50,47 +50,46 @@
           '</div></div>';
       }
 
+      /* إجمالي الكاش: رقم واحد في كارت صغير جنب كروت الشهر — التفصيل في «فلوسك دلوقتي» */
+      var accs = pAcc ? (M.db.accounts || []) : [];
+      var totalCash = 0, handCash = 0;
+      accs.forEach(function (a) {
+        var b = M.accountBalance(a.id);
+        totalCash += b;
+        if (a.kind === 'cash') handCash += b;
+      });
+
       var kpis = '';
       if (pInc) kpis += VH.kpi({ label: 'دخل الشهر', value: s.income, icon: 'arrowDown', hint: deltaHtml(s.income, prev.income, false) });
       if (pExp) kpis += VH.kpi({ label: 'مصروف الشهر', value: s.expense, icon: 'arrowUp', cls: 'neg', hint: deltaHtml(s.expense, prev.expense, true) });
       if (pInc && pExp) kpis += VH.kpi({ label: 'الصافي', value: s.net, icon: 'chart', hint: s.net > 0 ? '<span style="color:var(--income)">وفرت الشهر ده</span>' : s.net < 0 ? '<span style="color:var(--expense)">مصروفك أكتر من دخلك</span>' : '<span class="muted">لسه مفيش حركات الشهر ده</span>' });
+      /* «عليك» = اللي عليك للكروت + اللي عند الناس — بيظهر بس لو أكبر من صفر */
+      var owe = (pCards ? t.cardsDue : 0) + (pLoan ? t.receivable : 0);
+
+      /* كارت الكاش: صغير زي الباقي، والسهم بيفتح التفصيل في بوب-أوفر (مش جوه الكارت) */
+      if (pAcc && accs.length) kpis +=
+        '<div class="kpi cash kpi-cash">' +
+          '<div class="cash-top">' +
+            '<span class="cash-tools">' +
+              '<span class="cash-ico">' + U.icon('chart', 16) + '</span>' +
+              '<button type="button" class="cash-chev" data-cash-pop aria-haspopup="dialog" aria-expanded="false" aria-label="تفاصيل الحسابات" title="تفاصيل الحسابات">' + U.icon('down', 14) + '</button>' +
+            '</span>' +
+            '<span class="kpi-lbl">إجمالي الكاش</span>' +
+          '</div>' +
+          '<div class="kpi-val' + (totalCash < 0 ? ' neg' : '') + '">' + U.money(totalCash) + '</div>' +
+          '<div class="cash-sub2">منهم ' + U.money(handCash, { bare: true }) + ' كاش في إيدك</div>' +
+          ((pCards || pLoan) && owe > 0 ? '<div class="cash-owe">عليك ' + U.money(owe) + '</div>' : '') +
+        '</div>';
       if (kpis) html += '<div class="grid kpis" style="margin-bottom:16px">' + kpis + '</div>';
 
-      /* إجمالي الكاش: كل الحسابات (خزنة + بنوك + محافظ) مع تفصيل جوه الكارت */
-      if (pAcc) {
-        var accs = M.db.accounts || [];
-        var balOf = function (a) { return M.accountBalance(a.id); };
-        var totalCash = accs.reduce(function (t2, a) { return t2 + balOf(a); }, 0);
-        var handCash = accs.filter(function (a) { return a.kind === 'cash'; }).reduce(function (t2, a) { return t2 + balOf(a); }, 0);
-        var cashOpen = !!window.__cashOpen;
-        html += '<div class="card cash-card" style="margin-bottom:16px"><div class="card-pad">' +
-          '<div class="row-between" style="gap:10px;align-items:flex-start">' +
-          '<div style="min-width:0">' +
-          '<div class="cash-lbl">إجمالي الكاش</div>' +
-          '<div class="cash-val">' + U.money(totalCash) + '</div>' +
-          '<div class="cash-sub">منهم ' + U.money(handCash, { bare: true }) + ' كاش في إيدك</div>' +
-          '</div>' +
-          (accs.length ? '<button type="button" class="cash-chev' + (cashOpen ? ' open' : '') + '" data-toggle-cash aria-expanded="' + (cashOpen ? 'true' : 'false') + '" aria-label="' + (cashOpen ? 'اقفل تفاصيل الحسابات' : 'اعرض تفاصيل الحسابات') + '">' + U.icon('down', 18) + '</button>' : '') +
-          '</div>' +
-          (accs.length
-            ? '<div id="cash-detail"' + (cashOpen ? '' : ' hidden') + '>' +
-                '<div class="cash-sep"></div>' +
-                accs.map(function (a) {
-                  var b = balOf(a);
-                  return '<div class="row-between cash-row">' +
-                    '<span class="row" style="gap:8px;min-width:0"><span class="cash-dot" style="background:' + (a.color || '#8b9a95') + '"></span>' +
-                    '<span class="cash-name">' + U.esc(a.name) + '</span></span>' +
-                    '<b class="cash-amt' + (b < 0 ? ' neg' : '') + '">' + U.money(b) + '</b></div>';
-                }).join('') +
-                '<div class="cash-more" id="cash-more" hidden>في حسابات تحت — اسحب جوه الكارت</div>' +
-                '<div class="cash-note">الحساب اللي تحت الصفر بيظهر بالأحمر وبيتخصم من الإجمالي</div>' +
-              '</div>'
-            : VH.empty({
-                icon: 'wallet', title: 'مفيش حسابات لسه',
-                text: 'ضيف خزنة الكاش أو حساب بنك وحدد رصيده الافتتاحي — وهنا هتشوف إجمالي كل فلوسك في مكان واحد.',
-                action: VH.can('add_txn') ? '<button class="btn btn-sm btn-primary" data-add-cash>ضيف خزنة الكاش</button>' : ''
-              })) +
-          '</div></div>';
+      /* مفيش حسابات: كارت صغير فيه الخطوة الجاية (بدل الكارت الأخضر الكبير) */
+      if (pAcc && !accs.length) {
+        html += '<div class="card card-pad" style="margin-bottom:16px">' +
+          VH.empty({
+            icon: 'wallet', title: 'مفيش حسابات لسه',
+            text: 'ضيف خزنة الكاش أو حساب بنك وحدد رصيده الافتتاحي — وهتشوف إجمالي الكاش فوق مع كروت الشهر.',
+            action: VH.can('add_txn') ? '<button class="btn btn-sm btn-primary" data-add-cash>ضيف خزنة الكاش</button>' : ''
+          }) + '</div>';
       }
 
       /* الرسوم */
@@ -154,21 +153,6 @@
 
       var side = '';
 
-      if (pAcc) {
-        side += '<div class="card">' +
-          VH.cardHead('فلوسك دلوقتي', 'الأرصدة محسوبة من الحركات') +
-          '<div class="card-pad" style="padding-top:10px">' +
-          '<div class="kv"><span class="k">' + U.icon('bank', 14) + ' حسابات البنوك</span><span class="v num">' + U.money(t.banks) + '</span></div>' +
-          '<div class="kv"><span class="k">' + U.icon('phone', 14) + ' المحافظ</span><span class="v num">' + U.money(t.wallets) + '</span></div>' +
-          '<div class="kv"><span class="k">' + U.icon('cash', 14) + ' الخزنة</span><span class="v num">' + U.money(t.cash) + '</span></div>' +
-          '<div class="divider"></div>' +
-          (pCards ? '<div class="kv"><span class="k">' + U.icon('card', 14) + ' مستخدم من الكروت</span><span class="v num exp">' + U.money(t.cardsDue) + '</span></div>' : '') +
-          (pLoan ? '<div class="kv"><span class="k">' + U.icon('user', 14) + ' مستحق عند آخرين</span><span class="v num t-info">' + U.money(t.receivable) + '</span></div>' : '') +
-          '<div class="divider"></div>' +
-          '<div class="kv" style="font-size:14px"><span class="k" style="font-weight:700;color:var(--ink)">صافي المركز</span><span class="v num" style="font-size:17px">' + U.money(t.netWorth) + '</span></div>' +
-          '</div></div>';
-      }
-
       if (pCards) {
         var dues = M.db.cards.map(function (c) {
           var due = U.nextDayOfMonth(c.dueDay);
@@ -222,13 +206,6 @@
     },
 
     mount: function (root) {
-      function cashOverflow() {
-        var det = root.querySelector('#cash-detail');
-        var more = root.querySelector('#cash-more');
-        if (!det || !more) return;
-        var over = !det.hidden && det.scrollHeight > det.clientHeight + 4;
-        more.hidden = !over;
-      }
       U.on(root, 'click', '[data-toggle-party]', function (e, el) {
         var name = el.getAttribute('data-toggle-party');
         window.__openParty = window.__openParty || {};
@@ -239,19 +216,77 @@
         if (window.VH && VH.collectParty) VH.collectParty(el.getAttribute('data-collect-party'));
       });
 
-      var cashBtn = root.querySelector('[data-toggle-cash]');
-      if (cashBtn) cashBtn.onclick = function () {
-        window.__cashOpen = !window.__cashOpen;
-        var det = root.querySelector('#cash-detail');
-        if (det) det.hidden = !window.__cashOpen;
-        cashBtn.classList.toggle('open', window.__cashOpen);
-        cashBtn.setAttribute('aria-expanded', window.__cashOpen ? 'true' : 'false');
-        cashBtn.title = window.__cashOpen ? 'اقفل التفاصيل' : 'اعرض الحسابات';
-        cashOverflow();
-      };
-      cashOverflow();
+      /* ---- بوب-أوفر تفاصيل الكاش: ملزوق في الكارت، مش بيكبّر ولا بيزحزح حاجة ---- */
+      var cashBtn = root.querySelector('[data-cash-pop]');
+      var pop = null, popBg = null, lastFocus = null;
 
-      U.on(root, 'click', '[data-goto]', function (e, el) { App.go(el.getAttribute('data-goto')); });
+      function closePop() {
+        if (!pop) return;
+        pop.remove(); if (popBg) popBg.remove();
+        pop = null; popBg = null;
+        if (cashBtn) { cashBtn.setAttribute('aria-expanded', 'false'); cashBtn.classList.remove('open'); }
+        document.removeEventListener('keydown', onKey);
+        if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
+        lastFocus = null;
+      }
+      function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); closePop(); } }
+
+      function openPop() {
+        if (!cashBtn || pop) return;
+        lastFocus = cashBtn;
+        var accs = M.db.accounts || [];
+        var tt = M.totals();
+        var total = accs.reduce(function (t, a) { return t + M.accountBalance(a.id); }, 0);
+        var rows = accs.map(function (a) {
+          var b = M.accountBalance(a.id);
+          return '<div class="cash-row"><span class="cash-dot" style="background:' + (a.color || '#8b9a95') + '"></span>' +
+            '<span class="cash-name">' + U.esc(a.name) + '</span>' +
+            '<b class="cash-amt' + (b < 0 ? ' neg' : '') + '">' + U.money(b) + '</b></div>';
+        }).join('');
+        popBg = document.createElement('div');
+        popBg.className = 'cash-pop-bg';
+        popBg.setAttribute('data-cash-close', '');
+        pop = document.createElement('div');
+        pop.className = 'cash-pop';
+        pop.setAttribute('role', 'dialog');
+        pop.setAttribute('aria-label', 'تفاصيل الحسابات');
+        pop.tabIndex = -1;
+        pop.innerHTML =
+          '<div class="cash-pop-rows">' + rows + '</div>' +
+          '<div class="cash-pop-sec">' +
+            '<div class="cash-pop-sec-t">عليك</div>' +
+            (VH.can('cards') ? '<div class="cash-row"><span class="cash-name">مستخدم من الكروت</span><b class="cash-amt neg">' + U.money(tt.cardsDue) + '</b></div>' : '') +
+            (VH.can('tx_loan') ? '<div class="cash-row"><span class="cash-name">مستحق عند آخرين</span><b class="cash-amt neg">' + U.money(tt.receivable) + '</b></div>' : '') +
+          '</div>' +
+          '<div class="cash-pop-net"><span>صافي المركز</span><b class="' + (tt.netWorth < 0 ? 'neg' : '') + '">' + U.money(tt.netWorth) + '</b></div>';
+        document.body.appendChild(popBg);
+        document.body.appendChild(pop);
+        cashBtn.setAttribute('aria-expanded', 'true');
+        cashBtn.classList.add('open');
+        /* المكان: تحت الكارت على الديسكتوب، شيت من تحت على الموبايل (CSS بيتكفل بالشكل) */
+        var r = cashBtn.closest('.kpi').getBoundingClientRect();
+        if (window.innerWidth > 860) {
+          var w = Math.max(270, Math.min(360, r.width + 30));
+          var right = Math.max(12, Math.min(window.innerWidth - w - 12, window.innerWidth - r.right));
+          pop.style.width = w + 'px';
+          pop.style.right = right + 'px';
+          var top = r.bottom - 6;                       /* بيدخل تحت الكارت شوية زي الموك-أب */
+          pop.style.top = top + 'px';
+          var ph = pop.offsetHeight;
+          if (top + ph > window.innerHeight - 12) {     /* لو مفيش مكان تحت، يقلب فوق الكارت */
+            pop.style.top = Math.max(12, r.top - ph + 6) + 'px';
+          }
+        }
+        popBg.onclick = closePop;
+        document.addEventListener('keydown', onKey);
+        pop.focus();
+      }
+
+      if (cashBtn) {
+        cashBtn.onclick = function (e) { e.preventDefault(); e.stopPropagation(); if (pop) closePop(); else openPop(); };
+      }
+      U.on(root, 'click', '[data-cash-close]', function () { closePop(); });
+      U.on(root, 'click', '[data-goto]', function (e, el) { closePop(); App.go(el.getAttribute('data-goto')); });
     }
   };
 })();
