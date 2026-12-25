@@ -128,7 +128,7 @@
       '<div class="kv"><span class="k">' + U.icon('cash', 14) + ' الخزنة</span><span class="v num">' + U.money(cash ? M.accountBalance(cash.id) : 0) + '</span></div>' +
       '<div class="kv"><span class="k">' + U.icon('bank', 14) + ' البنوك والمحافظ</span><span class="v num">' + U.money(t.banks + t.wallets) + '</span></div>' +
       '<div class="kv"><span class="k">' + U.icon('card', 14) + ' مستخدم من الكروت</span><span class="v num exp">' + U.money(t.cardsDue) + '</span></div>' +
-      '<div class="kv"><span class="k">' + U.icon('user', 14) + ' عند آخرين</span><span class="v num" style="color:#2b6cb0">' + U.money(t.receivable) + '</span></div>' +
+      '<div class="kv"><span class="k">' + U.icon('user', 14) + ' عند آخرين</span><span class="v num t-info">' + U.money(t.receivable) + '</span></div>' +
       '</div></div>';
   }
 

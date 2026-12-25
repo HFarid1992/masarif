@@ -3,6 +3,9 @@
   'use strict';
   var U = window.U, M = window.M, VH = window.VH, Views = window.Views;
 
+  /* زرار المظهر — بيرجع فاضي لو موديول الثيم مش محمّل */
+  function themeBtn(cls) { return (window.Theme && window.Theme.buttonHtml) ? window.Theme.buttonHtml(cls) : ''; }
+
   var NAV = [
     { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
     { id: 'add', label: 'إضافة حركة', icon: 'plus' },
@@ -131,6 +134,16 @@
         var row = el.closest('[data-txn]');
         if (row) { e.preventDefault(); App.deleteTxn(row.getAttribute('data-txn')); }
       });
+      /* زرار المظهر شغال في كل الشاشات، حتى شاشة الدخول */
+      U.on(document.body, 'click', '[data-theme-toggle]', function (e) {
+        e.preventDefault();
+        if (window.Theme) window.Theme.toggle();
+      });
+      /* تغيير المظهر بيعيد رسم الصفحة الحالية (الرسوم بتقرا ألوان الثيم وقت الرسم) */
+      if (window.Theme) window.Theme.on(function () {
+        var app = document.getElementById('app');
+        if (app && !app.hidden) App.render();
+      });
     },
 
     signOut: function () {
@@ -210,7 +223,8 @@
       sb.innerHTML =
         '<div class="brand">' +
         '<div class="brand-mark">' + U.icon('chart', 22) + '</div>' +
-        '<div><div class="brand-name">مصاريفي</div><div class="brand-sub">مصاريف ودخل بالجنيه</div></div>' +
+        '<div class="brand-txt"><div class="brand-name">مصاريفي</div><div class="brand-sub">مصاريف ودخل بالجنيه</div></div>' +
+        themeBtn() +
         '</div>' +
         '<div class="nav">' + App.nav().map(function (n) {
           return '<button class="nav-item ' + (App.current === n.id ? 'active' : '') + '" data-nav="' + n.id + '">' + U.icon(n.icon, 19) + '<span>' + n.label + '</span></button>';
@@ -240,6 +254,7 @@
           '<button class="mn-btn" data-m="1" aria-label="الشهر التالي">' + U.icon('chevronLeft', 16) + '</button>' +
           '</div>' : '') +
         (App.current !== 'add' && App.can('add_txn') ? '<button class="btn btn-primary" data-quick-add>' + U.icon('plus', 17) + ' حركة جديدة</button>' : '') +
+        themeBtn('theme-btn-top') +
         '</div>';
 
       if (!tb._bound) {

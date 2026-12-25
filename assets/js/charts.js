@@ -3,25 +3,34 @@
   'use strict';
   var U = window.U;
 
+  /* ألوان الرسوم بتتقرا من متغيرات الثيم وقت الرسم — عشان تتغير مع الفاتح/الغامق */
+  function cssv(name, fallback) {
+    try {
+      var v = getComputedStyle(document.documentElement).getPropertyValue(name);
+      v = (v || '').trim();
+      return v || fallback;
+    } catch (e) { return fallback; }
+  }
+
   function donut(items, opts) {
     opts = opts || {};
     var total = U.sum(items, function (i) { return i.amount; });
     var size = 168, r = 62, sw = 22, c = 2 * Math.PI * r;
     if (!total) {
-      return '<div class="chart"><svg viewBox="0 0 ' + size + ' ' + size + '"><circle cx="84" cy="84" r="' + r + '" fill="none" stroke="#eef2f0" stroke-width="' + sw + '"/></svg></div>';
+      return '<div class="chart"><svg viewBox="0 0 ' + size + ' ' + size + '"><circle cx="84" cy="84" r="' + r + '" fill="none" stroke="' + cssv('--chart-track', '#f2f6f4') + '" stroke-width="' + sw + '"/></svg></div>';
     }
     var offset = 0, parts = '';
     items.forEach(function (it) {
       var frac = it.amount / total;
       var len = Math.max(0, frac * c - 2);
-      parts += '<circle cx="84" cy="84" r="' + r + '" fill="none" stroke="' + (it.color || '#0e7c6b') + '" stroke-width="' + sw + '"' +
+      parts += '<circle cx="84" cy="84" r="' + r + '" fill="none" stroke="' + (it.color || cssv('--chart-income', '#0e7c6b')) + '" stroke-width="' + sw + '"' +
         ' stroke-dasharray="' + len.toFixed(2) + ' ' + (c - len).toFixed(2) + '"' +
         ' stroke-dashoffset="' + (-offset).toFixed(2) + '" stroke-linecap="butt"' +
         ' transform="rotate(-90 84 84)"><title>' + U.esc(it.name) + ': ' + U.money(it.amount) + '</title></circle>';
       offset += frac * c;
     });
     return '<div class="chart"><svg viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="توزيع المصاريف">' +
-      '<circle cx="84" cy="84" r="' + r + '" fill="none" stroke="#f2f6f4" stroke-width="' + sw + '"/>' + parts +
+      '<circle cx="84" cy="84" r="' + r + '" fill="none" stroke="' + cssv('--chart-track', '#f2f6f4') + '" stroke-width="' + sw + '"/>' + parts +
       '<text x="84" y="80" text-anchor="middle" class="dn-k">' + U.esc(opts.centerLabel || 'إجمالي') + '</text>' +
       '<text x="84" y="100" text-anchor="middle" class="dn-v">' + U.moneyShort(total) + '</text>' +
       '</svg></div>';
@@ -38,7 +47,7 @@
     var grid = '';
     for (var g = 0; g <= 3; g++) {
       var y = padT + (innerH / 3) * g;
-      grid += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="#eef2f0" stroke-width="1"/>';
+      grid += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="' + cssv('--chart-grid', '#eef2f0') + '" stroke-width="1"/>';
     }
     var barsHtml = '';
     series.forEach(function (s, i) {
@@ -46,8 +55,8 @@
       var hi = Math.max(2, (s.income / max) * innerH);
       var he = Math.max(2, (s.expense / max) * innerH);
       var x1 = cx - bw - 2, x2 = cx + 2;
-      barsHtml += '<rect x="' + x1.toFixed(1) + '" y="' + (padT + innerH - hi).toFixed(1) + '" width="' + bw + '" height="' + hi.toFixed(1) + '" rx="4" fill="#0e7c6b" opacity=".9"><title>' + U.esc(s.label) + ' — دخل ' + U.money(s.income) + '</title></rect>';
-      barsHtml += '<rect x="' + x2.toFixed(1) + '" y="' + (padT + innerH - he).toFixed(1) + '" width="' + bw + '" height="' + he.toFixed(1) + '" rx="4" fill="#e2726f" opacity=".92"><title>' + U.esc(s.label) + ' — مصروف ' + U.money(s.expense) + '</title></rect>';
+      barsHtml += '<rect x="' + x1.toFixed(1) + '" y="' + (padT + innerH - hi).toFixed(1) + '" width="' + bw + '" height="' + hi.toFixed(1) + '" rx="4" fill="' + cssv('--chart-income', '#0e7c6b') + '" opacity=".9"><title>' + U.esc(s.label) + ' — دخل ' + U.money(s.income) + '</title></rect>';
+      barsHtml += '<rect x="' + x2.toFixed(1) + '" y="' + (padT + innerH - he).toFixed(1) + '" width="' + bw + '" height="' + he.toFixed(1) + '" rx="4" fill="' + cssv('--chart-expense', '#e2726f') + '" opacity=".92"><title>' + U.esc(s.label) + ' — مصروف ' + U.money(s.expense) + '</title></rect>';
       barsHtml += '<text x="' + cx.toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" class="bar-x">' + U.esc(s.label) + '</text>';
     });
     return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="مقارنة الدخل والمصروف">' + grid + barsHtml + '</svg></div>';
@@ -68,10 +77,10 @@
     var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
     var area = d + ' L' + pts[pts.length - 1][0].toFixed(1) + ' ' + H + ' L' + pts[0][0].toFixed(1) + ' ' + H + ' Z';
     return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="height:120px">' +
-      '<defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e7c6b" stop-opacity=".22"/><stop offset="1" stop-color="#0e7c6b" stop-opacity="0"/></linearGradient></defs>' +
+      '<defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + cssv('--chart-income', '#0e7c6b') + '" stop-opacity=".22"/><stop offset="1" stop-color="' + cssv('--chart-income', '#0e7c6b') + '" stop-opacity="0"/></linearGradient></defs>' +
       '<path d="' + area + '" fill="url(#lg1)"/>' +
-      '<path d="' + d + '" fill="none" stroke="#0e7c6b" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>' +
-      pts.map(function (p, i) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.2" fill="#fff" stroke="#0e7c6b" stroke-width="2"><title>' + U.esc((opts.labels || [])[i] || '') + ': ' + U.money(values[i]) + '</title></circle>'; }).join('') +
+      '<path d="' + d + '" fill="none" stroke="' + cssv('--chart-income', '#0e7c6b') + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>' +
+      pts.map(function (p, i) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.2" fill="' + cssv('--surface', '#fff') + '" stroke="' + cssv('--chart-income', '#0e7c6b') + '" stroke-width="2"><title>' + U.esc((opts.labels || [])[i] || '') + ': ' + U.money(values[i]) + '</title></circle>'; }).join('') +
       '</svg></div>';
   }
 

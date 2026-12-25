@@ -21,10 +21,10 @@
       if (t.type === 'expense') {
         var p = M.personalAmount(t);
         if (p > 0) { cls += ' exp'; sign = '−'; amt = p; }
-        else { style = ' style="color:#2b6cb0"'; }
+        else { cls += ' t-info'; }
       }
       else if (t.type === 'income' || t.type === 'collect') { cls += ' inc'; sign = '+'; }
-      else if (t.type === 'loan') { style = ' style="color:#2b6cb0"'; }
+      else if (t.type === 'loan') { cls += ' t-info'; }
       else if (t.type === 'transfer') { sign = ''; }
       else if (t.type === 'cardpay') { sign = ''; }
       return '<span class="' + cls + '"' + style + '>' + sign + U.money(amt) + '</span>';

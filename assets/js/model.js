@@ -126,28 +126,44 @@
     };
   }
 
-  function emptyDb() {
+  /* أصناف البداية — بنستخدمها في أول تشغيل وفي زرار «رجّع الافتراضيات» */
+  var DEFAULT_CATS = [
+    ['أكل وشرب', 'expense', PALETTE[0]],
+    ['مواصلات', 'expense', PALETTE[1]],
+    ['فواتير', 'expense', PALETTE[2]],
+    ['أخرى', 'expense', PALETTE[3]],
+    ['راتب', 'income', PALETTE[5]],
+    ['دخل آخر', 'income', PALETTE[6]]
+  ];
+
+  function defaultCashAccount() {
+    return { id: U.uid('acc'), name: 'خزنة الكاش', bank: '—', kind: 'cash', opening: 0, color: '#0e7c6b', note: '' };
+  }
+
+  /* فاضي تمامًا: مفيش حركات ولا حسابات ولا كروت ولا أطراف ولا ميزانيات ولا أصناف */
+  function bareDb() {
     return {
       version: 1,
       createdAt: new Date().toISOString(),
       demo: false,
       settings: { currency: 'EGP', locale: 'ar-EG' },
-      accounts: [
-        { id: U.uid('acc'), name: 'خزنة الكاش', bank: '—', kind: 'cash', opening: 0, color: '#0e7c6b', note: '' }
-      ],
+      accounts: [],
       cards: [],
       parties: [],
-      categories: [
-        { id: U.uid('cat'), name: 'أكل وشرب', kind: 'expense', color: PALETTE[0] },
-        { id: U.uid('cat'), name: 'مواصلات', kind: 'expense', color: PALETTE[1] },
-        { id: U.uid('cat'), name: 'فواتير', kind: 'expense', color: PALETTE[2] },
-        { id: U.uid('cat'), name: 'أخرى', kind: 'expense', color: PALETTE[3] },
-        { id: U.uid('cat'), name: 'راتب', kind: 'income', color: PALETTE[5] },
-        { id: U.uid('cat'), name: 'دخل آخر', kind: 'income', color: PALETTE[6] }
-      ],
+      categories: [],
       budgets: [],
       transactions: []
     };
+  }
+
+  /* أول تشغيل: فاضي + الأصناف الافتراضية + خزنة كاش */
+  function emptyDb() {
+    var db = bareDb();
+    DEFAULT_CATS.forEach(function (c) {
+      db.categories.push({ id: U.uid('cat'), name: c[0], kind: c[1], color: c[2] });
+    });
+    db.accounts.push(defaultCashAccount());
+    return db;
   }
 
   /* ============================ الموديل ============================ */
@@ -622,7 +638,35 @@
 
     /* ---------- بيانات ---------- */
     resetToDemo: function () { if (M.isMember() || !M.canWrite()) return M.denied('ده للمالك بس.'); var l = (M.db && M.db.log) || []; M.db = normalize(seed()); M.db.log = l; M.log('data', 'حمّل', 'بيانات تجريبية'); M.persist(); },
-    resetToEmpty: function () { if (M.isMember() || !M.canWrite()) return M.denied('ده للمالك بس.'); var l = (M.db && M.db.log) || []; M.db = normalize(emptyDb()); M.db.log = l; M.log('data', 'مسح', 'مسح كل البيانات'); M.persist(); },
+    /* مسح كامل: بيسيب التطبيق فاضي بجد (مفيش أصناف ولا حسابات) — بيسيب سجل الأحداث بس */
+    resetToEmpty: function () {
+      if (M.isMember() || !M.canWrite()) { M.denied('ده للمالك بس.'); return null; }
+      var l = (M.db && M.db.log) || [];
+      M.db = normalize(bareDb());
+      M.db.log = l;
+      M.log('data', 'مسح', 'مسح كل البيانات');
+      M.persist();
+      return true;
+    },
+    /* رجوع الأصناف الافتراضية + خزنة الكاش لو مفيش أي حساب */
+    restoreDefaults: function () {
+      if (M.isMember() || !M.canWrite()) { M.denied('ده للمالك بس.'); return null; }
+      var out = { cats: 0, acc: false };
+      var have = {};
+      (M.db.categories || []).forEach(function (c) { have[c.name + '|' + c.kind] = 1; });
+      DEFAULT_CATS.forEach(function (c) {
+        if (have[c[0] + '|' + c[1]]) return;
+        M.db.categories.push({ id: U.uid('cat'), name: c[0], kind: c[1], color: c[2] });
+        out.cats++;
+      });
+      if (!(M.db.accounts || []).length) { M.db.accounts.push(defaultCashAccount()); out.acc = true; }
+      if (out.cats || out.acc) {
+        M.log('data', 'استرجاع', 'الأصناف الافتراضية' + (out.acc ? ' + خزنة الكاش' : ''));
+        M.persist();
+      }
+      return out;
+    },
+    DEFAULT_CATS: DEFAULT_CATS,
     importDb: function (obj) { if (M.isMember() || !M.canWrite()) return M.denied('ده للمالك بس.'); var l = (M.db && M.db.log) || []; M.db = normalize(obj); M.db.log = l; M.log('data', 'استورد', 'نسخة احتياطية'); M.persist(); }
   };
 

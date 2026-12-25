@@ -22,7 +22,8 @@
   function brand(sub) {
     return '<div class="auth-brand">' +
       '<div class="brand-mark">' + U.icon('chart', 24) + '</div>' +
-      '<div><div class="brand-name">مصاريفي</div><div class="brand-sub">' + U.esc(sub || 'مصاريف ودخل بالجنيه') + '</div></div>' +
+      '<div class="brand-txt"><div class="brand-name">مصاريفي</div><div class="brand-sub">' + U.esc(sub || 'مصاريف ودخل بالجنيه') + '</div></div>' +
+      ((window.Theme && window.Theme.buttonHtml) ? window.Theme.buttonHtml() : '') +
       '</div>';
   }
 

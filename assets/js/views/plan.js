@@ -103,7 +103,7 @@
 
       var html = '<div class="grid g-2" style="margin-bottom:16px">' +
         '<div class="card">' + VH.cardHead('الدخل والمصروف', 'آخر 6 شهور') + '<div class="card-pad">' + bars +
-        '<div class="bars-legend" style="justify-content:center;margin-top:6px"><span><i style="background:#0e7c6b"></i>دخل</span><span><i style="background:#e2726f"></i>مصروف</span></div></div></div>' +
+        '<div class="bars-legend" style="justify-content:center;margin-top:6px"><span><i style="background:var(--chart-income)"></i>دخل</span><span><i style="background:var(--chart-expense)"></i>مصروف</span></div></div></div>' +
         '<div class="card">' + VH.cardHead('ملخص الشهور', 'الشهر الحالي ' + U.monthLabel(m)) +
         '<div class="table-wrap"><table class="tb"><thead><tr><th>الشهر</th><th>دخل</th><th>مصروف</th><th>الصافي</th></tr></thead><tbody>' +
         monthRows + '</tbody></table></div></div>' +
@@ -118,14 +118,14 @@
         '<div class="stack">' +
         '<div class="card">' + VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها — مستحقات وسلف') +
         '<div class="list">' + (recv.length ? recv.map(function (r) {
-          return '<div class="list-row" style="padding:11px 20px"><div class="list-ico" style="background:#eaf4fd;color:#2b6cb0">' + VH.initial(r.name) + '</div>' +
+          return '<div class="list-row" style="padding:11px 20px"><div class="list-ico info">' + VH.initial(r.name) + '</div>' +
             '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
             '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) + '</div></div>' +
-            '<div style="text-align:left"><div class="list-amt" style="color:#2b6cb0">' + U.money(r.remaining) + '</div>' +
+            '<div style="text-align:left"><div class="list-amt t-info">' + U.money(r.remaining) + '</div>' +
             (r.remaining > 0
               ? (VH.can('add_txn') && VH.can('edit_txn')
                   ? '<button class="btn btn-sm btn-ghost" data-collect="' + r.items[0].id + '">تحصيل</button>'
-                  : '<span class="badge" style="background:#eaf4fd;color:#2b6cb0">باقي</span>')
+                  : '<span class="badge info">باقي</span>')
               : '<span class="badge inc">خلص</span>') +
             '</div></div>';
         }).join('') : VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>' +
@@ -155,7 +155,7 @@
     U.modal({
       title: 'تحصيل من ' + t.thirdParty.name,
       body: '<form id="col-form" class="form-grid">' +
-        '<div class="field span2"><div class="row-between" style="background:var(--surface-2);padding:10px 14px;border-radius:12px"><span class="small muted">الباقي عليه</span><b style="color:#2b6cb0">' + U.money(remaining) + '</b></div></div>' +
+        '<div class="field span2"><div class="row-between" style="background:var(--surface-2);padding:10px 14px;border-radius:12px"><span class="small muted">الباقي عليه</span><b class="t-info">' + U.money(remaining) + '</b></div></div>' +
         '<div class="field"><label>المبلغ المحصّل</label><input class="input" name="amount" type="number" step="any" min="0" max="' + remaining + '" value="' + remaining + '"></div>' +
         '<div class="field"><label>التاريخ</label><input class="input" name="date" type="date" value="' + U.todayISO() + '"></div>' +
         '<div class="field span2"><label>الفلوس راحت فين</label><select class="select" name="acc">' + VH.accountOptions(M.cashAccount() ? M.cashAccount().id : '') + '</select></div>' +
@@ -196,6 +196,23 @@
       view: bits.length ? bits.join(' · ') : 'مفيش حاجة',
       edit: ed.length ? ed.join(' · ') : 'اطلاع فقط'
     };
+  }
+
+  /* كارت المظهر — فاتح/غامق، بيتحفظ على الجهاز */
+  function appearanceCard() {
+    var T = window.Theme;
+    var dark = T ? T.current() === 'dark' : false;
+    var chosen = T ? T.hasChoice() : false;
+    return '<div class="card">' + VH.cardHead('المظهر', dark ? 'غامق' : 'فاتح') +
+      '<div class="card-pad">' +
+      '<div class="setting-row"><div><div class="s-t">الوضع الغامق</div>' +
+      '<div class="s-s">' + (chosen
+        ? 'الاختيار محفوظ على الجهاز ده — وبيمشي على كل صفحات التطبيق.'
+        : 'دلوقتي بيمشي على إعداد الجهاز (الموبايل أو الكمبيوتر). أول ما تختار بنفسك، الاختيار بيتحفظ على الجهاز ده.') + '</div></div>' +
+      '<label class="switch"><input type="checkbox" id="th-dark"' + (dark ? ' checked' : '') + '><span class="track"></span></label></div>' +
+      (chosen ? '<div class="row" style="margin-top:10px"><button class="btn btn-sm btn-ghost" data-theme-auto>ارجع لوضع الجهاز</button></div>' : '') +
+      '<div class="help" style="margin-top:10px">الزرار ده موجود كمان في القائمة وعلى شاشة الدخول، فتقدر تبدّل من أي مكان. الإعداد بيتحفظ على الجهاز ده بس ومش بيتزامن.</div>' +
+      '</div></div>';
   }
 
   Views.settings = {
@@ -251,8 +268,9 @@
               return '<span class="badge" style="padding:5px 10px">' + U.icon('user', 12) + ' ' + U.esc(p.name) + '</span>';
             }).join('') + '</div></div></div>';
         }
+        body += appearanceCard();
         body += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-          '<div class="kv"><span class="k">الإصدار</span><span class="v">1.1</span></div>' +
+          '<div class="kv"><span class="k">الإصدار</span><span class="v">1.2</span></div>' +
           '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
           '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">Supabase (سحابي)</span></div>' +
           '<div class="help" style="margin-top:10px">الصلاحيات بتتغير من صاحب الحساب، والبيانات بتوصلك مفلترة من السيرفر.</div>' +
@@ -261,6 +279,7 @@
       }
 
       html += '<div class="grid g-2"><div class="stack">';
+      html += appearanceCard();
 
       /* ---------- التخزين والمزامنة ---------- */
       if (remote) {
@@ -287,16 +306,6 @@
           '</div></div>';
       }
 
-      /* ---------- السجل ---------- */
-      html += '<div class="card">' + VH.cardHead('السجل', 'كل حركة اتعملت — امتى ومن مين') +
-        '<div class="card-pad">' +
-        (remote
-          ? '<div class="setting-row"><div><div class="s-t">باسم الحساب</div><div class="s-s" dir="ltr" style="text-align:right">' + U.esc(email) + '</div></div><span class="badge soft">' + ((M.db.log || []).length) + ' حدث</span></div>'
-          : '<div class="field"><label for="dev-name">اسم الجهاز (بيظهر في السجل)</label><input class="input" id="dev-name" value="' + U.esc(M.deviceName()) + '"><div class="hint">مثلاً: لابتوب البيت، أو الموبايل.</div></div>') +
-        '<div class="row" style="margin-top:12px;gap:8px"><button class="btn btn-sm" data-golog>' + U.icon('clock', 15) + ' افتح السجل</button>' +
-        (remote ? '' : '<span class="badge soft">' + ((M.db.log || []).length) + ' حدث</span>') + '</div>' +
-        '</div></div>';
-
       /* ---------- المستخدمون ---------- */
       if (remote) {
         html += '<div class="card">' + VH.cardHead('المستخدمون', 'اللي يقدروا يفتحوا التطبيق — وكل واحد بيشوف إيه') +
@@ -311,7 +320,7 @@
 
       /* ---------- عن التطبيق ---------- */
       html += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-        '<div class="kv"><span class="k">الإصدار</span><span class="v">1.1</span></div>' +
+        '<div class="kv"><span class="k">الإصدار</span><span class="v">1.2</span></div>' +
         '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
         '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">' + (isSync ? 'Supabase (سحابي)' : 'المتصفح (محلي)') + '</span></div>' +
         '<div class="help" style="margin-top:10px">التطبيق بيشتغل من الموبايل والكمبيوتر. لو عايز تنزّله على الاستضافة، الملفات كلها جاهزة في مجلد المشروع ومعاها خطوات النشر.</div>' +
@@ -322,12 +331,15 @@
       /* ---------- البيانات والنسخ ---------- */
       html += '<div class="card">' + VH.cardHead('البيانات والنسخ الاحتياطي', 'صدّر نسخة قبل أي تغيير كبير') +
         '<div class="card-pad">' +
+        (remote ? '' : '<div class="field" style="margin-bottom:14px"><label for="dev-name">اسم الجهاز (بيظهر في السجل)</label><input class="input" id="dev-name" value="' + U.esc(M.deviceName()) + '"><div class="hint">مثلاً: لابتوب البيت، أو الموبايل.</div></div>') +
         '<div class="setting-row"><div><div class="s-t">تصدير نسخة (JSON)</div><div class="s-s">ملف فيه كل حساباتك وكروتك وحركاتك.</div></div>' +
         '<button class="btn btn-sm" data-export>' + U.icon('download', 15) + ' تصدير</button></div>' +
         '<div class="setting-row"><div><div class="s-t">استيراد نسخة</div><div class="s-s">هيستبدل البيانات الحالية بالملف اللي تختاره.</div></div>' +
         '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="imp-file" accept="application/json,.json" hidden></label></div>' +
-        '<div class="setting-row"><div><div class="s-t">مسح كل البيانات</div><div class="s-s">يمسح كل الحركات والحسابات والكروت، ويسيب التطبيق فاضي زي أول مرة.</div></div>' +
+        '<div class="setting-row"><div><div class="s-t">مسح كل البيانات</div><div class="s-s">يمسح كل حاجة: الحركات والحسابات والكروت والأطراف والميزانيات والأصناف. التطبيق يرجع فاضي تمامًا — مفيش رجوع، خد نسخة الأول.</div></div>' +
         '<button class="btn btn-sm btn-danger" data-empty>امسح كل البيانات</button></div>' +
+        '<div class="setting-row"><div><div class="s-t">الأصناف الافتراضية</div><div class="s-s">لو مسحت كل حاجة، الزرار ده بيرجّع أصناف البداية (أكل وشرب، مواصلات، فواتير…) وكمان خزنة الكاش لو مفيش أي حساب.</div></div>' +
+        '<button class="btn btn-sm" data-restore-defaults>رجّع الافتراضيات</button></div>' +
         '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">' +
         (backup
           ? 'آخر حالة للبيانات قبل ما تفتح التطبيق (' + backup.transactions.length + ' حركة). لو حصل أي مشكلة تقدر ترجّعها.'
@@ -377,6 +389,19 @@
     mount: function (root) {
       var remote = !!(window.Auth && Auth.configured());
       var owner = !remote || Auth.isOwner();
+
+      /* المظهر */
+      var thDark = root.querySelector('#th-dark');
+      if (thDark) thDark.onchange = function () {
+        if (!window.Theme) return;
+        window.Theme.set(thDark.checked ? 'dark' : 'light');
+      };
+      var thAuto = root.querySelector('[data-theme-auto]');
+      if (thAuto) thAuto.onclick = function () {
+        if (!window.Theme) return;
+        window.Theme.clear();
+        U.toast('رجعنا لوضع الجهاز', 'ok');
+      };
 
       var connect = root.querySelector('[data-connect]');
       if (connect) connect.onclick = function () {
@@ -528,8 +553,38 @@
 
       var em2 = root.querySelector('[data-empty]');
       if (em2) em2.onclick = function () {
-        U.confirm({ title: 'مسح كل البيانات', danger: true, okText: 'امسح', message: 'هيتم مسح كل الحركات والحسابات والكروت. خد نسخة احتياطية الأول لو محتاج.' })
-          .then(function (ok) { if (!ok) return; M.resetToEmpty(); U.toast('تم المسح — التطبيق فاضي', 'ok'); App.go('dashboard'); });
+        if (!M.canWrite()) { U.toast('حسابك للاطلاع فقط — مفيش مسح.', 'err'); return; }
+        var n = M.db.transactions.length + ' حركة و' + M.db.accounts.length + ' حساب و' + M.db.cards.length +
+          ' كارت و' + (M.db.categories || []).length + ' صنف';
+        U.confirm({
+          title: 'مسح كل البيانات', danger: true, okText: 'امسح كل حاجة', cancelText: 'إلغاء',
+          message: 'هيتم مسح ' + n + ' — الأصناف كمان. مفيش رجوع. لو محتاج، خد نسخة احتياطية الأول. بعد المسح تقدر ترجّع الأصناف الافتراضية بزرار واحد.'
+        }).then(function (ok) {
+          if (!ok) return;
+          var done = M.resetToEmpty();
+          if (done === null) return;
+          var finish = function (saved) {
+            if (saved === false) U.toast('اتمسح على الجهاز — الحفظ على السيرفر فشل', 'err');
+            else U.toast('اتمسح كل حاجة — التطبيق فاضي', 'ok');
+            App.go('dashboard');
+          };
+          var p = M.saveNow ? M.saveNow() : null;
+          if (p && typeof p.then === 'function') p.then(finish, function () { finish(false); });
+          else finish();
+        });
+      };
+
+      var rd = root.querySelector('[data-restore-defaults]');
+      if (rd) rd.onclick = function () {
+        if (!M.canWrite()) { U.toast('حسابك للاطلاع فقط — مفيش تعديل.', 'err'); return; }
+        var added = M.restoreDefaults();
+        if (added === null) return;
+        if (!added.cats && !added.acc) { U.toast('الأصناف الافتراضية موجودة بالفعل', 'ok'); return; }
+        var bits = [];
+        if (added.cats) bits.push(added.cats + ' صنف');
+        if (added.acc) bits.push('خزنة الكاش');
+        U.toast('رجّعنا ' + bits.join(' و'), 'ok');
+        App.render();
       };
 
       var catForm = root.querySelector('#cat-form');

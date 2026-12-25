@@ -32,7 +32,7 @@
       var html = '';
 
       if (!M.db.transactions.length && VH.can('add_txn')) {
-        html += '<div class="card card-pad" style="margin-bottom:16px;border-color:var(--brand-soft-2);background:linear-gradient(150deg,#f2faf7,#fff)">' +
+        html += '<div class="card card-pad" style="margin-bottom:16px;border-color:var(--brand-soft-2);background:linear-gradient(150deg,var(--welcome-a),var(--welcome-b))">' +
           '<div class="row-between wrap" style="gap:12px">' +
           '<div class="row" style="gap:12px"><span class="kpi-ico" style="background:var(--brand-soft);color:var(--brand)">' + U.icon('info', 16) + '</span>' +
           '<div><div style="font-weight:700;font-size:13.5px">أهلاً بيك — التطبيق فاضي وجاهز لبياناتك</div>' +
@@ -79,8 +79,8 @@
             (pInc ? 'أخضر: دخل · ' : '') + 'أحمر: مصروف') +
           '<div class="card-pad">' + (hasBars
             ? Charts.bars(series) + '<div class="bars-legend" style="justify-content:center;margin-top:6px">' +
-            (pInc ? '<span><i style="background:#0e7c6b"></i>دخل</span>' : '') +
-            (pExp ? '<span><i style="background:#e2726f"></i>مصروف</span>' : '') + '</div>'
+            (pInc ? '<span><i style="background:var(--chart-income)"></i>دخل</span>' : '') +
+            (pExp ? '<span><i style="background:var(--chart-expense)"></i>مصروف</span>' : '') + '</div>'
             : VH.empty({ icon: 'chart', title: 'لسه مفيش أرقام', text: 'أول ما تسجل حركات، هنا هتشوف مقارنة الدخل والمصروف على 6 شهور.' })) +
           '</div></div>';
       }
@@ -109,7 +109,7 @@
           '<div class="kv"><span class="k">' + U.icon('cash', 14) + ' الخزنة</span><span class="v num">' + U.money(t.cash) + '</span></div>' +
           '<div class="divider"></div>' +
           (pCards ? '<div class="kv"><span class="k">' + U.icon('card', 14) + ' مستخدم من الكروت</span><span class="v num exp">' + U.money(t.cardsDue) + '</span></div>' : '') +
-          (pLoan ? '<div class="kv"><span class="k">' + U.icon('user', 14) + ' مستحق عند آخرين</span><span class="v num" style="color:#2b6cb0">' + U.money(t.receivable) + '</span></div>' : '') +
+          (pLoan ? '<div class="kv"><span class="k">' + U.icon('user', 14) + ' مستحق عند آخرين</span><span class="v num t-info">' + U.money(t.receivable) + '</span></div>' : '') +
           '<div class="divider"></div>' +
           '<div class="kv" style="font-size:14px"><span class="k" style="font-weight:700;color:var(--ink)">صافي المركز</span><span class="v num" style="font-size:17px">' + U.money(t.netWorth) + '</span></div>' +
           '</div></div>';
@@ -141,10 +141,10 @@
         var recv = M.receivables();
         side += '<div class="card">' + VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها') +
           '<div class="list">' + (recv.length ? recv.map(function (r) {
-            return '<div class="list-row" style="padding:11px 20px"><div class="list-ico" style="background:#eaf4fd;color:#2b6cb0">' + VH.initial(r.name) + '</div>' +
+            return '<div class="list-row" style="padding:11px 20px"><div class="list-ico info">' + VH.initial(r.name) + '</div>' +
               '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
               '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) + '</div></div>' +
-              '<div class="list-amt" style="color:#2b6cb0">' + U.money(r.remaining) + '</div></div>';
+              '<div class="list-amt t-info">' + U.money(r.remaining) + '</div></div>';
           }).join('') : VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>';
       }
 
