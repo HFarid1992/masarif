@@ -717,3 +717,9 @@ body:has(.modal) .fab-add{display:none}
 
 /* أيقونة التطبيق في الهيدر وشاشة الدخول */
 .brand-mark img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+/* نسختين للأيقونة: الغامقة للوضع الغامق، والفاتحة للوضع الفاتح.
+   التبديل بيتبع data-theme على <html> — يعني زرار الشمس/القمر في التطبيق نفسه،
+   مش إعداد الجهاز بس. */
+.brand-mark img.ico-light{display:none}
+html[data-theme="light"] .brand-mark img.ico-light{display:block}
+html[data-theme="light"] .brand-mark img.ico-dark{display:none}
