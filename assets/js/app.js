@@ -11,11 +11,12 @@
     { id: 'transactions', label: 'الحركات', icon: 'list' },
     { id: 'accounts', label: 'الحسابات', icon: 'wallet' },
     { id: 'cards', label: 'الكروت', icon: 'card' },
-    { id: 'cats', label: 'مصاريف وسلف ومصادر الدخل', icon: 'grid' },
+    { id: 'cats', label: 'تصنيفات الحركات', icon: 'grid' },
     { id: 'budget', label: 'الميزانية', icon: 'target' },
     { id: 'reports', label: 'التقارير', icon: 'chart' },
     { id: 'log', label: 'السجل', icon: 'clock' },
-    { id: 'settings', label: 'الإعدادات', icon: 'settings' }
+    { id: 'settings', label: 'الإعدادات', icon: 'settings' },
+    { id: 'about', label: 'عن التطبيق', icon: 'info' }
   ];
   var MONTH_VIEWS = { dashboard: 1, transactions: 1, budget: 1, reports: 1 };
 

@@ -634,7 +634,7 @@
 
   /* ============================ صفحة الأصناف والأطراف ============================ */
   Views.cats = {
-    title: 'مصاريف وسلف ومصادر الدخل',
+    title: 'تصنيفات الحركات',
     icon: 'grid',
     sub: function () { return 'المصاريف ببنودها، المحلات والأشخاص، ومصادر الدخل'; },
 
@@ -663,6 +663,29 @@
         if (b2) b2.hidden = t !== 'parties';
         if (c2) c2.hidden = t !== 'income';
       });
+    }
+  };
+
+  /* ============================ عن التطبيق ============================ */
+  Views.about = {
+    title: 'عن التطبيق',
+    icon: 'info',
+    sub: function () { return 'الإصدار وطريقة الحفظ والعملة'; },
+
+    render: function () {
+      var isSync = App.isRemote();
+      var owner = !(window.Auth && Auth.role) || Auth.role() === 'owner';
+      return '<div class="card" style="max-width:620px">' + VH.cardHead('عن التطبيق', '') +
+        '<div class="card-pad">' +
+        '<div class="kv"><span class="k">الإصدار</span><span class="v">' + U.esc(App.version()) + '</span></div>' +
+        '<div class="kv"><span class="k">تاريخ الإصدار</span><span class="v">' + U.esc((window.APP_VERSION || {}).released || '—') + '</span></div>' +
+        '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
+        '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">' + (isSync ? 'Supabase (سحابي)' : 'المتصفح (محلي)') + '</span></div>' +
+        '<div class="help" style="margin-top:12px">' + (isSync
+          ? 'بياناتك محفوظة على حسابك في السحابة وبتتزامن على كل الأجهزة اللي تدخل بنفس الحساب.'
+          : 'التطبيق بيشتغل من الموبايل والكمبيوتر. لو عايز تنزّله على الاستضافة، الملفات كلها جاهزة في مجلد المشروع ومعاها خطوات النشر.') + '</div>' +
+        (owner ? '' : '<div class="help" style="margin-top:8px">الصلاحيات بتتغير من صاحب الحساب، والبيانات بتوصلك مفلترة من السيرفر.</div>') +
+        '</div></div>';
     }
   };
 
@@ -711,13 +734,6 @@
             }).join('') + '</div></div></div>';
         }
         body += appearanceCard();
-        body += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-          '<div class="kv"><span class="k">الإصدار</span><span class="v">' + U.esc(App.version()) + '</span></div>' +
-          '<div class="kv"><span class="k">تاريخ الإصدار</span><span class="v">' + U.esc((window.APP_VERSION || {}).released || '—') + '</span></div>' +
-          '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
-          '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">Supabase (سحابي)</span></div>' +
-          '<div class="help" style="margin-top:10px">الصلاحيات بتتغير من صاحب الحساب، والبيانات بتوصلك مفلترة من السيرفر.</div>' +
-          '</div></div>';
         return '<div class="grid g-2"><div class="stack">' + html + '</div><div class="stack">' + body + '</div></div>';
       }
 
@@ -760,15 +776,6 @@
           '<div class="help" style="margin-top:10px">الشخص لازم يعمل حساب بنفس الإيميل من شاشة الدخول. بعد الإضافة اضغط «الصلاحيات» عشان تحدد يشوف إيه ويعدّل إيه.</div>' +
           '</div></div>';
       }
-
-      /* ---------- عن التطبيق ---------- */
-      html += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-        '<div class="kv"><span class="k">الإصدار</span><span class="v">' + U.esc(App.version()) + '</span></div>' +
-          '<div class="kv"><span class="k">تاريخ الإصدار</span><span class="v">' + U.esc((window.APP_VERSION || {}).released || '—') + '</span></div>' +
-        '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
-        '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">' + (isSync ? 'Supabase (سحابي)' : 'المتصفح (محلي)') + '</span></div>' +
-        '<div class="help" style="margin-top:10px">التطبيق بيشتغل من الموبايل والكمبيوتر. لو عايز تنزّله على الاستضافة، الملفات كلها جاهزة في مجلد المشروع ومعاها خطوات النشر.</div>' +
-        '</div></div>';
 
       html += '</div><div class="stack">';
 
