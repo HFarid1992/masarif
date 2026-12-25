@@ -206,9 +206,11 @@ begin
 end;
 $$;
 
--- ---------- 7) الموظف بيدخل الكود + الباسورد الجديد ----------
--- بيشتغل من غير تسجيل دخول (anon). الكود محدود المحاولات وله مدة.
-create or replace function public.reset_redeem(p_email text, p_code text, p_new_password text)
+-- ---------- 7) التحقق من الكود (للسيرفر بس: service_role) ----------
+-- الدالة دي مش بتغيّر الباسورد. بتتحقق من الكود بس وبترجّع صاحب الطلب،
+-- وبعدها Edge Function (reset-password) هي اللي تغيّر الباسورد عن طريق
+-- Admin API بتاع GoTrue — مفيش كتابة مباشرة في auth.users من SQL.
+create or replace function public.reset_verify(p_email text, p_code text)
 returns jsonb language plpgsql volatile security definer set search_path = public, extensions
 as $$
 declare
@@ -220,9 +222,6 @@ begin
     return jsonb_build_object('ok', false, 'error', 'bad_email');
   end if;
   if length(code) <> 6 then return jsonb_build_object('ok', false, 'error', 'bad_code'); end if;
-  if length(coalesce(p_new_password, '')) < 6 then
-    return jsonb_build_object('ok', false, 'error', 'weak_password');
-  end if;
 
   select * into r from public.password_resets
     where email = em and status = 'approved'
@@ -239,41 +238,58 @@ begin
 
   if r.code_hash is distinct from public.pr_hash(r.code_salt, code) then
     update public.password_resets set attempts = attempts + 1 where id = r.id;
-    return jsonb_build_object('ok', false, 'error', 'bad_code',
-                              'left', greatest(0, 4 - r.attempts));
+    return jsonb_build_object('ok', false, 'error', 'bad_code', 'left', greatest(0, 4 - r.attempts));
   end if;
 
-  -- الباسورد الجديد بيتكتب على حساب Supabase نفسه (bcrypt)
-  update auth.users
-     set encrypted_password = extensions.crypt(p_new_password, extensions.gen_salt('bf')),
-         updated_at = now()
-   where id = r.user_id;
+  return jsonb_build_object('ok', true, 'request_id', r.id, 'user_id', r.user_id, 'email', r.email);
+end;
+$$;
 
+-- ---------- 7ب) إقفال الطلب بعد ما الباسورد اتغيّر فعلًا ----------
+create or replace function public.reset_finish(p_id uuid)
+returns jsonb language plpgsql volatile security definer set search_path = public
+as $$
+begin
   update public.password_resets
      set status = 'used', used_at = now(), code_hash = null, code_salt = null
-   where id = r.id;
-
+   where id = p_id and status = 'approved';
   return jsonb_build_object('ok', true);
 end;
 $$;
 
+-- لو النسخة القديمة اللي كانت بتكتب في auth.users لسه موجودة، نشيلها
+drop function if exists public.reset_redeem(text, text, text);
+
 -- ---------- 8) الصلاحيات على الدوال ----------
 revoke all on function public.pr_hash(text, text)                    from public, anon, authenticated;
 revoke all on function public.pr_code()                              from public, anon, authenticated;
-revoke all on function public.reset_request(text)                    from public;
-revoke all on function public.reset_pending()                        from public;
-revoke all on function public.reset_approve(uuid)                    from public;
-revoke all on function public.reset_cancel(uuid)                     from public;
-revoke all on function public.reset_redeem(text, text, text)         from public;
+revoke all on function public.reset_request(text)             from public;
+revoke all on function public.reset_pending()                 from public;
+revoke all on function public.reset_approve(uuid)             from public;
+revoke all on function public.reset_cancel(uuid)              from public;
+revoke all on function public.reset_verify(text, text)        from public;
+revoke all on function public.reset_finish(uuid)              from public;
 
-grant execute on function public.reset_request(text)            to anon, authenticated;
-grant execute on function public.reset_redeem(text, text, text) to anon, authenticated;
-grant execute on function public.reset_pending()                to authenticated;
-grant execute on function public.reset_approve(uuid)            to authenticated;
-grant execute on function public.reset_cancel(uuid)             to authenticated;
+-- الموظف (من غير تسجيل دخول): يعمل طلب بس
+grant execute on function public.reset_request(text)  to anon, authenticated;
+-- المالك: يشوف الطلبات ويوافق ويلغي
+grant execute on function public.reset_pending()      to authenticated;
+grant execute on function public.reset_approve(uuid)  to authenticated;
+grant execute on function public.reset_cancel(uuid)   to authenticated;
+-- التحقق من الكود وإقفاله: للسيرفر بس (service_role) — مش للواجهة ولا للمتصفح
+grant execute on function public.reset_verify(text, text) to service_role;
+grant execute on function public.reset_finish(uuid)       to service_role;
 
 -- ============================================================
 --  الخطوات اللي بعد الملف ده (من لوحة Supabase):
+--
+--  0) لازم كمان تنشر الدالة اللي بتغيّر الباسورد:
+--       Edge Functions ← Deploy a new function ← Via Editor
+--       الاسم: reset-password
+--       الصق محتوى supabase/functions/reset-password/index.ts
+--       خلي "Verify JWT" = OFF (الدالة بتتحقق من الكود بنفسها)
+--       مفيش أي مفتاح تحطه: SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY
+--       بيبقوا موجودين في بيئة الدالة تلقائيًا.
 --
 --  1) Authentication ← Providers ← Email:
 --       خلي "Confirm email" = OFF
@@ -285,7 +301,8 @@ grant execute on function public.reset_cancel(uuid)             to authenticated
 --       Site URL = https://hfarid1992.github.io/masarif/
 --     (مش لازم للاستعادة الجديدة، بس بيمنع مشاكل في أي لينك قديم.)
 --
---  3) مفيش SMTP ومفيش مفاتيح في الواجهة. كل حاجة من الدوال اللي فوق.
+--  3) مفيش SMTP ومفيش مفاتيح في الواجهة. الكود بيتحقق منه في SQL،
+--     والباسورد بيتغيّر في GoTrue عن طريق Admin API من جوه الدالة.
 --
 --  للمتابعة من SQL:
 --     select email, status, created_at, attempts from public.password_resets

@@ -367,7 +367,8 @@
        reset_pending  → قائمة الطلبات (المالك بس — والقاعدة هي اللي بتمنع)
        reset_approve  → الموافقة وتوليد كود 6 أرقام (بيرجع مرة واحدة)
        reset_cancel   → إلغاء طلب
-       reset_redeem   → الموظف بيدخل الكود والباسورد الجديد
+       reset_verify   → التحقق من الكود (للسيرفر بس)
+       (والباسورد بيتغيّر في GoTrue عن طريق Edge Function reset-password)
      مفيش أي مفتاح سري في الواجهة، والكود نفسه مش بيتخزن — الهاش بس.
   */
   function rpc(fn, body) {
@@ -389,7 +390,9 @@
     used: 'الطلب ده اتستخدم قبل كده — اعمل طلب جديد.',
     canceled: 'الطلب ده ملغي — اعمل طلب جديد.',
     not_found: 'الطلب مش موجود.',
-    no_auth_user: 'مفيش حساب تسجيل دخول بالإيميل ده.'
+    no_auth_user: 'مفيش حساب تسجيل دخول بالإيميل ده.',
+    password_update_failed: 'مش قادر أحفظ الباسورد الجديد — جرّب تاني أو اطلب كود جديد.',
+    server: 'حصل خطأ في السيرفر — جرّب تاني.'
   };
 
   function resetErr(j) {
@@ -418,14 +421,33 @@
   var Reset = {
     /* الموظف: طلب استعادة */
     request: function (email) { return resetCall('reset_request', { p_email: String(email || '').trim() }); },
-    /* الموظف: الكود + الباسورد الجديد */
+    /* الموظف: الكود + الباسورد الجديد
+       التحقق من الكود في SQL، وتغيير الباسورد في GoTrue عن طريق
+       Edge Function (supabase/functions/reset-password) — مفيش أي مفتاح هنا. */
     redeem: function (email, code, pass) {
-      return resetCall('reset_redeem', {
-        p_email: String(email || '').trim(),
-        p_code: String(code || '').replace(/\D/g, ''),
-        p_new_password: String(pass || '')
+      var b = base();
+      if (!b.url) return Promise.reject(new Error('التطبيق مش متظبط على Supabase.'));
+      var body = {
+        email: String(email || '').trim(),
+        code: String(code || '').replace(/\D/g, ''),
+        new_password: String(pass || '')
+      };
+      return jfetch(b.url + '/functions/v1/reset-password', {
+        method: 'POST', headers: headers(), body: JSON.stringify(body)
+      }).then(function (j) {
+        if (j && j.ok === true) return j;
+        throw resetErr(j || { error: 'unknown' });
+      }).catch(function (e) {
+        if (e && e.code) throw e;
+        if (e && (e.status === 404 || /404|not find|does not exist/i.test(String(e.message || '')))) {
+          var m = new Error('خدمة تغيير الباسورد لسه مش متظبطة على السيرفر (الدالة reset-password).');
+          m.code = 'not_installed';
+          throw m;
+        }
+        throw e;
       });
     },
+
     /* المالك: الطلبات والعدد */
     pending: function () { return resetCall('reset_pending', {}); },
     /* المالك: موافقة → كود */

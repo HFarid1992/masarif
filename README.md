@@ -77,8 +77,9 @@ Enter بينفّذ الزرار الأساسي (حفظ/تأكيد) والمسا�
 2. **New project** → اسم أي حاجة، باسورد قوي للداتابيز، واختار **Frankfurt**.
 3. استنى دقيقتين لحد ما يجهز.
 4. **SQL Editor** → الصق محتوى `supabase/schema.sql` → **Run**، وبعده نفس الحاجة مع `supabase/schema-password-reset.sql` (استعادة كلمة السر من غير إيميل).
-5. **Project Settings → API** → انسخ `Project URL` و `anon public key`.
-6. **Authentication → Providers → Email** → خلي **Confirm email = OFF** (أسهل لو هتستخدمه إنت وشخص تاني بس).
+5. **Edge Functions** → **Deploy a new function** → **Via Editor** → الاسم `reset-password` → الصق محتوى `supabase/functions/reset-password/index.ts` → **Verify JWT: OFF** → **Deploy**. (مفيش أي مفتاح تحطه — سوبابيز بتحط المفاتيح في بيئة الدالة تلقائيًا.)
+6. **Project Settings → API** → انسخ `Project URL` و `anon public key`.
+7. **Authentication → Providers → Email** → خلي **Confirm email = OFF** (أسهل لو هتستخدمه إنت وشخص تاني بس).
 
 ### ٢) اربط التطبيق
 
@@ -141,7 +142,8 @@ assets/js/model.js    البيانات، الأرصدة، الحسابات، ا�
 assets/js/charts.js   الرسوم البيانية (SVG من غير مكتبات)
 assets/js/views/      صفحات التطبيق (وفيهم login.js — شاشة الدخول)
 supabase/schema.sql   الجداول + الصلاحيات (RLS) + دوال الفلترة والكتابة
-supabase/schema-password-reset.sql  استعادة كلمة السر من غير إيميل: طلبات + موافقة المالك + كود ٦ أرقام
+supabase/schema-password-reset.sql  استعادة كلمة السر: طلبات + موافقة المالك + كود ٦ أرقام
+supabase/functions/reset-password/index.ts  Edge Function بتغيّر الباسورد عن طريق GoTrue (service_role على السيرفر بس)
 tests/                اختبارات (منطق، واجهة، دخول وصلاحيات)
 ```
 
