@@ -170,6 +170,13 @@
     return recover(email);
   }
 
+  /* التحقق من باسورد المستخدم الحالي قبل تغييره (بدون أي إيميل) */
+  function verifyPassword(currentPass) {
+    var em = myEmail();
+    if (!em) return Promise.reject(new Error('مفيش جلسة دخول.'));
+    return signIn(em, currentPass);
+  }
+
   function updatePassword(newPass) {
     var b = base();
     return jfetch(b.url + '/auth/v1/user', {
@@ -387,6 +394,7 @@
     signUp: signUp,
     recover: recover,
     updatePassword: updatePassword,
+    verifyPassword: verifyPassword,
     sendReset: sendReset,
     recoveryFromUrl: recoveryFromUrl,
     whoami: whoami,

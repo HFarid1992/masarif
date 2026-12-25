@@ -1077,25 +1077,42 @@
           });
         });
 
-        /* تغيير باسورد المستخدم لنفسه */
+        /* تغيير باسورد المستخدم لنفسه — مباشر بدون إيميل، بعد التحقق من الباسورد الحالي */
         var chpw = root.querySelector('[data-chpw]');
         if (chpw) chpw.onclick = function () {
           U.modal({
-            title: 'تغيير الباسورد',
-            body: '<form id="chpw-form" class="form-grid"><div class="field span2"><label for="chpw-a">الباسورد الجديد</label>' +
-              '<input class="input" id="chpw-a" type="password" dir="ltr" autocomplete="new-password" placeholder="6 حروف أو أرقام على الأقل"></div>' +
-              '<div class="field span2"><label for="chpw-b">تأكيد الباسورد</label>' +
-              '<input class="input" id="chpw-b" type="password" dir="ltr" autocomplete="new-password"></div></form>',
+            title: 'تغيير باسوردك',
+            body: '<form id="chpw-form" class="form-grid">' +
+              '<div class="field span2"><label for="chpw-cur">الباسورد الحالي</label>' +
+              '<input class="input" id="chpw-cur" type="password" dir="ltr" autocomplete="current-password"></div>' +
+              '<div class="field span2"><label for="chpw-a">الباسورد الجديد</label>' +
+              '<input class="input" id="chpw-a" type="password" dir="ltr" autocomplete="new-password" placeholder="٦ حروف أو أرقام على الأقل"></div>' +
+              '<div class="field span2"><label for="chpw-b">تأكيد الباسورد الجديد</label>' +
+              '<input class="input" id="chpw-b" type="password" dir="ltr" autocomplete="new-password"></div>' +
+              '<div class="field span2"><div class="hint">هيتغيّر على طول من غير إيميل. هتفضل داخل بعد التغيير.</div></div></form>',
             footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="chpw-form">احفظ</button>',
             onMount: function (m, close) {
+              var cur = m.querySelector('#chpw-cur');
+              setTimeout(function () { if (cur) cur.focus(); }, 60);
               m.querySelector('#chpw-form').onsubmit = function (ev) {
                 ev.preventDefault();
-                var a = (m.querySelector('#chpw-a').value || ''), b2 = (m.querySelector('#chpw-b').value || '');
-                if (a.length < 6) { U.toast('الباسورد لازم 6 حروف أو أرقام على الأقل', 'err'); return; }
-                if (a !== b2) { U.toast('الباسوردين مش زي بعض', 'err'); return; }
-                Auth.updatePassword(a).then(function () {
+                var nowPass = cur.value || '';
+                var a = m.querySelector('#chpw-a').value || '';
+                var b2 = m.querySelector('#chpw-b').value || '';
+                if (!nowPass) { U.toast('اكتب الباسورد الحالي', 'err'); return; }
+                if (a.length < 6) { U.toast('الباسورد الجديد لازم ٦ حروف أو أرقام على الأقل', 'err'); return; }
+                if (a !== b2) { U.toast('الباسورد الجديد وتأكيده مش زي بعض', 'err'); return; }
+                var btn = m.querySelector('[form="chpw-form"]');
+                if (btn) btn.disabled = true;
+                Auth.verifyPassword(nowPass).then(function () {
+                  return Auth.updatePassword(a);
+                }).then(function () {
                   close(); U.toast('اتغير الباسورد', 'ok');
-                }).catch(function (er) { U.toast(er.message || 'مش قادر أغيّر الباسورد', 'err'); });
+                }).catch(function (er) {
+                  if (btn) btn.disabled = false;
+                  var msg = er && er.status === 400 ? 'الباسورد الحالي غلط' : (er.message || 'مش قادر أغيّر الباسورد');
+                  U.toast(msg, 'err');
+                });
               };
             }
           });
