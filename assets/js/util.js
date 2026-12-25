@@ -24,9 +24,11 @@
     var a = Math.abs(n);
     var useDec = (opts && opts.decimals) || (Math.abs(a - Math.round(a)) > 0.004);
     var s = (useDec ? f2 : f0).format(a);
-    /* عزل اتجاه الرقم عشان السالب يفضل جنب الرقم مش في آخر السطر */
-    var numStr = '\u2066' + (neg ? '−' : '') + s + '\u2069';
-    return opts && opts.bare ? numStr : numStr + '\u00A0' + CURRENCY;
+    /* المبلغ كله (السالب + الرقم + العملة) جوّه عزل LTR واحد:
+       عشان يظهر «−380 ج.م» — السالب الأول، وبعده الرقم، وبعده العملة — في الشاشات وفي التصدير */
+    var sign = (opts && opts.sign !== undefined) ? opts.sign : (neg ? '−' : '');
+    var body = sign + s;
+    return '\u2066' + body + (opts && opts.bare ? '' : '\u00A0' + CURRENCY) + '\u2069';
   }
   function moneyShort(v) {
     var n = num(v), a = Math.abs(n), s;

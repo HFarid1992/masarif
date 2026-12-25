@@ -130,8 +130,8 @@
             (pInc ? 'أخضر: دخل الشهر · ' : '') + 'أحمر: مصاريف الشهر') +
           '<div class="card-pad">' + (hasBars
             ? Charts.bars(series, { incomeColor: 'var(--brand-ink)', expenseColor: 'var(--expense)', incomeLabel: 'دخل الشهر', expenseLabel: 'مصاريف الشهر' }) + '<div class="bars-legend" style="justify-content:center;margin-top:6px">' +
-            (pInc ? '<span><i style="background:var(--brand-ink)"></i>دخل الشهر</span>' : '') +
-            (pExp ? '<span><i style="background:var(--expense)"></i>مصاريف الشهر</span>' : '') + '</div>'
+            (pInc ? '<span style="color:var(--brand-ink)"><i style="background:var(--brand-ink)"></i>دخل الشهر</span>' : '') +
+            (pExp ? '<span style="color:var(--expense)"><i style="background:var(--expense)"></i>مصاريف الشهر</span>' : '') + '</div>'
             : VH.empty({ icon: 'chart', title: 'لسه مفيش أرقام', text: 'أول ما تسجل حركات، هنا هتشوف مقارنة الدخل والمصروف على 6 شهور.' })) +
           '</div></div>';
       }

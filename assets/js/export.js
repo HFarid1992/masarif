@@ -45,6 +45,75 @@
     ['chart', 'الرسم البياني']
   ];
 
+  /* ============================ أرصدة آخر الفترة ============================ */
+  /* كل الحسابات دي بتحسب الرصيد لحد تاريخ معيّن (آخر الفترة المختارة)، مش رصيد النهارده */
+  function accBalAt(a, to) {
+    var b = U.num(a.opening);
+    M.db.transactions.forEach(function (t) {
+      if (String(t.date) > to) return;
+      var amt = U.num(t.amount);
+      if (t.type === 'income' && t.accountId === a.id) b += amt;
+      else if (t.type === 'collect' && t.accountId === a.id) b += amt;
+      else if (t.type === 'expense' && t.payKind === 'account' && t.accountId === a.id) b -= amt;
+      else if (t.type === 'loan' && t.accountId === a.id) b -= amt;
+      else if (t.type === 'transfer') {
+        if (t.accountId === a.id) b -= amt;
+        if (t.toAccountId === a.id) b += amt;
+      } else if (t.type === 'cardpay' && t.accountId === a.id) b -= amt;
+    });
+    return b;
+  }
+  function cardUsedAt(id, to) {
+    var used = 0;
+    M.db.transactions.forEach(function (t) {
+      if (String(t.date) > to) return;
+      if (t.type === 'expense' && t.payKind === 'card' && t.cardId === id) used += U.num(t.amount);
+      else if (t.type === 'cardpay' && t.toCardId === id) used -= U.num(t.amount);
+    });
+    return Math.max(0, used);
+  }
+  function receivablesAt(to) {
+    var map = {}, collected = {};
+    M.db.transactions.forEach(function (t) {
+      if (t.type === 'collect' && t.refTxnId && String(t.date) <= to) {
+        collected[t.refTxnId] = (collected[t.refTxnId] || 0) + U.num(t.amount);
+      }
+    });
+    M.db.transactions.forEach(function (t) {
+      if (String(t.date) > to) return;
+      var owed = 0;
+      if (t.type === 'loan') owed = U.num(t.amount);
+      else if (t.type === 'expense' && t.thirdParty) owed = U.num(t.thirdParty.owed);
+      else return;
+      if (!owed) return;
+      var n = (t.thirdParty && t.thirdParty.name) || 'طرف تالت';
+      var e = map[n] || (map[n] = { name: n, owed: 0, collected: 0, remaining: 0 });
+      e.owed += owed;
+      e.collected += collected[t.id] || 0;
+    });
+    return Object.keys(map).map(function (k) {
+      map[k].remaining = Math.max(0, map[k].owed - map[k].collected);
+      return map[k];
+    }).sort(function (a, b) { return b.remaining - a.remaining; });
+  }
+  function totalsAt(to) {
+    var cash = 0, banks = 0, wallets = 0;
+    (M.db.accounts || []).forEach(function (a) {
+      var b = accBalAt(a, to);
+      if (a.kind === 'cash') cash += b;
+      else if (a.kind === 'wallet') wallets += b;
+      else banks += b;
+    });
+    var cardsDue = U.sum(M.db.cards || [], function (c) { return cardUsedAt(c.id, to); });
+    var recv = U.sum(receivablesAt(to), function (x) { return x.remaining; });
+    return {
+      cash: cash, banks: banks, wallets: wallets,
+      accountsTotal: cash + banks + wallets,
+      cardsDue: cardsDue, receivable: recv,
+      netWorth: cash + banks + wallets - cardsDue + recv
+    };
+  }
+
   /* ============================ بيانات التقرير ============================ */
   function build(sel) {
     var from, to, months, rangeLabel;
@@ -88,7 +157,7 @@
       };
     });
 
-    var tot = M.totals();
+    var tot = totalsAt(to);
     r.totals = tot;
     r.balances = [
       ['كاش', tot.cash],
@@ -101,10 +170,11 @@
     ];
 
     r.accounts = (M.db.accounts || []).map(function (a) {
-      return { name: a.name, kind: KIND_LABEL[a.kind] || a.kind || '', opening: U.num(a.opening), balance: M.accountBalance(a.id) };
+      return { name: a.name, kind: KIND_LABEL[a.kind] || a.kind || '', opening: U.num(a.opening), balance: accBalAt(a, to) };
     });
     r.cards = (M.db.cards || []).map(function (c) {
-      return { name: c.name, limit: U.num(c.limit), used: M.cardUsed(c.id), avail: M.cardAvailable(c.id) };
+      var used = cardUsedAt(c.id, to);
+      return { name: c.name, limit: U.num(c.limit), used: used, avail: Math.max(0, U.num(c.limit) - used) };
     });
 
     /* التصنيفات: مصاريف الفترة (المبلغ الشخصي — اللي على طرف تالت مش محسوب) */
@@ -117,6 +187,29 @@
       catTotal += p;
     });
     r.expenseTotal = catTotal;
+
+    /* الدخل حسب التصنيف كمان (مش المصاريف بس) */
+    var byIncome = {}, incomeTotal = 0;
+    raw.forEach(function (t) {
+      if (t.type !== 'income') return;
+      var amt = U.num(t.amount);
+      if (!amt) return;
+      byIncome[t.categoryId] = (byIncome[t.categoryId] || 0) + amt;
+      incomeTotal += amt;
+    });
+    r.incomeTotal = incomeTotal;
+    var incomeUsed = 0;
+    r.incomeCats = M.mainCats('income').map(function (m) {
+      var items = M.childrenOf(m.id).map(function (k) {
+        return { name: k.name, amount: byIncome[k.id] || 0 };
+      }).filter(function (k) { return k.amount > 0; });
+      var own = byIncome[m.id] || 0;
+      var total = own + U.sum(items, function (k) { return k.amount; });
+      incomeUsed += total;
+      return { name: m.name, own: own, items: items, total: total };
+    }).filter(function (c) { return c.total > 0; }).sort(function (a, b) { return b.total - a.total; });
+    r.incomeUnassigned = Math.max(0, incomeTotal - incomeUsed);
+
     var used = 0;
     r.cats = M.mainCats('expense').map(function (m) {
       var items = M.childrenOf(m.id).map(function (k) {
@@ -140,7 +233,7 @@
     }).filter(Boolean);
     r.budgetMonths = nMonths;
 
-    r.parties = M.receivables().map(function (x) {
+    r.parties = receivablesAt(to).map(function (x) {
       return { name: x.name, owed: x.owed, collected: x.collected, remaining: x.remaining };
     });
 
@@ -200,7 +293,7 @@
   /* أنماط الخلايا: 0 عادي، 1 هيدر، 2 رقم، 3 عريض، 4 رقم عريض، 5 عنوان، 6 رمادي، 7 هيدر فرعي، 8 رقم رمادي */
   var STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>' +
+    '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00;−#,##0.00"/></numFmts>' +
     '<fonts count="5">' +
     '<font><sz val="11"/><color rgb="FF1F2A27"/><name val="Calibri"/></font>' +
     '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>' +
@@ -276,12 +369,12 @@
       '<sheetViews><sheetView rightToLeft="1" workbookViewId="0" showGridLines="0">' + pane + '</sheetView></sheetViews>' +
       '<sheetFormatPr defaultRowHeight="16"/>' + colsXml +
       '<sheetData>' + body + '</sheetData>' +
-      (sheet.drawing ? '<drawing r:id="rId1"/>' : '') +
+      (sheet.chart ? '<drawing r:id="rId1"/>' : '') +
       '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' +
       '</worksheet>';
   }
 
-  function buildXlsx(r, chartJpeg) {
+  function buildXlsx(r) {
     var sheets = [];
     var SEC = r.sel.sections;
 
@@ -292,7 +385,7 @@
     if (SEC.cats) sheets.push(sheetCats(r));
     if (SEC.budget) sheets.push(sheetBudget(r));
     if (SEC.parties) sheets.push(sheetParties(r));
-    if (SEC.chart) sheets.push(sheetChart(r, chartJpeg));
+    if (SEC.chart) sheets.push(sheetChart(r));
     if (!sheets.length) sheets.push(sheetMonths(r));
 
     var files = [];
@@ -300,13 +393,13 @@
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
       '<Default Extension="xml" ContentType="application/xml"/>' +
-      (chartJpeg && SEC.chart ? '<Default Extension="jpeg" ContentType="image/jpeg"/>' : '') +
       '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
       '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
       sheets.map(function (s, i) {
         return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
       }).join('') +
-      (chartJpeg && SEC.chart ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : '') +
+      (SEC.chart ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' +
+        '<Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>' : '') +
       '</Types>';
 
     files.push({ name: '[Content_Types].xml', data: utf8(ct) });
@@ -341,7 +434,7 @@
 
     sheets.forEach(function (s, i) {
       files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: utf8(sheetXml(s)) });
-      if (s.drawing) {
+      if (s.chart) {
         files.push({
           name: 'xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels', data: utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
@@ -351,32 +444,32 @@
       }
     });
 
-    if (chartJpeg && SEC.chart) {
-      var rowsCount = 0;
-      sheets.forEach(function (s) { if (s.drawing) rowsCount = (s.drawingRow || 0); });
-      var top = Math.max(1, rowsCount);
+    if (SEC.chart) {
+      var chartSheet = 0, chartRow = 8;
+      sheets.forEach(function (sh, i) { if (sh.chart) { chartSheet = i + 1; chartRow = sh.drawingRow || 8; } });
+      var sheetName = sheets[chartSheet - 1].name;
+      files.push({ name: 'xl/charts/chart1.xml', data: utf8(chartXml(r, sheetName)) });
       files.push({
         name: 'xl/drawings/drawing1.xml', data: utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
           '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" ' +
           'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+          'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" ' +
           'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-          '<xdr:oneCellAnchor>' +
-          '<xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>' + top + '</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>' +
-          '<xdr:ext cx="7315200" cy="3657600"/>' +
-          '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="الرسم البياني"/>' +
-          '<xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
-          '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
-          '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="7315200" cy="3657600"/></a:xfrm>' +
-          '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>' +
-          '<xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>')
+          '<xdr:twoCellAnchor>' +
+          '<xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>' + chartRow + '</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>' +
+          '<xdr:to><xdr:col>7</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>' + (chartRow + 20) + '</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>' +
+          '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="الرسم البياني"/>' +
+          '<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>' +
+          '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
+          '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">' +
+          '<c:chart r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>')
       });
       files.push({
         name: 'xl/drawings/_rels/drawing1.xml.rels', data: utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
           '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/chart1.jpeg"/>' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/>' +
           '</Relationships>')
       });
-      files.push({ name: 'xl/media/chart1.jpeg', data: chartJpeg });
     }
 
     return new Blob([zipStore(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -443,7 +536,18 @@
       c.items.forEach(function (k) { rows.push([C('— ' + k.name), N(k.amount), N(Math.round(U.pct(k.amount, r.expenseTotal)), 2)]); });
     });
     if (r.catsUnassigned > 0) rows.push([C('بدون تصنيف'), N(r.catsUnassigned), N(Math.round(U.pct(r.catsUnassigned, r.expenseTotal)), 2)]);
-    rows.push([C('الإجمالي', 3), N(r.expenseTotal, 4), N(100, 4)]);
+    rows.push([C('إجمالي المصاريف', 3), N(r.expenseTotal, 4), N(100, 4)]);
+
+    rows.push([]);
+    rows.push([C('الدخل حسب التصنيف', 7)]);
+    rows.push([H('التصنيف'), H('الدخل'), H('النسبة')]);
+    if (!r.incomeCats.length) rows.push([C('مفيش دخل في الفترة دي', 6)]);
+    r.incomeCats.forEach(function (c) {
+      rows.push([C(c.name, 3), N(c.total), N(Math.round(U.pct(c.total, r.incomeTotal)), 2)]);
+      c.items.forEach(function (k) { rows.push([C('— ' + k.name), N(k.amount), N(Math.round(U.pct(k.amount, r.incomeTotal)), 2)]); });
+    });
+    if (r.incomeUnassigned > 0) rows.push([C('بدون تصنيف'), N(r.incomeUnassigned), N(Math.round(U.pct(r.incomeUnassigned, r.incomeTotal)), 2)]);
+    rows.push([C('إجمالي الدخل', 3), N(r.incomeTotal, 4), N(100, 4)]);
     return { name: 'التصنيفات', rows: rows, cols: [26, 16, 12], freeze: 4 };
   }
   function sheetBudget(r) {
@@ -466,13 +570,57 @@
     r.parties.forEach(function (p) { rows.push([C(p.name), N(p.owed), N(p.collected), N(p.remaining)]); });
     return { name: 'الأطراف', rows: rows, cols: [24, 16, 16, 16], freeze: 4 };
   }
-  function sheetChart(r, jpeg) {
+  function sheetChart(r) {
     var rows = head('الرسم البياني', 'دخل الشهر ومصاريف الشهر — ' + r.rangeLabel);
     rows.push([H('الشهر'), H('دخل الشهر'), H('مصاريف الشهر'), H('الصافي')]);
     r.chart.forEach(function (c, i) {
       rows.push([C(c.label), N(c.income), N(c.expense), N(r.summary[i].net)]);
     });
-    return { name: 'الرسم البياني', rows: rows, cols: [16, 16, 16, 16], freeze: 4, drawing: !!jpeg, drawingRow: rows.length + 2 };
+    return { name: 'الرسم البياني', rows: rows, cols: [16, 16, 16, 16], freeze: 4, chart: true, drawingRow: rows.length + 2 };
+  }
+
+  /* رسم Excel أصلي (Chart part) — بيتغيّر لوحده لو الأرقام في الشيت اتغيّرت */
+  function chartXml(r, sheetName) {
+    var first = 5, last = 4 + r.chart.length;
+    function cats() {
+      return r.chart.map(function (c, i) {
+        return '<c:pt idx="' + i + '"><c:v>' + xmlEsc(c.label) + '</c:v></c:pt>';
+      }).join('');
+    }
+    function vals(key) {
+      return r.chart.map(function (c, i) {
+        return '<c:pt idx="' + i + '"><c:v>' + (c[key] || 0) + '</c:v></c:pt>';
+      }).join('');
+    }
+    var ref = "'" + sheetName + "'!";
+    function ser(idx, name, col, color, key) {
+      return '<c:ser><c:idx val="' + idx + '"/><c:order val="' + idx + '"/>' +
+        '<c:tx><c:strRef><c:f>' + ref + '$' + col + '$4</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>' + xmlEsc(name) + '</c:v></c:pt></c:strCache></c:strRef></c:tx>' +
+        '<c:spPr><a:solidFill><a:srgbClr val="' + color + '"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>' +
+        '<c:cat><c:strRef><c:f>' + ref + '$A$' + first + ':$A$' + last + '</c:f><c:strCache><c:ptCount val="' + r.chart.length + '"/>' + cats() + '</c:strCache></c:strRef></c:cat>' +
+        '<c:val><c:numRef><c:f>' + ref + '$' + col + '$' + first + ':$' + col + '$' + last + '</c:f>' +
+        '<c:numCache><c:formatCode>#,##0</c:formatCode><c:ptCount val="' + r.chart.length + '"/>' + vals(key) + '</c:numCache></c:numRef></c:val>' +
+        '</c:ser>';
+    }
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" ' +
+      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr>' +
+      '<a:r><a:rPr lang="ar-EG"/><a:t>دخل الشهر ومصاريف الشهر</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>' +
+      '<c:autoTitleDeleted val="0"/>' +
+      '<c:plotArea><c:layout/>' +
+      '<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>' +
+      ser(0, 'دخل الشهر', 'B', '0E7C6B', 'income') +
+      ser(1, 'مصاريف الشهر', 'C', 'CF4A4A', 'expense') +
+      '<c:gapWidth val="90"/><c:axId val="111111111"/><c:axId val="222222222"/></c:barChart>' +
+      '<c:catAx><c:axId val="111111111"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/>' +
+      '<c:axPos val="b"/><c:crossAx val="222222222"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx>' +
+      '<c:valAx><c:axId val="222222222"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/>' +
+      '<c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="#,##0" sourceLinked="1"/><c:crossAx val="111111111"/><c:crosses val="autoZero"/></c:valAx>' +
+      '</c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>' +
+      '<c:plotVisOnly val="1"/></c:chart>' +
+      '<c:lang val="ar-EG"/></c:chartSpace>';
   }
 
   /* ============================ رسم الرسم البياني ============================ */
@@ -959,9 +1107,16 @@
       try {
         var r = build(sel);
         if (sel.format === 'xlsx') {
-          var jpeg = sel.sections.chart ? chartJpegBytes(r) : null;
-          save(buildXlsx(r, jpeg), fileName(r, 'xlsx'));
+          save(buildXlsx(r), fileName(r, 'xlsx'));
           U.toast('تم تنزيل ملف Excel', 'ok');
+        } else if (window.PDFREPORT) {
+          window.PDFREPORT.build(r).then(function (bytes) {
+            save(new Blob([bytes], { type: 'application/pdf' }), fileName(r, 'pdf'));
+            U.toast('تم تنزيل ملف PDF', 'ok');
+          }).catch(function (err) {
+            if (window.console && console.error) console.error(err);
+            U.toast('حصلت مشكلة في التصدير', 'err');
+          });
         } else {
           var pages = pdfDoc(r);
           save(new Blob([pdfBytes(pages)], { type: 'application/pdf' }), fileName(r, 'pdf'));

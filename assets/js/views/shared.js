@@ -27,7 +27,7 @@
       else if (t.type === 'loan') { cls += ' t-info'; }
       else if (t.type === 'transfer') { sign = ''; }
       else if (t.type === 'cardpay') { sign = ''; }
-      return '<span class="' + cls + '"' + style + '>' + sign + U.money(amt) + '</span>';
+      return '<span class="' + cls + '"' + style + '>' + U.money(amt, { sign: sign }) + '</span>';
     },
 
     catOf: function (t) {
