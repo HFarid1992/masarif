@@ -245,7 +245,7 @@
   function collectModal(txnId) {
     var t = M.txn(txnId);
     if (!t || !t.thirdParty) return;
-    if (!VH.hasAccounts()) { U.toast('مفيش حسابات لسه — ضيف خزنة الكاش من صفحة الحسابات الأول.', 'err'); return; }
+    if (!VH.hasAccounts()) { U.toast('مفيش حسابات لسه — ضيف خزنة الكاش من صفحة الأرصدة الأول.', 'err'); return; }
     var remaining = M.remainingOf(t);
     U.modal({
       title: 'تحصيل من ' + t.thirdParty.name,
@@ -275,7 +275,7 @@
   /* ============================ الإعدادات ============================ */
   var PERM_LABELS = {
     tx_expense: 'مصروف', tx_income: 'دخل', tx_transfer: 'تحويلات', tx_loan: 'سلف',
-    accounts: 'الحسابات والأرصدة', cards: 'الكروت', reports: 'التقارير',
+    accounts: 'الأرصدة', cards: 'الكروت', reports: 'التقارير',
     add_txn: 'يضيف حركة', edit_txn: 'يعدل حركة', delete_txn: 'يحذف حركة',
     edit_accounts: 'يعدل حسابات', edit_cards: 'يعدل كروت', add_categories: 'يضيف أصناف'
   };
@@ -1120,7 +1120,7 @@
         if (!M.canWrite()) { U.toast('حسابك للاطلاع فقط — مفيش مسح.', 'err'); return; }
         var parts = [
           ['transactions', 'الحركات', (M.db.transactions || []).length],
-          ['accounts', 'الحسابات', (M.db.accounts || []).length],
+          ['accounts', 'الأرصدة', (M.db.accounts || []).length],
           ['cards', 'الكروت', (M.db.cards || []).length],
           ['parties', 'الأطراف', (M.db.parties || []).length],
           ['budgets', 'الميزانيات', (M.db.budgets || []).length],
@@ -1191,7 +1191,7 @@
         box('tx_income', 'الدخل') +
         box('tx_transfer', 'التحويلات وسداد الكروت') +
         box('tx_loan', 'السلف والمستحق عند الآخرين') +
-        box('accounts', 'الحسابات والأرصدة', p.tx_income ? 'بيتطلب صلاحية الدخل — الرصيد بيفضح الدخل' : 'محتاج صلاحية «الدخل» الأول', !p.tx_income) +
+        box('accounts', 'الأرصدة', p.tx_income ? 'بيتطلب صلاحية الدخل — الرصيد بيفضح الدخل' : 'محتاج صلاحية «الدخل» الأول', !p.tx_income) +
         box('cards', 'الكروت') +
         box('reports', 'التقارير') +
         '</div>' +

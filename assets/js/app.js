@@ -9,8 +9,8 @@
   var NAV = [
     { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
     { id: 'transactions', label: 'الحركات', icon: 'list' },
-    { id: 'accounts', label: 'الحسابات', icon: 'wallet' },
-    { id: 'cards', label: 'الكروت', icon: 'card' },
+    { id: 'accounts', label: 'الأرصدة', icon: 'wallet' },
+    { id: 'cards', label: 'كريدت كارد', icon: 'card' },
     { id: 'cats', label: 'تصنيفات الحركات', icon: 'grid' },
     { id: 'budget', label: 'الميزانية', icon: 'target' },
     { id: 'reports', label: 'التقارير', icon: 'chart' },
@@ -318,7 +318,7 @@
       var items = [
         { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
         { id: 'transactions', label: 'الحركات', icon: 'list' },
-        { id: 'cards', label: 'الكروت', icon: 'card' },
+        { id: 'cards', label: 'كريدت كارد', icon: 'card' },
         { id: '__more', label: 'المزيد', icon: 'more' }
       ];
 

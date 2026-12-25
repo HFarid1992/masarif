@@ -172,7 +172,7 @@
       if (noAcc) {
         h += '<div class="field span2">' + VH.noTargetsBox({
           title: d.type === 'cardpay' ? 'مفيش حساب تسدد منه الكارت' : 'مفيش حسابات تعمل منها تحويل',
-          sub: d.type === 'cardpay' ? 'ضيف خزنة الكاش أو حساب بنكي الأول.' : 'التحويل محتاج حسابين — ضيفهم من صفحة الحسابات.'
+          sub: d.type === 'cardpay' ? 'ضيف خزنة الكاش أو حساب بنكي الأول.' : 'التحويل محتاج حسابين — ضيفهم من صفحة الأرصدة.'
         }) + '</div>';
       } else {
         h += '<div class="field"><label for="f-from">من حساب</label><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>';
@@ -502,7 +502,7 @@
     } else if (d.type === 'loan') {
       if (!nAcc) { U.toast('مفيش حسابات لسه — اضغط «ضيف خزنة الكاش» فوق.', 'err'); return; }
     } else if (d.type === 'transfer') {
-      if (nAcc < 2) { U.toast('التحويل محتاج حسابين على الأقل — ضيف حساب تاني من صفحة الحسابات.', 'err'); return; }
+      if (nAcc < 2) { U.toast('التحويل محتاج حسابين على الأقل — ضيف حساب تاني من صفحة الأرصدة.', 'err'); return; }
     } else if (d.type === 'cardpay') {
       if (!nAcc) { U.toast('مفيش حسابات لسه — اضغط «ضيف خزنة الكاش» فوق.', 'err'); return; }
       if (!nCards) { U.toast('مفيش كروت مسجلة — ضيف كارت من صفحة الكروت الأول.', 'err'); return; }
@@ -650,7 +650,8 @@
         '<select class="select" id="f-src-type" style="min-width:140px">' +
         '<option value="all"' + (f.srcType === 'all' || !f.srcType ? ' selected' : '') + '>كل الأنواع</option>' +
         (M.db.accounts.some(function (a) { return a.kind === 'cash'; }) ? '<option value="cash"' + (f.srcType === 'cash' ? ' selected' : '') + '>الخزنة</option>' : '') +
-        (M.db.accounts.some(function (a) { return a.kind !== 'cash'; }) ? '<option value="bank"' + (f.srcType === 'bank' ? ' selected' : '') + '>حسابات ومحافظ</option>' : '') +
+        (M.db.accounts.some(function (a) { return a.kind === 'bank'; }) ? '<option value="bank"' + (f.srcType === 'bank' ? ' selected' : '') + '>حسابات</option>' : '') +
+        (M.db.accounts.some(function (a) { return a.kind === 'wallet'; }) ? '<option value="wallet"' + (f.srcType === 'wallet' ? ' selected' : '') + '>محافظ</option>' : '') +
         (M.db.cards.length ? '<option value="card"' + (f.srcType === 'card' ? ' selected' : '') + '>كروت</option>' : '') +
         '</select>' +
         '<select class="select" id="f-src" style="min-width:150px">' + (function () {
@@ -660,8 +661,8 @@
               out += '<option value="cash"' + (f.src === 'cash' ? ' selected' : '') + '>' + U.esc(a.name) + ' · خزنة</option>';
             });
           }
-          if (t === 'all' || t === 'bank') {
-            M.db.accounts.filter(function (a) { return a.kind !== 'cash'; }).forEach(function (a) {
+          if (t === 'all' || t === 'bank' || t === 'wallet') {
+            M.db.accounts.filter(function (a) { return a.kind !== 'cash' && (t === 'all' || a.kind === t); }).forEach(function (a) {
               out += '<option value="acc:' + a.id + '"' + (f.src === 'acc:' + a.id ? ' selected' : '') + '>' + U.esc(a.name) + ' · ' + (a.kind === 'wallet' ? 'محفظة' : 'حساب') + '</option>';
             });
           }

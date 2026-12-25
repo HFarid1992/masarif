@@ -202,7 +202,8 @@
       var out = [];
       var accs = M.db.accounts || [];
       if (accs.some(function (a) { return a.kind === 'cash'; })) out.push({ key: 'cash', label: 'الخزنة' });
-      if (accs.some(function (a) { return a.kind !== 'cash'; })) out.push({ key: 'bank', label: 'حسابات ومحافظ' });
+      if (accs.some(function (a) { return a.kind === 'bank'; })) out.push({ key: 'bank', label: 'حسابات' });
+      if (accs.some(function (a) { return a.kind === 'wallet'; })) out.push({ key: 'wallet', label: 'محافظ' });
       if ((M.db.cards || []).length) out.push({ key: 'card', label: 'كروت' });
       return out;
     },
@@ -213,16 +214,17 @@
       var id = String(value).replace(/^(acc|card):/, '');
       if (isCard || M.card(id)) return 'card';
       var a = M.account(id);
-      return a && a.kind === 'cash' ? 'cash' : 'bank';
+      if (!a) return 'bank';
+      return a.kind === 'cash' ? 'cash' : (a.kind === 'wallet' ? 'wallet' : 'bank');
     },
     /* خيارات نوع واحد بس — والقيمة زي ما هي (acc:/card: أو id خام) */
     payOptionsOf: function (type, selected, raw) {
       var out = '';
       var val = function (prefix, id) { return raw ? id : prefix + id; };
-      var hint = { cash: 'خزنة', bank: 'حساب', card: 'كارت' };
-      if (type === 'cash' || type === 'bank') {
+      var hint = { cash: 'خزنة', bank: 'حساب', wallet: 'محفظة', card: 'كارت' };
+      if (type === 'cash' || type === 'bank' || type === 'wallet') {
         (M.db.accounts || []).forEach(function (a) {
-          var kind = a.kind === 'cash' ? 'cash' : 'bank';
+          var kind = a.kind === 'cash' ? 'cash' : (a.kind === 'wallet' ? 'wallet' : 'bank');
           if (kind !== type) return;
           var v = val('acc:', a.id);
           var sel = (selected === v || selected === a.id) ? ' selected' : '';
@@ -240,7 +242,6 @@
 
     payOptions: function (selected) {
       var out = '', cash = M.db.accounts.filter(function (a) { return a.kind === 'cash'; });
-      var banks = M.db.accounts.filter(function (a) { return a.kind !== 'cash'; });
       if (cash.length) {
         out += '<optgroup label="الخزنة">';
         cash.forEach(function (a) {
@@ -248,13 +249,15 @@
         });
         out += '</optgroup>';
       }
-      if (banks.length) {
-        out += '<optgroup label="الحسابات والمحافظ">';
-        banks.forEach(function (a) {
+      [['bank', 'حسابات'], ['wallet', 'محافظ']].forEach(function (g) {
+        var list = M.db.accounts.filter(function (a) { return a.kind === g[0]; });
+        if (!list.length) return;
+        out += '<optgroup label="' + g[1] + '">';
+        list.forEach(function (a) {
           out += '<option value="acc:' + a.id + '"' + (selected === 'acc:' + a.id ? ' selected' : '') + '>' + U.esc(a.name) + ' — ' + U.money(M.accountBalance(a.id)) + '</option>';
         });
         out += '</optgroup>';
-      }
+      });
       if (M.db.cards.length) {
         out += '<optgroup label="الكروت">';
         M.db.cards.forEach(function (c) {

@@ -43,7 +43,7 @@
           '<div class="row wrap" style="gap:8px">' +
           (noAcc
             ? '<button class="btn btn-sm btn-primary" data-add-cash>' + U.icon('plus', 15) + ' ضيف خزنة الكاش</button>'
-            : '<button class="btn btn-sm" data-goto="accounts">الحسابات</button>' +
+            : '<button class="btn btn-sm" data-goto="accounts">الأرصدة</button>' +
               '<button class="btn btn-sm btn-primary" data-goto="add">＋ إضافة حركة</button>') +
           '</div>' +
           '</div></div>';
@@ -71,7 +71,7 @@
           '<div class="cash-top">' +
             '<span class="cash-tools">' +
               '<span class="cash-ico">' + U.icon('chart', 16) + '</span>' +
-              '<button type="button" class="cash-chev" data-cash-pop aria-haspopup="dialog" aria-expanded="false" aria-label="تفاصيل الحسابات" title="تفاصيل الحسابات">' + U.icon('down', 14) + '</button>' +
+              '<button type="button" class="cash-chev" data-cash-pop aria-haspopup="dialog" aria-expanded="false" aria-label="تفاصيل الأرصدة" title="تفاصيل الأرصدة">' + U.icon('down', 14) + '</button>' +
             '</span>' +
             '<span class="kpi-lbl">إجمالي الكاش</span>' +
           '</div>' +
@@ -248,7 +248,7 @@
         pop = document.createElement('div');
         pop.className = 'cash-pop';
         pop.setAttribute('role', 'dialog');
-        pop.setAttribute('aria-label', 'تفاصيل الحسابات');
+        pop.setAttribute('aria-label', 'تفاصيل الأرصدة');
         pop.tabIndex = -1;
         pop.innerHTML =
           '<div class="cash-pop-rows">' + rows + '</div>' +

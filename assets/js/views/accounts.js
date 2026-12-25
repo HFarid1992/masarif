@@ -8,7 +8,7 @@
 
   /* ============================ الحسابات ============================ */
   Views.accounts = {
-    title: 'الحسابات',
+    title: 'الأرصدة',
     icon: 'wallet',
     sub: function () { return 'خزنة الكاش والحسابات البنكية والمحافظ'; },
 
@@ -23,7 +23,7 @@
         VH.kpi({ label: 'إجمالي الفلوس', value: t.accountsTotal, icon: 'wallet', hint: '<span>قبل خصم مستحقات الكروت</span>' }) +
         '</div>';
 
-      html += '<div class="card"><div class="card-head"><div><h3>حساباتك</h3><div class="hint">الرصيد = رصيد افتتاحي + دخل + تحصيل + تحويل داخل − مصروف − تحويل خارج</div></div>' +
+      html += '<div class="card"><div class="card-head"><div><h3>أرصدتك</h3><div class="hint">الرصيد = رصيد افتتاحي + دخل + تحصيل + تحويل داخل − مصروف − تحويل خارج</div></div>' +
         (ro ? '' : '<button class="btn btn-sm btn-primary" data-add-acc>＋ حساب جديد</button>') + '</div>' +
         '<div class="card-pad"><div class="grid g-3">';
 
@@ -35,7 +35,7 @@
         var txns = M.db.transactions.filter(function (x) { return x.accountId === a.id || x.toAccountId === a.id; }).length;
         html += '<div class="tile ' + (a.kind === 'cash' ? 'cash' : '') + '">' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
-          '<span class="kind-ico ' + a.kind + '">' + U.icon(KIND_ICON[a.kind] || 'bank', 18) + '</span>' +
+          '<span class="kind-ico ' + a.kind + '" style="' + (a.color ? 'background:' + a.color + '1a;color:' + a.color : '') + '">' + U.icon(KIND_ICON[a.kind] || 'bank', 18) + '</span>' +
           '<div><div class="tile-name">' + U.esc(a.name) + '</div><div class="tile-sub">' + U.esc(a.bank || KIND_LABEL[a.kind]) + ' · ' + KIND_LABEL[a.kind] + '</div></div></div>' +
           (ro ? '<div></div>' : '<div class="row" style="gap:2px"><button class="icon-btn" data-edit-acc="' + a.id + '" title="تعديل">' + U.icon('edit', 16) + '</button>' +
           '<button class="icon-btn" data-del-acc="' + a.id + '" title="حذف">' + U.icon('trash', 16) + '</button></div>') + '</div>' +
@@ -84,9 +84,20 @@
         '</select></div>' +
         '<div class="field"><label>الرصيد الافتتاحي</label><input class="input" name="opening" type="number" step="any" value="' + U.num(a.opening) + '"><div class="hint">الفلوس اللي في الحساب قبل ما تبدأ تسجل هنا.</div></div>' +
         '<div class="field"><label>ملاحظة</label><input class="input" name="note" value="' + U.esc(a.note || '') + '" placeholder="اختياري"></div>' +
+        '<div class="field span2"><label>لون الحساب</label><div class="swatches" id="acc-colors">' +
+          (M.PALETTE || []).map(function (col) {
+            return '<button type="button" class="swatch' + (col === (a.color || '') ? ' on' : '') + '" data-col="' + col + '" style="background:' + col + '" aria-label="' + col + '"></button>';
+          }).join('') + '</div><div class="hint">اللون ده بيظهر في الحساب وفي الرئيسية.</div></div>' +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="acc-form">حفظ</button>',
       onMount: function (m, close) {
+        var chosenColor = a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length];
+        m.querySelectorAll('#acc-colors .swatch').forEach(function (b) {
+          b.onclick = function () {
+            chosenColor = b.getAttribute('data-col');
+            m.querySelectorAll('#acc-colors .swatch').forEach(function (x) { x.classList.toggle('on', x === b); });
+          };
+        });
         m.querySelector('#acc-form').onsubmit = function (e) {
           e.preventDefault();
           var fd = new FormData(e.target);
@@ -95,11 +106,11 @@
             bank: (fd.get('bank') || '').trim() || '—',
             kind: fd.get('kind'),
             opening: U.num(fd.get('opening')),
-            note: (fd.get('note') || '').trim()
+            note: (fd.get('note') || '').trim(),
+            color: chosenColor
           };
           if (!data.name) { U.toast('اكتب اسم الحساب الأول', 'err'); var f = e.target.querySelector('[name=name]'); if (f) f.focus(); return; }
           if (isNew) {
-            data.color = M.PALETTE[M.db.accounts.length % M.PALETTE.length];
             M.addAccount(data);
           } else {
             M.updateAccount(a.id, data);
@@ -114,7 +125,7 @@
 
   /* ============================ الكروت ============================ */
   Views.cards = {
-    title: 'الكروت',
+    title: 'كريدت كارد',
     icon: 'card',
     sub: function () { return 'كل كارت بحدّه وكشفه وسداده وأقساطه'; },
 
@@ -132,11 +143,11 @@
         VH.kpi({ label: 'أقل سداد مستحق', value: minSum, icon: 'clock', cls: 'gold', hint: '<span>+ أقساط ' + U.money(instSum) + ' شهرياً</span>' }) +
         '</div>';
 
-      html += '<div class="card"><div class="card-head"><div><h3>كروتك</h3><div class="hint">الأرصدة بتتحدث من حركات الكارت والسداد</div></div>' +
-        (ro ? '' : '<button class="btn btn-sm btn-primary" data-add-card>＋ كارت جديد</button>') + '</div><div class="card-pad"><div class="grid g-2">';
+      html += '<div class="card"><div class="card-head"><div><h3>كريدت كارد بتاعتك</h3><div class="hint">الأرصدة بتتحدث من حركات الكارت والسداد</div></div>' +
+        (ro ? '' : '<button class="btn btn-sm btn-primary" data-add-card>＋ كريدت كارد جديد</button>') + '</div><div class="card-pad"><div class="grid g-2">';
 
       if (!M.db.cards.length) {
-        html += VH.empty({ icon: 'card', title: 'مفيش كروت', text: ro ? 'مفيش كروت مسجلة.' : 'ضيف كروتك عشان تتابع الحد والمتاح ومواعيد السداد.', action: ro ? '' : '<button class="btn btn-primary btn-sm" data-add-card>＋ كارت جديد</button>' });
+        html += VH.empty({ icon: 'card', title: 'مفيش كروت', text: ro ? 'مفيش كروت مسجلة.' : 'ضيف كريدت كارد عشان تتابع الحد والمتاح ومواعيد السداد.', action: ro ? '' : '<button class="btn btn-primary btn-sm" data-add-card>＋ كريدت كارد جديد</button>' });
       }
 
       M.db.cards.forEach(function (c) {
@@ -212,7 +223,7 @@
     var isNew = !card;
     var c = card || { name: '', bank: '', limit: '', statementDay: 25, dueDay: 10, minPercent: 5 };
     U.modal({
-      title: isNew ? 'كارت جديد' : 'تعديل الكارت',
+      title: isNew ? 'كريدت كارد جديد' : 'تعديل الكارت',
       body: '<form id="card-form" class="form-grid" novalidate>' +
         '<div class="field span2"><label>اسم الكارت</label><input class="input" name="name" value="' + U.esc(c.name) + '" placeholder="مثال: فيزا الأهلي"></div>' +
         '<div class="field"><label>البنك</label><input class="input" name="bank" value="' + U.esc(c.bank || '') + '" placeholder="البنك الأهلي المصري"></div>' +
@@ -220,9 +231,20 @@
         '<div class="field"><label>يوم كشف الحساب</label><input class="input" name="statementDay" type="number" min="1" max="28" value="' + U.num(c.statementDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>يوم السداد</label><input class="input" name="dueDay" type="number" min="1" max="28" value="' + U.num(c.dueDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>أقل نسبة سداد %</label><input class="input" name="minPercent" type="number" step="any" min="0" max="100" value="' + (c.minPercent || 5) + '"><div class="hint">البنوك غالباً 5%</div></div>' +
+        '<div class="field span2"><label>لون الكارت</label><div class="swatches" id="card-colors">' +
+          (M.PALETTE || []).map(function (col) {
+            return '<button type="button" class="swatch' + (col === (c.color || '') ? ' on' : '') + '" data-col="' + col + '" style="background:' + col + '" aria-label="' + col + '"></button>';
+          }).join('') + '</div><div class="hint">اللون ده بيظهر في الكارت وفي الرئيسية.</div></div>' +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="card-form">حفظ</button>',
       onMount: function (m, close) {
+        var chosenColor = c.color || M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length];
+        m.querySelectorAll('#card-colors .swatch').forEach(function (b) {
+          b.onclick = function () {
+            chosenColor = b.getAttribute('data-col');
+            m.querySelectorAll('#card-colors .swatch').forEach(function (x) { x.classList.toggle('on', x === b); });
+          };
+        });
         m.querySelector('#card-form').onsubmit = function (e) {
           e.preventDefault();
           var fd = new FormData(e.target);
@@ -232,13 +254,12 @@
             limit: U.num(fd.get('limit')),
             statementDay: Math.min(28, Math.max(1, U.num(fd.get('statementDay')) || 25)),
             dueDay: Math.min(28, Math.max(1, U.num(fd.get('dueDay')) || 10)),
-            minPercent: U.num(fd.get('minPercent')) || 5
+            minPercent: U.num(fd.get('minPercent')) || 5,
+            color: chosenColor
           };
           if (!data.name) { U.toast('اكتب اسم الكارت الأول', 'err'); var f = e.target.querySelector('[name=name]'); if (f) f.focus(); return; }
-          if (isNew) {
-            data.color = M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length];
-            M.addCard(data);
-          } else M.updateCard(c.id, data);
+          if (isNew) M.addCard(data);
+          else M.updateCard(c.id, data);
           close();
           U.toast(isNew ? 'تم إضافة الكارت' : 'تم حفظ التعديل', 'ok');
           App.render();
@@ -249,7 +270,7 @@
 
   function payCardModal(card) {
     if (!card) return;
-    if (!VH.hasAccounts()) { U.toast('مفيش حسابات لسه — ضيف خزنة الكاش من صفحة الحسابات الأول.', 'err'); return; }
+    if (!VH.hasAccounts()) { U.toast('مفيش حسابات لسه — ضيف خزنة الكاش من صفحة الأرصدة الأول.', 'err'); return; }
     var used = M.cardUsed(card.id);
     var min = M.cardMinPayment(card.id);
     var defaultAcc = M.db.accounts.filter(function (a) { return a.kind === 'bank'; })[0] || M.db.accounts[0];
