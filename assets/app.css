@@ -17,6 +17,7 @@
   --brand-soft-2:#d3ebe5;
   --income:#0e7c6b;
   --expense:#cf4a4a;
+  --legend-expense:#f08b8b;   /* ليجند الرسم: معكوس عن لون العمود */
   --warn:#b7791f;
   --warn-soft:#fdf4e3;
   --danger:#c53030;
@@ -78,6 +79,7 @@
   --brand-soft-2:#1a4a3f;
   --income:#4ad0b0;
   --expense:#f08b8b;
+  --legend-expense:#cf4a4a;   /* ليجند الرسم: معكوس عن لون العمود */
   --warn:#e0b062;
   --warn-soft:#2f2711;
   --danger:#f08b8b;
