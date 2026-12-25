@@ -711,3 +711,6 @@ table.tb tr.sub:last-child td{border-bottom:1px solid var(--line-2)}
 .settings-single{padding:2px 0}
 .settings-single > .card{border:0;box-shadow:none;background:transparent;margin:0}
 @media (min-width:900px){.setgrid{grid-template-columns:repeat(3,1fr)}.stile.wide{grid-column:auto}}
+
+/* الزرار العائم ميتغطاش على نافذة مفتوحة */
+body:has(.modal) .fab-add{display:none}

@@ -1031,9 +1031,9 @@
               : '<div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">' +
                 (m.active === false ? '<span class="badge" style="opacity:.7">موقوف</span>' : '') +
                 '<button class="btn btn-sm btn-ghost" data-perms="' + U.esc(m.email) + '">الصلاحيات</button>' +
-                '<button class="btn btn-sm btn-ghost" data-chpw-member="' + U.esc(m.email) + '" title="إرسال رابط إعادة تعيين الباسورد">رابط باسورد</button>' +
-                '<button class="btn btn-sm btn-ghost" data-toggle-member="' + U.esc(m.email) + '" data-active="' + (m.active === false ? '0' : '1') + '">' + (m.active === false ? 'تشغيل' : 'إيقاف') + '</button>' +
-                '<button class="icon-btn" data-del-member="' + U.esc(m.email) + '" title="حذف الوصول">' + U.icon('trash', 16) + '</button></div>') +
+                '<button class="btn btn-sm btn-ghost" data-chpw-member="' + U.esc(m.email) + '">تغيير الباسورد</button>' +
+                '<button class="btn btn-sm btn-ghost" data-toggle-member="' + U.esc(m.email) + '" data-active="' + (m.active === false ? '0' : '1') + '">' + (m.active === false ? 'إعادة التفعيل' : 'إيقاف المستخدم') + '</button>' +
+                '<button class="btn btn-sm btn-ghost" style="color:var(--expense)" data-del-member="' + U.esc(m.email) + '">حذف المستخدم</button></div>') +
             '</div>';
         };
 
@@ -1114,17 +1114,24 @@
         U.on(root, 'click', '[data-toggle-member]', function (e, el2) {
           var em3 = el2.getAttribute('data-toggle-member');
           var makeActive = el2.getAttribute('data-active') === '0';
+          U.confirm({
+            title: makeActive ? 'إعادة تفعيل مستخدم' : 'إيقاف مستخدم',
+            danger: !makeActive, okText: makeActive ? 'فعّل' : 'أوقف',
+            message: makeActive ? ('هيرجع «' + em3 + '» يفتح التطبيق بصلاحياته.' ) : ('«' + em3 + '» مش هيقدر يفتح التطبيق لحد ما ترجّعه. بياناته مش بتتمسح.')
+          }).then(function (ok) {
+            if (!ok) return;
           Auth.Members.setActive(em3, makeActive).then(function () {
             U.toast(makeActive ? 'اتشغّل الوصول' : 'اتوقف الوصول', 'ok');
             loadList();
           }).catch(function (er) {
             U.toast((er && er.status === 400) ? 'شغّل تحديث قاعدة البيانات من supabase/schema.sql الأول' : (er.message || 'مش قادر أغيّر الحالة'), 'err');
           });
+          });
         });
 
         U.on(root, 'click', '[data-del-member]', function (e, el2) {
           var em = el2.getAttribute('data-del-member');
-          U.confirm({ title: 'شيل الصلاحية', danger: true, okText: 'شيل', message: 'هتشيل وصول «' + em + '» للبيانات. مش هيقدر يفتح التطبيق تاني.' })
+          U.confirm({ title: 'حذف المستخدم', danger: true, okText: 'احذف نهائي', message: 'هتشيل وصول «' + em + '» نهائيًا ومش هيقدر يفتح التطبيق تاني. الحذف مش بيتلغى، وتقدر تضيفه من جديد لو حبيت.' })
             .then(function (ok) {
               if (!ok) return;
               Auth.Members.remove(em).then(function () {
