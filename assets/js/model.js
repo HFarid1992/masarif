@@ -454,7 +454,7 @@
     txnSourceName: function (t) {
       if (t.type === 'transfer') {
         var f = M.account(t.accountId), to = M.account(t.toAccountId);
-        return (f ? f.name : '؟') + ' ← ' + (to ? to.name : '؟');
+        return 'من ' + (f ? f.name : '؟') + ' ← ' + (to ? to.name : '؟');
       }
       if (t.type === 'cardpay') {
         var a = M.account(t.accountId), c = M.card(t.toCardId);

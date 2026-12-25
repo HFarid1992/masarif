@@ -8,12 +8,10 @@
 
   var NAV = [
     { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
-    { id: 'add', label: 'إضافة حركة', icon: 'plus' },
     { id: 'transactions', label: 'الحركات', icon: 'list' },
     { id: 'accounts', label: 'الحسابات', icon: 'wallet' },
     { id: 'cards', label: 'الكروت', icon: 'card' },
     { id: 'cats', label: 'الأصناف والأطراف', icon: 'grid' },
-    { id: 'transfers', label: 'التحويلات', icon: 'transfer' },
     { id: 'budget', label: 'الميزانية', icon: 'target' },
     { id: 'reports', label: 'التقارير', icon: 'chart' },
     { id: 'log', label: 'السجل', icon: 'clock' },
@@ -40,7 +38,6 @@
         case 'transactions': return anyTxn;
         case 'accounts': return p.accounts;
         case 'cards': return p.cards;
-        case 'transfers': return p.tx_transfer && p.accounts;
         case 'budget': return p.budgets;
         case 'reports': return p.reports;
         case 'log': return p.log;
@@ -139,6 +136,13 @@
       if (App.bound) return;
       App.bound = true;
       window.addEventListener('hashchange', App.route);
+      /* زرار «حركة جديدة» في الهيدر أو الدايرة العايمة — نفس المعالج */
+      U.on(document.body, 'click', '[data-quick-add]', function (e, el) {
+        e.preventDefault();
+        M.state.editingId = null;
+        M.state.draft = null;
+        App.go('add');
+      });
       document.addEventListener('db:saved', App.markSaved);
       document.addEventListener('click', function (e) {
         var so = e.target.closest ? e.target.closest('[data-signout]') : null;
@@ -220,6 +224,7 @@
       if (!v) return;
       App.buildSidebar();
       App.buildTopbar();
+      App.buildFab();
       /* بنستبدل عنصر الصفحة بعنصر جديد كل مرة عشان مستمعي الأحداث القديمة تتمسح
          (لو استخدمنا نفس العنصر، كل رسمة بتضيف مستمع جديد ويفتح نفس النافذة أكتر من مرة) */
       var old = document.getElementById('view');
@@ -313,12 +318,22 @@
           M.state.month = U.shiftMonth(M.state.month, U.num(el.getAttribute('data-m')));
           App.render();
         });
-        U.on(tb, 'click', '[data-quick-add]', function () {
-          M.state.editingId = null;
-          M.state.draft = null;
-          App.go('add');
-        });
+
       }
+    },
+
+    /* الزرار الدائري العايم على الموبايل — فوق شريط التنقل وبعيد عن أي حاجة تتلمس */
+    buildFab: function () {
+      var old = document.getElementById('fab');
+      if (old) old.remove();
+      if (!App.can('add_txn') || App.current === 'add') return;
+      var b = document.createElement('button');
+      b.id = 'fab';
+      b.className = 'fab-add';
+      b.setAttribute('aria-label', 'حركة جديدة');
+      b.setAttribute('data-quick-add', '');
+      b.innerHTML = U.icon('plus', 26);
+      document.body.appendChild(b);
     },
 
     buildTabbar: function () {
@@ -327,19 +342,16 @@
       var items = [
         { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
         { id: 'transactions', label: 'الحركات', icon: 'list' },
-        { id: '__add', label: '', icon: 'plus' },
         { id: 'cards', label: 'الكروت', icon: 'card' },
         { id: '__more', label: 'المزيد', icon: 'more' }
       ];
-      if (!App.can('add_txn')) items = items.filter(function (n) { return n.id !== '__add'; });
+
       if (!App.can('cards')) items = items.filter(function (n) { return n.id !== 'cards'; });
       if (!App.allowed('transactions')) items = items.filter(function (n) { return n.id !== 'transactions'; });
       tab.innerHTML = items.map(function (n) {
-        if (n.id === '__add') {
-          return '<button class="tab-add" data-tab="add" aria-label="إضافة حركة">' + U.icon('plus', 26) + '</button>';
-        }
         return '<button class="tab ' + (App.current === n.id ? 'active' : '') + '" data-tab="' + n.id + '">' + U.icon(n.icon, 21) + '<span>' + n.label + '</span></button>';
       }).join('');
+      App.buildFab();
 
       if (!tab._bound) {
         tab._bound = true;

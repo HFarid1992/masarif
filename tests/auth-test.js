@@ -85,7 +85,7 @@ async function main() {
   /* ---------- 1) الوضع المحلي زي الأول ---------- */
   check('local: مفيش شاشة دخول', await ev("document.getElementById('auth-root').hidden"));
   check('local: التطبيق ظاهر', await ev("!document.getElementById('app').hidden"));
-  check('local: زر إضافة حركة موجود', await ev("!!document.querySelector('.nav-item[data-nav=\"add\"]')"));
+  check('local: زر «حركة جديدة» في الهيدر موجود', await ev("!!document.querySelector('[data-quick-add]')"));
   check('local: M.canWrite = true', await ev('M.canWrite()'));
   await ev("(function(){ M.addTxn({type:'expense',date:U.todayISO(),amount:120,note:'محلي',categoryId:M.categories('expense')[0].id,accountId:M.cashAccount().id,payKind:'account'}); return true; })()");
   await sleep(400);
@@ -114,7 +114,7 @@ async function main() {
   check('مالك: الإيميل في الشريحة', (await ev("(document.querySelector('.user-chip .u-mail')||{}).textContent||''")) === 'owner@test.com');
   check('مالك: بيانات كاملة (5 حركات)', await ev('M.db.transactions.length === 5'), await ev('M.db.transactions.length'));
   check('مالك: شايف الحسابات والكروت', await ev('!!M.db.accounts && !!M.db.cards'));
-  check('مالك: عنده كل الصفحات', await ev("['add','accounts','cards','transfers','budget','reports','log'].every(function(id){return !!document.querySelector('.nav-item[data-nav=\"'+id+'\"]');})"));
+  check('مالك: عنده كل الصفحات', await ev("['accounts','cards','budget','reports','log'].every(function(id){return !!document.querySelector('.nav-item[data-nav=\"'+id+'\"]');})"));
 
   /* ---------- 5) المالك يضيف حركة + السجل بالإيميل ---------- */
   await ev("(function(){ M.addTxn({type:'expense',date:U.todayISO(),amount:250,note:'قهوة',categoryId:M.categories('expense')[0].id,accountId:M.cashAccount().id,payKind:'account'}); return M.saveNow(); })()", true);
@@ -183,7 +183,7 @@ async function main() {
   check('عضو: مفيش كروت في البيانات', await ev("M.db.cards.length === 0"));
   check('عضو: مفيش سجل في البيانات', await ev("M.db.log.length === 0"));
   check('عضو: مفيش ميزانية في البيانات', await ev("M.db.budgets.length === 0"));
-  check('عضو: مفيش زر إضافة حركة', await ev("!document.querySelector('.nav-item[data-nav=\"add\"]')"));
+  check('عضو: مفيش زر «حركة جديدة»', await ev("!document.querySelector('[data-quick-add]')"));
   check('عضو: مفيش صفحة حسابات', await ev("!document.querySelector('.nav-item[data-nav=\"accounts\"]')"));
   check('عضو: مفيش صفحة كروت', await ev("!document.querySelector('.nav-item[data-nav=\"cards\"]')"));
   check('عضو: مفيش صفحة تقارير', await ev("!document.querySelector('.nav-item[data-nav=\"reports\"]')"));
@@ -233,7 +233,7 @@ async function main() {
   /* ---------- 11) عضو عنده صلاحية إضافة ---------- */
   await signOut();
   await login('editor@test.com', 'editor1234');
-  check('محرر: عنده زر إضافة حركة', await ev("!!document.querySelector('.nav-item[data-nav=\"add\"]')"));
+  check('محرر: عنده زر «حركة جديدة»', await ev("!!document.querySelector('[data-quick-add]')"));
   check('محرر: مفيش حسابات (مفيش صلاحية دخل)', await ev("M.db.accounts.length === 0"));
   check('محرر: شايف الكروت', await ev("M.db.cards.length === 1"));
   check('محرر: عنده صفحة كروت وتقارير', await ev("!!document.querySelector('.nav-item[data-nav=\"cards\"]') && !!document.querySelector('.nav-item[data-nav=\"reports\"]')"));

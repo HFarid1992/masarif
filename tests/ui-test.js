@@ -173,26 +173,37 @@ async function main() {
 
   /* ---- 4. تحويل بين الحسابات ---- */
   const trRes = await evalJs(`(function(){
-    location.hash='#/transfers';
+    location.hash='#/add';
     return new Promise(function(res){
       setTimeout(function(){
-        var f = document.querySelector('#tr-form');
-        var accs = M.db.accounts;
-        var a = accs[0], b = accs[1];
-        var b1 = M.accountBalance(a.id), b2 = M.accountBalance(b.id);
-        f.querySelector('[name=from]').value = a.id;
-        f.querySelector('[name=to]').value = b.id;
-        f.querySelector('[name=amount]').value = '900';
-        f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+        var seg=document.querySelector('.seg[data-type=transfer]');
+        if(seg) seg.click();
         setTimeout(function(){
-          res(JSON.stringify({a:[b1,M.accountBalance(a.id)], b:[b2,M.accountBalance(b.id)]}));
-        },350);
-      },350);
+          var accs = M.db.accounts;
+          var a = accs[0], b = accs[1];
+          var b1 = M.accountBalance(a.id), b2 = M.accountBalance(b.id);
+          var f=document.querySelector('#f-from'), t=document.querySelector('#f-to'), am=document.querySelector('#f-amount');
+          f.value = a.id; t.value = b.id;
+          am.value = '900'; am.dispatchEvent(new Event('input',{bubbles:true}));
+          document.getElementById('entry-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+          setTimeout(function(){
+            var rowTxt=(document.querySelector('.list-row[data-txn] .list-s')||{}).textContent||'';
+            location.hash='#/transactions';
+            setTimeout(function(){
+              var rows=[].map.call(document.querySelectorAll('.list-row[data-txn] .list-s'),function(x){return x.textContent;});
+              var trRow=rows.filter(function(x){return /←/.test(x);})[0]||'';
+              res(JSON.stringify({a:[b1,M.accountBalance(a.id)], b:[b2,M.accountBalance(b.id)], trRow:trRow}));
+            },500);
+          },400);
+        },450);
+      },400);
     });
   })()`, true);
   let trr = {};
   try { trr = JSON.parse(trRes); } catch (e) { trr = {}; }
   check('التحويل نقل الفلوس بين الحسابين', trr.a && Math.abs((trr.a[0] - 900) - trr.a[1]) < 0.01 && Math.abs((trr.b[0] + 900) - trr.b[1]) < 0.01, trr);
+  check('سطر التحويل في الحركات بيوضّح الطرفين «من … ← …»', /^من .+ ← .+/.test(trr.trRow || ''), trr.trRow);
+  check('صفحة «التحويلات» اتشالت من التنقل', (await evalJs("!!document.querySelector('.nav-item[data-nav=\"transfers\"]')")) === false);
 
   /* ---- 5. تعديل وحذف من القائمة ---- */
   const editRes = await evalJs(`(function(){
@@ -348,7 +359,7 @@ async function main() {
   await sleep(450);
   await shot('d-add-third', 1440, 1000, false, 1, true);
 
-  const desktopPages = ['dashboard', 'add', 'transactions', 'accounts', 'cards', 'transfers', 'budget', 'reports', 'settings'];
+  const desktopPages = ['dashboard', 'add', 'transactions', 'accounts', 'cards', 'budget', 'reports', 'settings'];
   for (const p of desktopPages) {
     await go('#/' + p, 520);
     await shot('d-' + p, 1440, 1000, false, 1, true);

@@ -5,7 +5,8 @@
 
   /* ============================ إدارة الأصناف ============================ */
   /* صنف رئيسي وجواه بنود — بيستخدمها كارت الإعدادات للمالك والعضو */
-  function catsManager() {
+  function catsManager(kind) {
+    kind = kind || 'expense';
     var canEdit = VH.can('add_categories');
 
     function moveBtns(c, sib, small) {
@@ -59,8 +60,9 @@
         '</div>';
     }
 
-    return '<div class="card">' + VH.cardHead('الأصناف', 'صنف رئيسي وجواه بنود — البنود بتتجمع تحت رئيسيها') +
-      '<div class="card-pad">' + kindBlock('expense', 'أصناف المصاريف') + kindBlock('income', 'مصادر الدخل') + '</div></div>';
+    var isInc = kind === 'income';
+    return '<div class="card">' + VH.cardHead(isInc ? 'مصادر الدخل' : 'الأصناف', 'صنف رئيسي وجواه بنود — البنود بتتجمع تحت رئيسيها') +
+      '<div class="card-pad">' + kindBlock(kind, isInc ? 'مصادر الدخل' : 'أصناف المصاريف') + '</div></div>';
   }
 
   /* ============================ الميزانية ============================ */
@@ -634,17 +636,20 @@
   Views.cats = {
     title: 'الأصناف والأطراف',
     icon: 'grid',
-    sub: function () { return 'صنف رئيسي وجواه بنود · أسماء الأطراف اللي بتسلفهم'; },
+    sub: function () { return 'أصناف المصاريف ومصادر الدخل وأسماء الأطراف — كل واحد وجواه بنوده'; },
 
     render: function () {
-      var tab = window.__catsTab === 'parties' ? 'parties' : 'cats';
+      var tab = window.__catsTab;
+      if (tab !== 'parties' && tab !== 'income') tab = 'cats';
       return '<div class="card" style="margin-bottom:16px"><div class="card-pad" style="padding-bottom:12px">' +
         '<div class="pill-tabs" style="gap:6px">' +
         '<button class="chip ' + (tab === 'cats' ? 'active' : '') + '" data-catstabs="cats">' + U.icon('grid', 14) + ' الأصناف</button>' +
         '<button class="chip ' + (tab === 'parties' ? 'active' : '') + '" data-catstabs="parties">' + U.icon('users', 14) + ' الأطراف</button>' +
+        '<button class="chip ' + (tab === 'income' ? 'active' : '') + '" data-catstabs="income">' + U.icon('arrowDown', 14) + ' مصادر الدخل</button>' +
         '</div></div></div>' +
-        '<div id="tab-cats"' + (tab === 'cats' ? '' : ' hidden') + '>' + catsManager() + '</div>' +
-        '<div id="tab-parties"' + (tab === 'parties' ? '' : ' hidden') + '>' + partiesCard() + '</div>';
+        '<div id="tab-cats"' + (tab === 'cats' ? '' : ' hidden') + '>' + catsManager('expense') + '</div>' +
+        '<div id="tab-parties"' + (tab === 'parties' ? '' : ' hidden') + '>' + partiesCard() + '</div>' +
+        '<div id="tab-income"' + (tab === 'income' ? '' : ' hidden') + '>' + catsManager('income') + '</div>';
     },
 
     mount: function (root) {
@@ -653,9 +658,10 @@
         var t = el.getAttribute('data-catstabs');
         window.__catsTab = t;
         root.querySelectorAll('[data-catstabs]').forEach(function (b) { b.classList.toggle('active', b === el); });
-        var a = root.querySelector('#tab-cats'), b2 = root.querySelector('#tab-parties');
+        var a = root.querySelector('#tab-cats'), b2 = root.querySelector('#tab-parties'), c2 = root.querySelector('#tab-income');
         if (a) a.hidden = t !== 'cats';
         if (b2) b2.hidden = t !== 'parties';
+        if (c2) c2.hidden = t !== 'income';
       });
     }
   };

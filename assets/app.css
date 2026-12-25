@@ -189,6 +189,7 @@ input,select,textarea{font-family:inherit}
 .page-title{font-size:25px;font-weight:700;letter-spacing:-.5px;line-height:1.25}
 .page-sub{color:var(--ink-3);font-size:13px;margin-top:2px}
 .topbar-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.fab-add{display:none}
 .view{animation:rise .28s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .settings-cols{column-count:2;column-gap:16px}
@@ -278,6 +279,7 @@ input,select,textarea{font-family:inherit}
 .cash-chev.open{transform:rotate(180deg)}
 .kpi.cash .cash-sub2{font-size:11px;color:rgba(255,255,255,.85);margin-top:5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi.cash .cash-owe{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.88);margin-top:3px;text-align:center}
+.cash-total-sm{font-size:19px;font-weight:700;letter-spacing:-.4px;margin-top:2px;font-variant-numeric:tabular-nums}
 .cash-pop-bg{position:fixed;inset:0;z-index:120;background:transparent}
 .cash-pop{position:fixed;z-index:121;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);padding:6px 16px 10px;max-height:min(70vh,460px);display:flex;flex-direction:column;outline:none}
 .cash-pop-rows{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 0}
@@ -500,7 +502,11 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
   .tab.active{color:var(--brand-dark)}
   .tab svg{opacity:.8}
   .tab.active svg{opacity:1}
-  .tab-add{width:52px;height:52px;border-radius:18px;background:linear-gradient(150deg,var(--brand-grad-a),var(--brand-grad-b));color:var(--on-brand);display:grid;place-items:center;border:0;box-shadow:0 8px 20px rgba(10,95,82,.32);cursor:pointer;margin-top:-16px}
+  /* على الموبايل: زرار «حركة جديدة» في الهيدر بيتشال، والباقي الزرار الدائري العايم فوق شريط التنقل */
+  .topbar-actions [data-quick-add]{display:none}
+  .fab-add{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:linear-gradient(150deg,var(--brand-grad-a),var(--brand-grad-b));color:var(--on-brand);display:grid;place-items:center;border:0;box-shadow:0 10px 24px rgba(10,95,82,.38);cursor:pointer;z-index:60}
+  .fab-add:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+  .main{padding-bottom:150px}
   .form-grid{grid-template-columns:1fr}
   .kpis{grid-template-columns:1fr 1fr;gap:10px}
   .cash-pop{left:10px;right:10px!important;top:auto!important;bottom:calc(76px + env(safe-area-inset-bottom));width:auto!important;max-height:56vh;border-radius:18px}

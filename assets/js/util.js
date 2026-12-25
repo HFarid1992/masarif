@@ -194,14 +194,18 @@
     var box = back.querySelector('.modal');
     var form = back.querySelector('form');
     /* الزرار الأساسي: التأكيد الصريح، وبعده الحفظ/الأساسي، والخطير آخر اختيار */
+    /* الزرار الأساسي: التأكيد الصريح، وبعده الحفظ/الأساسي.
+       زر خطير (.btn-danger) عمره ما يبقى أساسي — Enter والمسافة مبيعملوهوش أبدًا. */
     function pickPrimary() {
       var foot = back.querySelector('.modal-foot');
       if (!foot) return null;
-      return foot.querySelector('[data-yes]') || foot.querySelector('[data-primary]') ||
-        foot.querySelector('.btn-primary') || foot.querySelector('[type="submit"]') ||
-        foot.querySelector('.btn-danger');
+      var p = foot.querySelector('[data-yes]') || foot.querySelector('[data-primary]') ||
+        foot.querySelector('.btn-primary') || foot.querySelector('[type="submit"]');
+      if (p && p.classList.contains('btn-danger')) return null;
+      return p;
     }
     var primary = pickPrimary();
+    function dangerBtn() { return back.querySelector('.modal-foot .btn-danger'); }
 
     function isTop() { return openModals[openModals.length - 1] === back; }
 
@@ -274,6 +278,11 @@
       if (document.activeElement && box.contains(document.activeElement)) return; /* onMount اختار حاجة بنفسه */
       if (typing) { try { typing.focus(); if (typing.select && typing.tagName === 'INPUT') typing.select(); } catch (err) {} }
       else if (primary) { try { primary.focus(); } catch (err) {} }
+      else if (dangerBtn()) {
+        /* تأكيد خطير: الفوكس على «إلغاء» مش على «احذف» */
+        var cancel = box.querySelector('.modal-foot [data-no]') || focusables(box).filter(function (el) { return el !== dangerBtn(); })[0];
+        if (cancel) { try { cancel.focus(); } catch (err) {} }
+      }
       else {
         /* نافذة من غير زرار أساسي (زي قائمة «المزيد») — الفوكس على أول حاجة فيها */
         var first = focusables(box).filter(function (el) { return !el.hasAttribute('data-close'); })[0];
@@ -292,8 +301,19 @@
         footer: '<button class="btn btn-ghost" data-no>' + esc(opts.cancelText || 'إلغاء') + '</button>' +
           '<button class="btn ' + (opts.danger ? 'btn-danger' : 'btn-primary') + '" data-yes>' + esc(opts.okText || 'تأكيد') + '</button>',
         onMount: function (m, close) {
-          m.querySelector('[data-no]').onclick = function () { close(); resolve(false); };
-          m.querySelector('[data-yes]').onclick = function () { close(); resolve(true); };
+          var no = m.querySelector('[data-no]');
+          var yes = m.querySelector('[data-yes]');
+          no.onclick = function () { close(); resolve(false); };
+          yes.onclick = function () { close(); resolve(true); };
+          /* الحذف بالكليك المتعمد بس — Enter/مسافة عمرهم ما يضغطوا زر خطير */
+          if (opts.danger) {
+            [yes, no].forEach(function (b) {
+              b.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); e.stopPropagation(); }
+              });
+            });
+            setTimeout(function () { try { no.focus(); } catch (e) {} }, 20);
+          }
         }
       });
     });
