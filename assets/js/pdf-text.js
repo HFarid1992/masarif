@@ -74,6 +74,7 @@
       var cp = text.charCodeAt(i);
       var g = font.simple[cp];
       if (g === undefined && (cp === 0xA0 || cp === 0x2009 || cp === 0x202F)) g = font.simple[0x20];
+      if (g === undefined && cp === 0x2212) g = font.simple[0x2D];   /* علامة السالب U+2212 → شرطة */
       if (g === undefined && (cp === 0x2066 || cp === 0x2069)) continue;
       if (g === undefined) g = font.simple[0x3F] || font.simple[0x20] || 0;
       out.push({ gid: g, uni: cp, w: font.widths[g] || 0 });
