@@ -151,6 +151,63 @@
       });
   }
 
+  /* ---------- استعادة كلمة السر ----------
+     • recover: سوبابيز بيبعت لينك على الإيميل (نفس الرد سواء الإيميل موجود أو لأ).
+     • الرابط بيرجع بـ access_token في الهاش ونوعه recovery — بنفتح بيه جلسة ونخليه يحدد باسورد جديد.
+  */
+  function recover(email) {
+    /* redirect_to هو صفحة الرجوع بس — الرسالة نفسها بتروح على إيميل الحساب المسجل عند سوبابيز.
+       لو العنوان ده مش في Redirect URLs في إعدادات المشروع، سوبابيز بيتجاهله ويستخدم Site URL. */
+    var back = '';
+    try { back = location.origin + location.pathname; } catch (e) {}
+    var body = { email: String(email || '').trim() };
+    if (back) body.redirect_to = back;
+    return tokenCall('recover', body);
+  }
+
+  function updatePassword(newPass) {
+    var b = base();
+    return jfetch(b.url + '/auth/v1/user', {
+      method: 'PUT',
+      headers: headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ password: newPass })
+    });
+  }
+
+  /* بيقرا هاش رابط الاستعادة:
+     • رجع {ok:true} لو اللينك سليم وفتحنا بيه جلسة
+     • رجع {stale:true} لو اللينك منتهي/اتستخدم قبل كده (سوبابيز بيرجع error في الهاش)
+     • رجع null لو مفيش أي حاجة تخص الاستعادة في العنوان
+     اللينك في سوبابيز بيتستخدم مرة واحدة وبينتهي (ساعة افتراضيًا). */
+  function recoveryFromUrl() {
+    var h = String(location.hash || '');
+    if (!h || h.length < 2) return null;
+    var q = {};
+    h.replace(/^#/, '').split('&').forEach(function (kv) {
+      var i = kv.indexOf('=');
+      if (i > 0) q[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1));
+    });
+    var isRecovery = (q.type === 'recovery') || (q.error_code === 'otp_expired') || (q.error && String(q.type || '') === 'recovery') || (q.error && /recovery|otp/i.test(String(q.error_code || '') + ' ' + String(q.error)));
+    if (!isRecovery) return null;
+    var strip = function () { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} };
+    if (q.error || q.error_code) { strip(); return { stale: true, code: q.error_code || q.error || '' }; }
+    if (!q.access_token) { strip(); return { stale: true, code: 'missing_token' }; }
+    setSession({ access_token: q.access_token, refresh_token: q.refresh_token || '', expires_in: q.expires_in, user: { email: q.email || '' } });
+    strip();
+    return { ok: true };
+  }
+
+  /* مين صاحب الجلسة الحالية — بيستخدم في شاشة الباسورد الجديد عشان نعرض الحساب */
+  function whoami() {
+    var b = base();
+    if (!configured() || !session) return Promise.resolve('');
+    return jfetch(b.url + '/auth/v1/user', { headers: headers() }).then(function (u) {
+      var em = (u && u.email) ? String(u.email).toLowerCase() : '';
+      if (em && session) { session.user = session.user || {}; session.user.email = em; setSession(session); }
+      return em;
+    }).catch(function () { return ''; });
+  }
+
   function signOut() {
     var b = base();
     var done = function () { clearSession(); };
@@ -314,6 +371,10 @@
     configured: configured,
     signIn: signIn,
     signUp: signUp,
+    recover: recover,
+    updatePassword: updatePassword,
+    recoveryFromUrl: recoveryFromUrl,
+    whoami: whoami,
     signOut: signOut,
     refresh: refresh,
     email: myEmail,

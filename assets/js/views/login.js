@@ -62,6 +62,7 @@
       '</form>' +
       '<div class="auth-switch"><span id="auth-switch-q">معندكش حساب؟</span> ' +
       '<button type="button" class="link-btn" id="auth-switch">اعمل حساب جديد</button></div>' +
+      '<div class="auth-switch"><button type="button" class="link-btn" id="auth-forgot">نسيت كلمة السر؟</button></div>' +
       (localN ? '<button type="button" class="link-btn auth-local" id="auth-local">افتح النسخة المحفوظة على الجهاز — ' + localN + ' حركة</button>' : '') +
       '<button type="button" class="link-btn auth-settings" id="auth-settings">تغيير إعدادات الاتصال</button>'
     );
@@ -85,6 +86,12 @@
       go.textContent = isUp ? 'إنشاء الحساب' : 'دخول';
       root.querySelector('#a-pass').setAttribute('autocomplete', isUp ? 'new-password' : 'current-password');
       errBox('');
+    };
+
+    var forgot = root.querySelector('#auth-forgot');
+    if (forgot) forgot.onclick = function () {
+      var em = (root.querySelector('#a-email').value || '').trim();
+      showForgot(em);
     };
 
     var setBtn = root.querySelector('#auth-settings');
@@ -133,6 +140,136 @@
     function done() { if (opts.onDone) opts.onDone(); }
     var first = root.querySelector('#a-email');
     if (first && !first.value) setTimeout(function () { first.focus(); }, 60);
+  }
+
+  /* ============================ نسيت كلمة السر ============================ */
+  /* نفس الرد سواء الإيميل موجود أو لأ — ومفيش أي تفصيل بيقول إنه موجود */
+  function showForgot(email) {
+    var cool = Number(localStorage.getItem('masarif.recover.at') || 0);
+    var left = Math.max(0, Math.ceil((cool + 60000 - Date.now()) / 1000));
+    shell(
+      brand('استعادة كلمة السر') +
+      '<h2 class="auth-h">نسيت كلمة السر؟</h2>' +
+      '<p class="auth-p">اكتب إيميل حسابك، وهنبعتلك لينك تحدّد منه باسورد جديد.</p>' +
+      '<div class="auth-err" id="auth-err" hidden></div>' +
+      '<form id="forgot-form">' +
+      '<div class="field"><label for="f-email">الإيميل</label>' +
+      '<input class="input" id="f-email" type="email" dir="ltr" inputmode="email" autocomplete="username" placeholder="you@example.com" value="' + U.esc(email || '') + '"></div>' +
+      '<button class="btn btn-primary auth-btn" type="submit" id="forgot-go"' + (left > 0 ? ' disabled' : '') + '>' + (left > 0 ? 'استنى ' + left + ' ثانية' : 'ابعت لينك الاستعادة') + '</button>' +
+      '</form>' +
+      '<div class="auth-switch"><button type="button" class="link-btn" id="forgot-back">رجوع لتسجيل الدخول</button></div>'
+    );
+    var form = root.querySelector('#forgot-form');
+    root.querySelector('#forgot-back').onclick = function () { showLogin({ email: email }); };
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var em = (root.querySelector('#f-email').value || '').trim();
+      if (!em || em.indexOf('@') < 1) { errBox('اكتب إيميل صحيح.'); return; }
+      var btn = root.querySelector('#forgot-go');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spin"></span> بنبعت…';
+      Auth.recover(em).then(function () {
+        localStorage.setItem('masarif.recover.at', String(Date.now()));
+        try { localStorage.setItem('masarif.recover.email', em); } catch (e) {}
+        shell(
+          brand('استعادة كلمة السر') +
+          '<h2 class="auth-h">شوف إيميلك</h2>' +
+          '<p class="auth-p">لو الإيميل ده متسجل عندنا، هتلاقي رسالة فيها لينك تحدّد منه باسورد جديد. اللينك صالح لمدة محدودة.</p>' +
+          '<div class="help" style="margin:10px 0 14px">مفيش رسالة؟ شوف الـ Spam، أو جرّب تاني بعد دقيقة.</div>' +
+          '<button class="btn btn-primary auth-btn" id="forgot-done">تمام</button>'
+        );
+        root.querySelector('#forgot-done').onclick = function () { showLogin({ email: em }); };
+      }).catch(function (er) {
+        /* حتى لو حصل خطأ في الإرسال، الرد واحد — من غير ما نقول الإيميل موجود ولا لأ */
+        busy(false);
+        errBox(er && er.message ? 'مش قادر أبعت دلوقتي — جرّب تاني بعد شوية.' : 'مش قادر أبعت دلوقتي — جرّب تاني بعد شوية.');
+        btn.disabled = false;
+        btn.textContent = 'ابعت لينك الاستعادة';
+      });
+    };
+    var f = root.querySelector('#f-email');
+    if (f && !f.value) setTimeout(function () { f.focus(); }, 60);
+  }
+
+  /* شاشة تحديد باسورد جديد — بتيجي من لينك الاستعادة */
+  function showReset(opts) {
+    opts = opts || {};
+    var who = opts.email || (window.Auth && Auth.email ? Auth.email() : '');
+    shell(
+      brand('باسورد جديد') +
+      '<h2 class="auth-h">حدّد باسورد جديد</h2>' +
+      (who ? '<p class="auth-p" id="r-who">لحساب <b dir="ltr">' + U.esc(who) + '</b></p>' : '<p class="auth-p" id="r-who">اكتب الباسورد الجديد مرتين، وهتدخل على طول.</p>') +
+      '<div class="auth-err" id="auth-err" hidden></div>' +
+      '<form id="reset-form" novalidate>' +
+      '<div class="field"><label for="r-pass">الباسورد الجديد</label>' +
+      '<input class="input" id="r-pass" type="password" dir="ltr" autocomplete="new-password" placeholder="••••••••"></div>' +
+      '<div class="help" id="r-hint" style="margin:6px 0 0">6 حروف أو أكتر.</div>' +
+      '<div class="field" style="margin-top:12px"><label for="r-pass2">تأكيد الباسورد</label>' +
+      '<input class="input" id="r-pass2" type="password" dir="ltr" autocomplete="new-password" placeholder="••••••••"></div>' +
+      '<button class="btn btn-primary auth-btn" type="submit" id="reset-go" disabled>حفظ الباسورد</button>' +
+      '</form>' +
+      '<div class="auth-switch"><button type="button" class="link-btn" id="reset-new-link">محتاج رابط جديد؟</button></div>'
+    );
+    var form = root.querySelector('#reset-form');
+    var p1 = root.querySelector('#r-pass');
+    var p2 = root.querySelector('#r-pass2');
+    var btn = root.querySelector('#reset-go');
+    var hint = root.querySelector('#r-hint');
+    var check = function () {
+      var a = p1.value || '', b = p2.value || '';
+      var ok = a.length >= 6 && a === b;
+      btn.disabled = !ok;
+      if (!a) { hint.textContent = '6 حروف أو أكتر.'; hint.style.color = ''; }
+      else if (a.length < 6) { hint.textContent = 'الباسورد قصير — 6 حروف على الأقل.'; hint.style.color = 'var(--danger,#c0392b)'; }
+      else if (b && a !== b) { hint.textContent = 'التأكيد مش زي الباسورد.'; hint.style.color = 'var(--danger,#c0392b)'; }
+      else if (a === b) { hint.textContent = 'تمام — اضغط حفظ.'; hint.style.color = ''; }
+      else { hint.textContent = 'اكتب نفس الباسورد في التأكيد.'; hint.style.color = ''; }
+    };
+    p1.oninput = check; p2.oninput = check; check();
+    /* لو اللينك مش جاي معاه إيميل، بنجيب صاحب الجلسة من السيرفر ونعرضه */
+    if (!who && window.Auth && Auth.whoami) {
+      Auth.whoami().then(function (em) {
+        if (!em) return;
+        try { localStorage.setItem('masarif.recover.email', em); } catch (e) {}
+        var el = document.querySelector('#r-who');
+        if (el) el.innerHTML = 'لحساب <b dir="ltr">' + U.esc(em) + '</b>';
+      }).catch(function () {});
+    } else if (who) { try { localStorage.setItem('masarif.recover.email', who); } catch (e) {} }
+    root.querySelector('#reset-new-link').onclick = function () { showForgot(who); };
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var a = p1.value || '', b = p2.value || '';
+      if (a.length < 6) { errBox('الباسورد لازم 6 حروف على الأقل.'); return; }
+      if (a !== b) { errBox('الباسورد مش زي التأكيد.'); return; }
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spin"></span> بنحفظ…';
+      Auth.updatePassword(a).then(function () {
+        U.toast('اتغيّر الباسورد — ادخل بيه من دلوقتي', 'ok');
+        if (window.App && App.boot) App.boot();
+      }).catch(function (er) {
+        btn.disabled = false;
+        btn.textContent = 'حفظ الباسورد';
+        errBox(er && er.message ? er.message : 'مش قادر أحفظ الباسورد — افتح اللينك تاني.');
+      });
+    };
+    if (p1) setTimeout(function () { p1.focus(); }, 60);
+  }
+
+  /* لينك منتهي أو اتستخدم قبل كده — رسالة واضحة وطريق لرابط جديد */
+  function showResetStale(info) {
+    var em = '';
+    try { em = localStorage.getItem('masarif.recover.email') || ''; } catch (e) {}
+    var used = info && info.code && /used|already/i.test(String(info.code));
+    shell(
+      brand('باسورد جديد') +
+      '<div class="auth-ico">' + U.icon('user', 22) + '</div>' +
+      '<h2 class="auth-h">' + (used ? 'الرابط ده اتستخدم قبل كده' : 'الرابط ده انتهت صلاحيته') + '</h2>' +
+      '<p class="auth-p">روابط استعادة كلمة السر بتشتغل مرة واحدة وبينتهي مفعولها بعد شوية. ابعت رابط جديد وافتحه على طول.</p>' +
+      '<button class="btn btn-primary auth-btn" id="stale-new">ابعت رابط جديد</button>' +
+      '<div class="auth-switch"><button type="button" class="link-btn" id="stale-back">رجوع لتسجيل الدخول</button></div>'
+    );
+    root.querySelector('#stale-new').onclick = function () { showForgot(em); };
+    root.querySelector('#stale-back').onclick = function () { showLogin({ email: em }); };
   }
 
   /* ============================ الحساب مش متضاف ============================ */
@@ -188,5 +325,5 @@
     if (app) app.hidden = false;
   }
 
-  window.AuthUI = { login: showLogin, noMember: showNoMember, error: showError, hide: hide };
+  window.AuthUI = { login: showLogin, noMember: showNoMember, forgot: showForgot, reset: showReset, resetStale: showResetStale, error: showError, hide: hide };
 })();

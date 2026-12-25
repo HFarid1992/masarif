@@ -71,6 +71,10 @@
     /* ---------------- التشغيل ---------------- */
     boot: function () {
       App.bind();
+      /* رابط استعادة كلمة السر: بنفتح بيه جلسة ونطلب باسورد جديد */
+      var rec = (window.Auth && Auth.recoveryFromUrl) ? Auth.recoveryFromUrl() : null;
+      if (rec && rec.ok && window.AuthUI && AuthUI.reset) { AuthUI.reset(); return; }
+      if (rec && rec.stale && window.AuthUI && AuthUI.resetStale) { AuthUI.resetStale(rec); return; }
       Auth.init().then(function (st) {
         if (st.status === 'login') { AuthUI.login({ onDone: App.boot }); return; }
         if (st.status === 'nomember') { AuthUI.noMember({ email: st.email, onDone: App.boot }); return; }

@@ -291,7 +291,7 @@ class H(BaseHTTPRequestHandler):
 
     def cors(self):
         self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS')
+        self.send_header('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'apikey,authorization,content-type,prefer,accept,x-client-info')
         self.send_header('Access-Control-Expose-Headers', 'content-range')
 
@@ -334,6 +334,20 @@ class H(BaseHTTPRequestHandler):
         self.send_header('Content-Length', '0')
         self.end_headers()
 
+    def do_PUT(self):
+        u = urlparse(self.path)
+        data = self.body()
+        STATE['requests'].append(('PUT', self.path, self.who()))
+        if u.path == '/auth/v1/user':
+            em = self.who()
+            if not em:
+                return self.out(401, {'message': 'invalid token'})
+            if data.get('password'):
+                STATE['users'][em] = data['password']
+                STATE.setdefault('password_changes', []).append(em)
+            return self.out(200, {'id': 'u-' + em, 'email': em})
+        return self.out(404, {'message': 'not found'})
+
     def do_GET(self):
         u = urlparse(self.path)
         q = parse_qs(u.query)
@@ -348,6 +362,9 @@ class H(BaseHTTPRequestHandler):
         if u.path == '/__state':
             return self.out(200, {
                 'members': STATE['members'],
+                'recoveries': STATE.get('recoveries', []),
+                'password_changes': STATE.get('password_changes', []),
+                'users': STATE['users'],
                 'app_state': STATE['app_state'],
                 'requests': STATE['requests'][-60:],
             })
@@ -405,6 +422,14 @@ class H(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         data = self.body()
         STATE['requests'].append(('POST', self.path, self.who()))
+
+        # ---------- استعادة كلمة السر ----------
+        if u.path == '/auth/v1/recover':
+            em = (data.get('email') or '').strip().lower()
+            STATE.setdefault('recoveries', []).append({'email': em, 'at': time.time(), 'body_keys': sorted(list(data.keys())), 'redirect_to': data.get('redirect_to') or ''})
+            # نفس الرد دايماً — سواء الإيميل موجود أو لأ
+            return self.out(200, {})
+
 
         # ---------- auth ----------
         if u.path == '/auth/v1/token':
