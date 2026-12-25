@@ -204,6 +204,18 @@ input,select,textarea{font-family:inherit}
 .monthnav .mn-btn{border:0;background:none;width:30px;height:32px;border-radius:9px;color:var(--ink-2);cursor:pointer;display:grid;place-items:center}
 .monthnav .mn-btn:hover{background:var(--surface-2);color:var(--ink)}
 .monthnav .mn-val{font-size:13px;font-weight:600;padding:0 10px;min-width:112px;text-align:center;white-space:nowrap}
+.monthnav .mn-open{border:0;background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;border-radius:9px;color:var(--ink);font-family:inherit}
+.monthnav .mn-open:hover{background:var(--surface-2)}
+.monthnav .mn-open svg{color:var(--ink-3)}
+.mpick{position:absolute;z-index:120;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px;width:290px;direction:rtl}
+.mpick-h{font-size:12.5px;font-weight:700;color:var(--ink-2);margin-bottom:9px}
+.mpick-row{display:flex;gap:8px}
+.mpick-row label{flex:1;display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--ink-3)}
+.mpick-row .select{width:100%;min-width:0}
+.mpick-a{display:flex;gap:8px;margin-top:11px}
+.mpick-a .btn{flex:1;justify-content:center}
+.list-row.focus-flash{animation:focusFlash 2.2s ease-out}
+@keyframes focusFlash{0%,60%{background:var(--brand-soft)}100%{background:transparent}}
 
 /* ---------- buttons ---------- */
 .btn{

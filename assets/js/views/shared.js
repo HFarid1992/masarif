@@ -65,7 +65,7 @@
       }
       var icoBg = 'background:' + color + '1a;color:' + color;
       return '' +
-        '<div class="list-row" data-txn="' + U.esc(t.id) + '">' +
+        '<div class="list-row" data-txn="' + U.esc(t.id) + '" data-date="' + U.esc(String(t.date || '').slice(0, 10)) + '">' +
         '<div class="list-ico" style="' + icoBg + '">' + VH.initial(cat ? cat.name : title) + '</div>' +
         '<div class="list-main">' +
         '<div class="list-t">' + U.esc(title) + ' ' + VH.typeBadge(t) + '</div>' +

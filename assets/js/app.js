@@ -287,6 +287,101 @@
       }
     },
 
+    /* منتقي التاريخ: يوم + شهر + سنة — بيظهر من شيب الشهر في كل الصفحات */
+    monthPicker: function () {
+      var old = document.getElementById('mpick');
+      if (old) { old.remove(); return; }
+      var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+      var cur = String(M.state.month || U.thisMonth()).slice(0, 7);
+      var y = +cur.slice(0, 4), m = +cur.slice(5, 7);
+      var today = U.todayISO();
+      var dd0 = today.slice(0, 7) === cur ? +today.slice(8, 10) : 1;
+      var i, out;
+      var years = '';
+      var y0 = Math.min(y - 8, +today.slice(0, 4) - 6), y1 = Math.max(y + 3, +today.slice(0, 4) + 1);
+      for (i = y0; i <= y1; i++) years += '<option value="' + i + '"' + (i === y ? ' selected' : '') + '>' + i + '</option>';
+      var months = MONTHS.map(function (n, k) {
+        return '<option value="' + (k + 1) + '"' + (k + 1 === m ? ' selected' : '') + '>' + n + '</option>';
+      }).join('');
+      out = '';
+      for (i = 1; i <= 31; i++) out += '<option value="' + i + '"' + (i === dd0 ? ' selected' : '') + '>' + i + '</option>';
+      var el = document.createElement('div');
+      el.id = 'mpick';
+      el.className = 'mpick';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-label', 'اختار التاريخ');
+      el.innerHTML = '<div class="mpick-h">اختار يوم وشهر وسنة</div>' +
+        '<div class="mpick-row">' +
+        '<label><span>يوم</span><select class="select" id="mp-day">' + out + '</select></label>' +
+        '<label><span>شهر</span><select class="select" id="mp-month">' + months + '</select></label>' +
+        '<label><span>سنة</span><select class="select" id="mp-year">' + years + '</select></label>' +
+        '</div>' +
+        '<div class="mpick-a"><button class="btn btn-primary btn-sm" data-mgo>روح للتاريخ</button>' +
+        '<button class="btn btn-sm" data-mtoday>النهاردة</button></div>';
+      document.body.appendChild(el);
+      var anchor = document.querySelector('[data-mpick]');
+      if (anchor) {
+        var r = anchor.getBoundingClientRect();
+        var w = el.offsetWidth || 280;
+        var left = Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - w - 10);
+        el.style.top = (r.bottom + window.scrollY + 8) + 'px';
+        el.style.left = Math.max(8, left) + 'px';
+        anchor.setAttribute('aria-expanded', 'true');
+      }
+      function syncDays() {
+        var yy = +document.getElementById('mp-year').value;
+        var mm = +document.getElementById('mp-month').value;
+        var last = new Date(yy, mm, 0).getDate();
+        var sel = document.getElementById('mp-day');
+        var keep = Math.min(+sel.value || 1, last);
+        var html = '';
+        for (var k = 1; k <= last; k++) html += '<option value="' + k + '"' + (k === keep ? ' selected' : '') + '>' + k + '</option>';
+        sel.innerHTML = html;
+      }
+      U.on(el, 'change', '#mp-month', syncDays);
+      U.on(el, 'change', '#mp-year', syncDays);
+      U.on(el, 'click', '[data-mgo]', function () { App.applyMonthPick(); });
+      U.on(el, 'click', '[data-mtoday]', function () { App.applyMonthPick(U.todayISO()); });
+      syncDays();
+      setTimeout(function () {
+        function close(ev) {
+          var p = document.getElementById('mpick');
+          if (!p) { document.removeEventListener('click', close); document.removeEventListener('keydown', esc); return; }
+          if (ev && ev.target && (p.contains(ev.target) || (ev.target.closest && ev.target.closest('[data-mpick]')))) return;
+          p.remove();
+          document.removeEventListener('click', close);
+          document.removeEventListener('keydown', esc);
+          var a = document.querySelector('[data-mpick]'); if (a) a.setAttribute('aria-expanded', 'false');
+        }
+        function esc(ev) { if (ev.key === 'Escape') close(); }
+        document.addEventListener('click', close);
+        document.addEventListener('keydown', esc);
+      }, 0);
+    },
+
+    applyMonthPick: function (iso) {
+      var d = iso;
+      if (!d) {
+        var yv = document.getElementById('mp-year').value;
+        var mv = document.getElementById('mp-month').value;
+        var dv = document.getElementById('mp-day').value;
+        d = yv + '-' + (mv.length < 2 ? '0' + mv : mv) + '-' + (dv.length < 2 ? '0' + dv : dv);
+      }
+      var el = document.getElementById('mpick'); if (el) el.remove();
+      var a = document.querySelector('[data-mpick]'); if (a) a.setAttribute('aria-expanded', 'false');
+      M.state.month = d.slice(0, 7);
+      M.state.focusDay = d;
+      App.render();
+      if (App.current === 'transactions') {
+        var row = document.querySelector('[data-date="' + d + '"]');
+        if (row) {
+          try { row.scrollIntoView({ block: 'center' }); } catch (e) {}
+          row.classList.add('focus-flash');
+          setTimeout(function () { row.classList.remove('focus-flash'); }, 2200);
+        }
+      }
+    },
+
     buildTopbar: function () {
       var tb = document.getElementById('topbar');
       if (!tb) return;
@@ -298,7 +393,7 @@
         '<div class="topbar-actions">' +
         (showMonth ? '<div class="monthnav">' +
           '<button class="mn-btn" data-m="-1" aria-label="الشهر السابق">' + U.icon('chevronRight', 16) + '</button>' +
-          '<span class="mn-val">' + U.monthLabel(M.state.month) + '</span>' +
+          '<button class="mn-val mn-open" data-mpick aria-haspopup="dialog" aria-expanded="false" title="اختار يوم وشهر وسنة">' + U.monthLabel(M.state.month) + U.icon('calendar', 15) + '</button>' +
           '<button class="mn-btn" data-m="1" aria-label="الشهر التالي">' + U.icon('chevronLeft', 16) + '</button>' +
           '</div>' : '') +
         (App.current !== 'add' && App.can('add_txn') ? '<button class="btn btn-primary" data-quick-add>' + U.icon('plus', 17) + ' حركة جديدة</button>' : '') +
@@ -311,6 +406,7 @@
           M.state.month = U.shiftMonth(M.state.month, U.num(el.getAttribute('data-m')));
           App.render();
         });
+        U.on(tb, 'click', '[data-mpick]', function () { App.monthPicker(); });
 
       }
     },
