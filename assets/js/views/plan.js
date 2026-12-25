@@ -345,6 +345,8 @@
 
     /* تعديل صنف أو بند: الاسم واللون والصنف الرئيسي */
     U.on(root, 'click', '[data-edit-cat]', function (e, el) {
+      /* ضغطة على سهم الترتيب أو زرار الحذف جوه الصف مش معناها «عدّل» */
+      if (e.target && e.target.closest && e.target.closest('[data-cat-move],[data-del-cat]')) return;
     var c = M.category(el.getAttribute('data-edit-cat'));
       if (!c) return;
     var isItem = !!c.parentId;
@@ -353,8 +355,10 @@
       }).join('');
     var parentOpts = '';
       if (isItem) {
+        var pk = c.kind || ((M.category(c.parentId) || {}).kind) || 'expense';
+        var mainsForItem = M.mainCats(pk).filter(function (x) { return x.id !== c.id; });
         parentOpts = '<div class="field span2" style="margin-top:4px"><label for="ed-parent">الصنف الرئيسي</label><select id="ed-parent" class="select">' +
-          M.mainCats(c.kind).filter(function (x) { return x.id !== c.id; }).map(function (x) {
+          mainsForItem.map(function (x) {
             return '<option value="' + x.id + '"' + (x.id === c.parentId ? ' selected' : '') + '>' + U.esc(x.name) + '</option>';
           }).join('') + '</select></div>';
       }
@@ -375,7 +379,7 @@
               m.querySelectorAll('.swatch').forEach(function (x) { x.classList.toggle('on', x === b); });
             };
           });
-          setTimeout(function () { if (inp) { inp.focus(); inp.select(); } }, 70);
+          setTimeout(function () { if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (err) {} } }, 70);
           m.querySelector('#ed-form').onsubmit = function (ev) {
             ev.preventDefault();
           var nm = (inp.value || '').trim();
@@ -484,6 +488,7 @@
 
     /* ترتيب الأصناف: فوق/تحت (بيشتغل باللمس كمان) */
     U.on(root, 'click', '[data-cat-move]', function (e, el) {
+    e.preventDefault(); e.stopPropagation();
     var id = el.getAttribute('data-cat-id');
     var dir = el.getAttribute('data-cat-move') === 'up' ? -1 : 1;
       if (M.moveCategory(id, dir)) { U.toast(dir < 0 ? 'طلع فوق' : 'نزل تحت'); App.render(); }
@@ -540,6 +545,7 @@
 
     /* حذف صنف أو بند — لو رئيسي وفيه بنود بنسأل: ننقلهم ولا نمسحهم معاه */
     U.on(root, 'click', '[data-del-cat]', function (e, el2) {
+    e.preventDefault(); e.stopPropagation();
     var id = el2.getAttribute('data-del-cat');
     var c = M.category(id);
       if (!c) return;
