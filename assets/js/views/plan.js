@@ -616,7 +616,14 @@
     var from = dragId; dragId = null;
       if (!row) { clearHints(); return; }
       e.preventDefault();
-    var moved = M.moveCategoryBefore(from, row.getAttribute('data-cat-row'));
+      var targetId = row.getAttribute('data-cat-row');
+      /* قبل ولا بعد الهدف؟ حسب مكان المؤشر بالنسبة لنص الهدف — عشان الاتجاهين يشتغلوا */
+      var tr = row.getBoundingClientRect();
+      var srcEl = root.querySelector('[data-cat-row="' + from + '"]');
+      var sr = srcEl ? srcEl.getBoundingClientRect() : null;
+      var sameRow = sr ? Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height) : false;
+      var after = sameRow ? (e.clientX < (tr.left + tr.width / 2)) : (e.clientY > (tr.top + tr.height / 2));
+    var moved = M.moveCategoryTo(from, targetId, after);
       clearHints();
       if (moved) U.toast('اتغيّر ترتيب الأصناف', 'ok');
       App.render();
