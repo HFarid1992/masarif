@@ -197,6 +197,20 @@
       });
     },
 
+    /* تنبيه «الاسم موجود بالفعل» جنب الخانة نفسها */
+    nameErr: function (input, on) {
+      if (!input) return;
+      var host = (input.closest && input.closest('.field')) || input.parentNode;
+      var el = host ? host.querySelector('.dup-note') : null;
+      if (!on) { if (el && el.parentNode) el.parentNode.removeChild(el); return; }
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'inline-note dup-note';
+        el.style.color = 'var(--expense)';
+        if (host) host.appendChild(el);
+      }
+      el.textContent = 'الاسم موجود بالفعل';
+    },
     /* أنواع الحسابات اللي فيها حاجة فعلاً — للاختيار على خطوتين */
     payTypes: function () {
       var out = [];

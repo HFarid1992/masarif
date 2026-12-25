@@ -515,9 +515,9 @@
         var nm = (d.newCat || '').trim();
         if (!nm) { U.toast('اكتب اسم الصنف الجديد', 'err'); return; }
         var parentId = d.newCatParent || null;
-        var existing = M.categories(d.type).filter(function (c) {
-          return c.name === nm && (parentId ? c.parentId === parentId : !c.parentId);
-        })[0];
+        var existing = M.dupIn(M.categories(d.type).filter(function (c) {
+          return parentId ? c.parentId === parentId : !c.parentId;
+        }), nm);
         catId = existing ? existing.id : (M.addCategory(nm, d.type, parentId) || {}).id;
       }
       var pay = (d.pay || '').split(':');

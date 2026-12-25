@@ -6,6 +6,18 @@
 
   var PALETTE = ['#0e7c6b', '#3c7dd9', '#d98b3a', '#a15fb0', '#d95f6a', '#4aa3a3', '#8a8f3c', '#6b7a8f', '#c26b9a', '#5b8c5a', '#9c7a4a', '#4f6bd8'];
 
+  /* توحيد الاسم للمقارنة: تشكيل/تطويل/همزات/ة/ى + مسافات + حالة الحروف */
+  function normName(x) {
+    return String(x == null ? '' : x)
+      .replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A').replace(/\u0626/g, '\u064A')
+      .replace(/\u0629/g, '\u0647').replace(/\u0624/g, '\u0648')
+      .replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  /* الاسم النضيف اللي بيتخزن */
+  function cleanName(x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim(); }
+
   /* ============================ البيانات التجريبية ============================ */
   function seed() {
     var today = new Date();
@@ -172,6 +184,19 @@
     adapter: null,
     state: { month: U.thisMonth(), txFilter: { type: 'all', src: 'all', srcType: 'all', q: '' }, editingId: null },
     PALETTE: PALETTE,
+    normName: normName,
+    cleanName: cleanName,
+    /* أول عنصر في القايمة بنفس الاسم (بعد التوحيد) — إلا العنصر المستثنى */
+    dupIn: function (list, name, excludeId) {
+      var n = normName(name);
+      if (!n) return null;
+      var hit = null;
+      (list || []).forEach(function (x) {
+        if (hit || !x || x.id === excludeId) return;
+        if (normName(x.name) === n) hit = x;
+      });
+      return hit;
+    },
 
     init: function (adapter, db) {
       M.adapter = adapter;
@@ -668,6 +693,9 @@
     },
     addAccount: function (a) {
       if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
+      a.name = cleanName(a.name);
+      if (!a.name) return null;
+      if (M.dupIn(M.db.accounts, a.name, a.id)) return null;
       a.id = a.id || U.uid('acc');
       a.opening = U.num(a.opening);
       M.db.accounts.push(a);
@@ -680,6 +708,11 @@
     updateAccount: function (id, patch) {
       if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
       var a = M.account(id); if (!a) return;
+      if (patch && patch.name != null) {
+        patch.name = cleanName(patch.name);
+        if (!patch.name) return null;
+        if (M.dupIn(M.db.accounts, patch.name, id)) return null;
+      }
       for (var k in patch) a[k] = patch[k];
       a.opening = U.num(a.opening);
       M.persist();
@@ -701,6 +734,9 @@
     /* ---------- كروت ---------- */
     addCard: function (c) {
       if (!M.can('edit_cards')) return M.denied('مش مسموح لك تعدّل الكروت.');
+      c.name = cleanName(c.name);
+      if (!c.name) return null;
+      if (M.dupIn(M.db.cards, c.name, c.id)) return null;
       c.id = c.id || U.uid('card');
       c.limit = U.num(c.limit);
       c.installments = c.installments || [];
@@ -713,6 +749,11 @@
     updateCard: function (id, patch) {
       if (!M.can('edit_cards')) return M.denied('مش مسموح لك تعدّل الكروت.');
       var c = M.card(id); if (!c) return;
+      if (patch && patch.name != null) {
+        patch.name = cleanName(patch.name);
+        if (!patch.name) return null;
+        if (M.dupIn(M.db.cards, patch.name, id)) return null;
+      }
       for (var k in patch) c[k] = patch[k];
       c.limit = U.num(c.limit);
       M.persist();
@@ -734,10 +775,14 @@
     /* ---------- فئات ---------- */
     addCategory: function (name, kind, parentId) {
       if (!M.can('add_categories')) return M.denied('مش مسموح لك تضيف أصناف.');
-      name = String(name || '').trim();
+      name = cleanName(name);
       if (!name) return null;
       var parent = parentId ? M.category(parentId) : null;
       if (parent && parent.parentId) parent = M.category(parent.parentId);  /* مستوى واحد بس */
+      var scope = M.db.categories.filter(function (x) {
+        return parent ? x.parentId === parent.id : (!x.parentId && x.kind === (kind || 'expense'));
+      });
+      if (M.dupIn(scope, name)) return null;
       var c = {
         id: U.uid('cat'), name: name,
         kind: parent ? parent.kind : (kind || 'expense'),
@@ -758,6 +803,16 @@
       if (!M.can('add_categories')) return M.denied('مش مسموح لك تضيف أصناف.');
       var c = M.category(id);
       if (!c) return null;
+      if (patch && patch.name != null) {
+        patch.name = cleanName(patch.name);
+        if (!patch.name) return null;
+        var tgt = patch.parentId != null ? patch.parentId : c.parentId;
+        var tkind = patch.kind || c.kind;
+        var sameScope = M.db.categories.filter(function (x) {
+          return x.id !== id && (tgt ? x.parentId === tgt : (!x.parentId && x.kind === tkind));
+        });
+        if (M.dupIn(sameScope, patch.name)) return null;
+      }
       patch = patch || {};
       if (patch.name !== undefined) {
         var nm = String(patch.name || '').trim();
@@ -848,10 +903,10 @@
     },
     addParty: function (name) {
       if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
-      name = String(name || '').trim();
+      name = cleanName(name);
       if (!name) return null;
       M.db.parties = M.db.parties || [];
-      var found = M.db.parties.filter(function (p) { return p.name === name; })[0];
+      var found = M.dupIn(M.db.parties, name);
       if (found) return found;
       var p = { id: U.uid('party'), name: name, createdAt: new Date().toISOString() };
       M.db.parties.push(p);
@@ -869,12 +924,13 @@
     },
     addPartyItem: function (partyName, itemName) {
       if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
-      var nm = String(itemName || '').trim();
+      var nm = cleanName(itemName);
       if (!nm) return null;
       var p = M.partyByName(partyName) || M.addParty(partyName);
       if (!p) return null;
       p.items = p.items || [];
-      if (p.items.some(function (it) { return it.name === nm; })) return p.items.filter(function (it) { return it.name === nm; })[0];
+      var dupItem = M.dupIn(p.items, nm);
+      if (dupItem) return dupItem;
       var max = -1;
       p.items.forEach(function (it) { var o = Number(it.order); if (isFinite(o) && o > max) max = o; });
       var item = { id: U.uid('pitem'), name: nm, order: max + 1 };

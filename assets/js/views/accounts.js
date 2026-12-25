@@ -109,7 +109,10 @@
             note: (fd.get('note') || '').trim(),
             color: chosenColor
           };
-          if (!data.name) { U.toast('اكتب اسم الحساب الأول', 'err'); var f = e.target.querySelector('[name=name]'); if (f) f.focus(); return; }
+          var nf = e.target.querySelector('[name=name]');
+          if (!data.name) { U.toast('اكتب اسم الحساب الأول', 'err'); if (nf) nf.focus(); return; }
+          if (M.dupIn(M.db.accounts, data.name, isNew ? null : a.id)) { VH.nameErr(nf, true); if (nf) nf.focus(); return; }
+          VH.nameErr(nf, false);
           if (isNew) {
             M.addAccount(data);
           } else {
@@ -257,7 +260,10 @@
             minPercent: U.num(fd.get('minPercent')) || 5,
             color: chosenColor
           };
-          if (!data.name) { U.toast('اكتب اسم الكارت الأول', 'err'); var f = e.target.querySelector('[name=name]'); if (f) f.focus(); return; }
+          var nf2 = e.target.querySelector('[name=name]');
+          if (!data.name) { U.toast('اكتب اسم الكارت الأول', 'err'); if (nf2) nf2.focus(); return; }
+          if (M.dupIn(M.db.cards, data.name, isNew ? null : c.id)) { VH.nameErr(nf2, true); if (nf2) nf2.focus(); return; }
+          VH.nameErr(nf2, false);
           if (isNew) M.addCard(data);
           else M.updateCard(c.id, data);
           close();

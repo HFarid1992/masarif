@@ -318,7 +318,13 @@
     var kind = el.getAttribute('data-add-cat');
     var name = (el.querySelector('[name=name]').value || '').trim();
     var parent = el.querySelector('[name=parent]').value || null;
+      var inName = el.querySelector('[name=name]');
       if (!name) { U.toast('اكتب الاسم', 'err'); return; }
+      var scope0 = M.db.categories.filter(function (x) {
+        return parent ? x.parentId === parent : (!x.parentId && x.kind === kind);
+      });
+      if (M.dupIn(scope0, name)) { VH.nameErr(inName, true); if (inName) inName.focus(); return; }
+      VH.nameErr(inName, false);
       M.addCategory(name, kind, parent);
       U.toast(parent ? 'تم إضافة البند' : 'تم إضافة الصنف', 'ok');
       App.render();
@@ -340,6 +346,8 @@
             ev.preventDefault();
           var nm = (inp.value || '').trim();
             if (!nm) { U.toast('اكتب اسم البند', 'err'); return; }
+            var sibs = M.db.categories.filter(function (x) { return x.parentId === mainId; });
+            if (M.dupIn(sibs, nm)) { VH.nameErr(inp, true); inp.focus(); return; }
             M.addCategory(nm, main ? main.kind : 'expense', mainId);
             close(); U.toast('تم إضافة البند', 'ok'); App.render();
           };
@@ -393,6 +401,11 @@
           var patch = isItem ? { name: nm } : { name: nm, color: chosen };
           var psel = m.querySelector('#ed-parent');
             if (psel) patch.parentId = psel.value;
+            var tgt = patch.parentId != null ? patch.parentId : c.parentId;
+            var sameScope = M.db.categories.filter(function (x) {
+              return x.id !== c.id && (tgt ? x.parentId === tgt : (!x.parentId && x.kind === c.kind));
+            });
+            if (M.dupIn(sameScope, nm)) { VH.nameErr(inp, true); inp.focus(); return; }
             M.updateCategory(c.id, patch);
             close();
             U.toast('تم حفظ التعديل', 'ok');
@@ -406,11 +419,10 @@
     if (partyForm) partyForm.onsubmit = function (e) {
       e.preventDefault();
     var nm = (new FormData(partyForm).get('name') || '').trim();
+      var pInput = partyForm.querySelector('[name=name]');
       if (!nm) { U.toast('اكتب الاسم', 'err'); return; }
-      if (M.partyNames().indexOf(nm) > -1 && (M.db.parties || []).some(function (p) { return p.name === nm; })) {
-        U.toast('الاسم موجود في القائمة بالفعل', 'err');
-        return;
-      }
+      if (M.dupIn(M.db.parties, nm)) { VH.nameErr(pInput, true); if (pInput) pInput.focus(); return; }
+      VH.nameErr(pInput, false);
       M.addParty(nm);
       U.toast('تم إضافة الطرف', 'ok');
       App.render();
@@ -431,6 +443,8 @@
             ev.preventDefault();
             var nm = (inp.value || '').trim();
             if (!nm) { U.toast('اكتب اسم البند', 'err'); return; }
+            var pi = (M.partyByName(name) || {}).items || [];
+            if (M.dupIn(pi, nm)) { VH.nameErr(inp, true); inp.focus(); return; }
             M.addPartyItem(name, nm);
             close(); U.toast('تم إضافة البند', 'ok'); App.render();
           };
