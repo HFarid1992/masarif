@@ -34,7 +34,7 @@
         '</div>' +
         (kids.length
           ? '<div class="row wrap" style="gap:6px;margin:8px 14px 0 0">' + kids.map(function (k) {
-              return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px"' + (canEdit ? ' data-edit-cat="' + k.id + '" data-cat-row="' + k.id + '" data-cat-group="item|' + k.parentId + '" data-drag="' + k.id + '" draggable="true" title="اضغط للتعديل · اسحب للترتيب"' : '') + '><span class="cat-dot" style="background:' + k.color + '"></span>' + U.esc(k.name) +
+              return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px"' + (canEdit ? ' data-edit-cat="' + k.id + '" data-cat-row="' + k.id + '" data-cat-group="item|' + k.parentId + '" data-drag="' + k.id + '" draggable="true" title="اضغط للتعديل · اسحب للترتيب"' : '') + '><span class="cat-dot" style="background:' + M.catColor(k) + '"></span>' + U.esc(k.name) +
                 (canEdit ? ' ' + moveBtns(k, kids, true) +
                   '<button type="button" class="icon-btn" style="width:18px;height:18px" data-edit-cat="' + k.id + '" title="تعديل">' + U.icon('edit', 11) + '</button>' +
                   '<button type="button" class="icon-btn" style="width:18px;height:18px" data-del-cat="' + k.id + '" title="حذف">' + U.icon('x', 11) + '</button>' : '') +
@@ -93,7 +93,7 @@
         return '<tr data-cat="' + c.id + '"' + (isSub ? ' class="sub"' : '') + '>' +
           '<td><div class="row" style="gap:8px' + (isSub ? ';padding-right:18px' : '') + '">' +
           (toggle ? VH.chev(c.id, toggle.open) : '<span style="width:22px;display:inline-block"></span>') +
-          '<span class="cat-dot" style="background:' + c.color + ';opacity:' + (isSub ? '.7' : '1') + '"></span>' +
+          '<span class="cat-dot" style="background:' + M.catColor(c) + ';opacity:' + (isSub ? '.7' : '1') + '"></span>' +
           (isSub ? '<span class="muted">— ' + U.esc(c.name) + '</span>' : '<b>' + U.esc(c.name) + '</b>') + '</div></td>' +
           '<td>' + (VH.can('budgets')
             ? '<input class="input" style="height:36px;width:110px;font-size:13px" type="number" step="any" min="0" value="' + b + '" data-budget="' + c.id + '">'
@@ -164,7 +164,7 @@
         var diff = prevAmt ? Math.round(((amount - prevAmt) / prevAmt) * 100) : null;
         return '<tr' + (isSub ? ' class="sub"' : '') + '><td><div class="row" style="gap:8px' + (isSub ? ';padding-right:18px' : '') + '">' +
           (toggle ? VH.chev(c.id, toggle.open) : '<span style="width:22px;display:inline-block"></span>') +
-          '<span class="cat-dot" style="background:' + c.color + ';opacity:' + (isSub ? '.7' : '1') + '"></span>' +
+          '<span class="cat-dot" style="background:' + M.catColor(c) + ';opacity:' + (isSub ? '.7' : '1') + '"></span>' +
           (bold ? '<b>' + U.esc(c.name) + '</b>' : U.esc(c.name)) + '</div></td>' +
           '<td class="num' + (bold ? '' : ' muted') + '">' + U.money(amount) + '</td>' +
           '<td class="num muted">' + Math.round(U.pct(amount, s.expense)) + '%</td>' +
@@ -304,6 +304,362 @@
       '</div></div>';
   }
 
+  /* ---------- ربط أحداث الأصناف والأطراف (صفحة «الأصناف والأطراف») ---------- */
+  function bindCatsParties(root) {
+    /* إضافة صنف رئيسي أو بند */
+    U.on(root, 'submit', '[data-add-cat]', function (e, el) {
+      e.preventDefault();
+    var kind = el.getAttribute('data-add-cat');
+    var name = (el.querySelector('[name=name]').value || '').trim();
+    var parent = el.querySelector('[name=parent]').value || null;
+      if (!name) { U.toast('اكتب الاسم', 'err'); return; }
+      M.addCategory(name, kind, parent);
+      U.toast(parent ? 'تم إضافة البند' : 'تم إضافة الصنف', 'ok');
+      App.render();
+    });
+
+    /* بند جديد جوه صنف */
+    U.on(root, 'click', '[data-add-item]', function (e, el) {
+    var mainId = el.getAttribute('data-add-item');
+    var main = M.category(mainId);
+      U.modal({
+        title: 'بند جديد جوه «' + (main ? main.name : '') + '»',
+        body: '<form id="item-form" class="form-grid"><div class="field span2"><label for="it-name">اسم البند</label>' +
+          '<input id="it-name" class="input" placeholder="مثال: أكل"><div class="hint">البند بيتجمع تحت الصنف الرئيسي في التقارير والميزانية.</div></div></form>',
+        footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="item-form">ضيف البند</button>',
+        onMount: function (m, close) {
+        var inp = m.querySelector('#it-name');
+          setTimeout(function () { if (inp) inp.focus(); }, 70);
+          m.querySelector('#item-form').onsubmit = function (ev) {
+            ev.preventDefault();
+          var nm = (inp.value || '').trim();
+            if (!nm) { U.toast('اكتب اسم البند', 'err'); return; }
+            M.addCategory(nm, main ? main.kind : 'expense', mainId);
+            close(); U.toast('تم إضافة البند', 'ok'); App.render();
+          };
+        }
+      });
+    });
+
+    /* تعديل صنف أو بند: الاسم واللون والصنف الرئيسي */
+    U.on(root, 'click', '[data-edit-cat]', function (e, el) {
+    var c = M.category(el.getAttribute('data-edit-cat'));
+      if (!c) return;
+    var isItem = !!c.parentId;
+    var swatches = isItem ? '' : (M.PALETTE || []).map(function (col) {
+        return '<button type="button" class="swatch' + (col === M.catColor(c) ? ' on' : '') + '" data-col="' + col + '" style="background:' + col + '" aria-label="' + col + '"></button>';
+      }).join('');
+    var parentOpts = '';
+      if (isItem) {
+        parentOpts = '<div class="field span2" style="margin-top:4px"><label for="ed-parent">الصنف الرئيسي</label><select id="ed-parent" class="select">' +
+          M.mainCats(c.kind).filter(function (x) { return x.id !== c.id; }).map(function (x) {
+            return '<option value="' + x.id + '"' + (x.id === c.parentId ? ' selected' : '') + '>' + U.esc(x.name) + '</option>';
+          }).join('') + '</select></div>';
+      }
+      U.modal({
+        title: 'تعديل ' + (isItem ? 'البند' : 'الصنف'),
+        body: '<form id="ed-form" class="form-grid">' +
+          '<div class="field span2"><label for="ed-name">الاسم</label><input id="ed-name" class="input" value="' + U.esc(c.name) + '"></div>' +
+          (isItem ? '' : '<div class="field span2"><label>اللون</label><div class="swatches">' + swatches + '</div><div class="hint">لون الصنف الرئيسي بيسري على كل بنوده.</div></div>') +
+          parentOpts +
+          '</form>',
+        footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="ed-form">حفظ</button>',
+        onMount: function (m, close) {
+        var inp = m.querySelector('#ed-name');
+        var chosen = M.catColor(c);
+          m.querySelectorAll('.swatch').forEach(function (b) {
+            b.onclick = function () {
+              chosen = b.getAttribute('data-col');
+              m.querySelectorAll('.swatch').forEach(function (x) { x.classList.toggle('on', x === b); });
+            };
+          });
+          setTimeout(function () { if (inp) { inp.focus(); inp.select(); } }, 70);
+          m.querySelector('#ed-form').onsubmit = function (ev) {
+            ev.preventDefault();
+          var nm = (inp.value || '').trim();
+            if (!nm) { U.toast('اكتب الاسم', 'err'); return; }
+          var patch = isItem ? { name: nm } : { name: nm, color: chosen };
+          var psel = m.querySelector('#ed-parent');
+            if (psel) patch.parentId = psel.value;
+            M.updateCategory(c.id, patch);
+            close();
+            U.toast('تم حفظ التعديل', 'ok');
+            App.render();
+          };
+        }
+      });
+    });
+
+    var partyForm = root.querySelector('#party-form');
+    if (partyForm) partyForm.onsubmit = function (e) {
+      e.preventDefault();
+    var nm = (new FormData(partyForm).get('name') || '').trim();
+      if (!nm) { U.toast('اكتب الاسم', 'err'); return; }
+      if (M.partyNames().indexOf(nm) > -1 && (M.db.parties || []).some(function (p) { return p.name === nm; })) {
+        U.toast('الاسم موجود في القائمة بالفعل', 'err');
+        return;
+      }
+      M.addParty(nm);
+      U.toast('تم إضافة الطرف', 'ok');
+      App.render();
+    };
+
+    /* ---------- بنود الأطراف: إضافة/تعديل/حذف/ترتيب ---------- */
+    U.on(root, 'click', '[data-add-party-item]', function (e, el2) {
+      var name = el2.getAttribute('data-add-party-item');
+      U.modal({
+        title: 'بند جديد لـ «' + name + '»',
+        body: '<form id="pi-form" class="form-grid"><div class="field span2"><label for="pi-name">اسم البند</label>' +
+          '<input id="pi-name" class="input" placeholder="مثال: سلفة يناير"><div class="hint">بتختاره بعد كده وانت بتسجل سلفة للشخص ده.</div></div></form>',
+        footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="pi-form">ضيف البند</button>',
+        onMount: function (m, close) {
+          var inp = m.querySelector('#pi-name');
+          setTimeout(function () { if (inp) inp.focus(); }, 60);
+          m.querySelector('#pi-form').onsubmit = function (ev) {
+            ev.preventDefault();
+            var nm = (inp.value || '').trim();
+            if (!nm) { U.toast('اكتب اسم البند', 'err'); return; }
+            M.addPartyItem(name, nm);
+            close(); U.toast('تم إضافة البند', 'ok'); App.render();
+          };
+        }
+      });
+    });
+
+    U.on(root, 'click', '[data-party-item-edit]', function (e, el2) {
+      var name = el2.getAttribute('data-party');
+      var itemId = el2.getAttribute('data-party-item-edit');
+      var it = M.partyItems(name).filter(function (x) { return x.id === itemId; })[0];
+      if (!it) return;
+      U.modal({
+        title: 'تعديل البند',
+        body: '<form id="pie-form" class="form-grid"><div class="field span2"><label for="pie-name">الاسم</label>' +
+          '<input id="pie-name" class="input" value="' + U.esc(it.name) + '"><div class="hint">لو غيّرت الاسم، السلف القديمة بتتحول للاسم الجديد.</div></div></form>',
+        footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="pie-form">حفظ</button>',
+        onMount: function (m, close) {
+          var inp = m.querySelector('#pie-name');
+          setTimeout(function () { if (inp) { inp.focus(); inp.select(); } }, 60);
+          m.querySelector('#pie-form').onsubmit = function (ev) {
+            ev.preventDefault();
+            var nm = (inp.value || '').trim();
+            if (!nm) { U.toast('اكتب الاسم', 'err'); return; }
+            M.renamePartyItem(name, itemId, nm);
+            close(); U.toast('اتحفظ الاسم', 'ok'); App.render();
+          };
+        }
+      });
+    });
+
+    U.on(root, 'click', '[data-party-item-del]', function (e, el2) {
+      var name = el2.getAttribute('data-party');
+      var itemId = el2.getAttribute('data-party-item-del');
+      var it = M.partyItems(name).filter(function (x) { return x.id === itemId; })[0];
+      if (!it) return;
+      U.confirm({
+        title: 'حذف البند', danger: true, okText: 'احذف',
+        message: 'هتشيل بند «' + it.name + '» من «' + name + '». السلف القديمة بتفضل زي ما هي وبترجع «بدون بند».'
+      }).then(function (okd) {
+        if (!okd) return;
+        var r = M.removePartyItem(name, itemId);
+        U.toast(r && r.txns ? 'اتحذف البند و' + r.txns + ' سلفة بقت بدون بند' : 'اتحذف البند', 'ok');
+        App.render();
+      });
+    });
+
+    U.on(root, 'click', '[data-party-item-move]', function (e, el2) {
+      var name = el2.getAttribute('data-party');
+      var itemId = el2.getAttribute('data-item');
+      var dir = el2.getAttribute('data-party-item-move') === 'up' ? -1 : 1;
+      if (M.movePartyItem(name, itemId, dir)) App.render();
+    });
+
+    U.on(root, 'click', '[data-del-party]', function (e, el2) {
+    var id = el2.getAttribute('data-del-party');
+    var p = (M.db.parties || []).filter(function (x) { return x.id === id; })[0];
+      U.confirm({ title: 'حذف الطرف', danger: true, okText: 'احذف', message: 'هتشيل «' + (p ? p.name : '') + '» من قائمة الأطراف. الحركات القديمة مش هتتأثر.' })
+        .then(function (ok) { if (!ok) return; M.removeParty(id); App.render(); });
+    });
+
+    /* ترتيب الأصناف: فوق/تحت (بيشتغل باللمس كمان) */
+    U.on(root, 'click', '[data-cat-move]', function (e, el) {
+    var id = el.getAttribute('data-cat-id');
+    var dir = el.getAttribute('data-cat-move') === 'up' ? -1 : 1;
+      if (M.moveCategory(id, dir)) { U.toast(dir < 0 ? 'طلع فوق' : 'نزل تحت'); App.render(); }
+    });
+
+    /* ترتيب بالسحب (كمبيوتر): من المقبض للصنف الرئيسي، أو من البند نفسه */
+    var dragId = null;
+    function clearHints() {
+    root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); });
+    root.querySelectorAll('.dragging').forEach(function (x) { x.classList.remove('dragging'); });
+    }
+    function sameGroup(a, b) {
+      if (!a || !b) return false;
+      return (a.parentId || null) === (b.parentId || null) && a.kind === b.kind && a.id !== b.id;
+    }
+    root.addEventListener('dragstart', function (e) {
+    var h = e.target.closest ? e.target.closest('[data-drag]') : null;
+      if (!h || !VH.can('add_categories')) return;
+      dragId = h.getAttribute('data-drag');
+    var row = h.closest('[data-cat-row]');
+      if (row) row.classList.add('dragging');
+      try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
+    });
+    root.addEventListener('dragover', function (e) {
+      if (!dragId) return;
+    var row = e.target.closest ? e.target.closest('[data-cat-row]') : null;
+      if (!row) return;
+      if (!sameGroup(M.category(dragId), M.category(row.getAttribute('data-cat-row')))) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+      clearHints();
+    var dragging = root.querySelector('[data-cat-row="' + dragId + '"]');
+      if (dragging) dragging.classList.add('dragging');
+      row.classList.add('drop-hint');
+    });
+    root.addEventListener('dragleave', function (e) {
+      if (e.target.closest && e.target.closest('[data-cat-row]')) {
+      var row = e.target.closest('[data-cat-row]');
+        if (row) row.classList.remove('drop-hint');
+      }
+    });
+    root.addEventListener('drop', function (e) {
+      if (!dragId) return;
+    var row = e.target.closest ? e.target.closest('[data-cat-row]') : null;
+    var from = dragId; dragId = null;
+      if (!row) { clearHints(); return; }
+      e.preventDefault();
+    var moved = M.moveCategoryBefore(from, row.getAttribute('data-cat-row'));
+      clearHints();
+      if (moved) U.toast('اتغيّر ترتيب الأصناف', 'ok');
+      App.render();
+    });
+    root.addEventListener('dragend', function () { dragId = null; clearHints(); });
+
+    /* حذف صنف أو بند — لو رئيسي وفيه بنود بنسأل: ننقلهم ولا نمسحهم معاه */
+    U.on(root, 'click', '[data-del-cat]', function (e, el2) {
+    var id = el2.getAttribute('data-del-cat');
+    var c = M.category(id);
+      if (!c) return;
+    var kids = M.childrenOf(id);
+      if (!kids.length) {
+        U.confirm({
+          title: 'حذف ' + (c.parentId ? 'البند' : 'الصنف'), danger: true, okText: 'احذف',
+          message: 'هتشيل «' + c.name + '» من القائمة. الحركات القديمة مش هتتأثر.'
+        }).then(function (ok) { if (!ok) return; M.removeCategory(id); U.toast('تم الحذف', 'ok'); App.render(); });
+        return;
+      }
+    var others = M.mainCats(c.kind).filter(function (m) { return m.id !== id; });
+      U.modal({
+        title: 'حذف «' + c.name + '» — جواه ' + kids.length + ' بند',
+        body: '<p style="font-size:13.5px;color:var(--ink-2);line-height:1.8">البنود اللي جواه لازم تروح مكان. اختار:</p>' +
+          (others.length
+            ? '<div class="field" style="margin-top:12px"><label for="mv-to">انقل البنود لصنف رئيسي</label>' +
+              '<select class="select" id="mv-to">' + others.map(function (m) {
+                return '<option value="' + m.id + '">' + U.esc(m.name) + '</option>';
+              }).join('') + '</select></div>'
+            : '<div class="help" style="margin-top:10px">مفيش صنف رئيسي تاني تنقلهم عليه — لو مسحتهم مش هترجع.</div>') +
+          '<div class="help" style="margin-top:12px">في الحالتين حركاتك القديمة مش هتتأثر.</div>',
+        footer: '<button class="btn btn-ghost" data-close>إلغاء</button>' +
+          '<button class="btn btn-danger" data-del-all>امسحهم معاه</button>' +
+          (others.length ? '<button class="btn btn-primary" data-move>انقلهم واحذف</button>' : ''),
+        onMount: function (m, close) {
+        var mv = m.querySelector('[data-move]');
+          if (mv) mv.onclick = function () {
+          var to = m.querySelector('#mv-to').value;
+            close();
+          var r = M.removeCategory(id, { items: 'move', moveTo: to });
+            U.toast(r && r.moved ? 'اتنقل ' + r.moved + ' بند واتحذف الصنف' : 'تم الحذف', 'ok');
+            App.render();
+          };
+          m.querySelector('[data-del-all]').onclick = function () {
+            close();
+          var r = M.removeCategory(id, { items: 'delete' });
+            U.toast(r && r.dropped ? 'اتحذف الصنف و' + r.dropped + ' بند' : 'تم الحذف', 'ok');
+            App.render();
+          };
+        }
+      });
+    });
+  }
+
+  /* ---------- كارت الأطراف: كل طرف وبنوده ---------- */
+  function partyRow(p) {
+    var canEdit = VH.can('add_txn') || VH.can('edit_txn');
+    var items = M.partyItems(p.name);
+    var rec = (M.receivables() || []).filter(function (r) { return r.name === p.name; })[0];
+    var remaining = rec ? rec.remaining : 0;
+    return '<div class="cat-main" data-party-row="' + U.esc(p.name) + '">' +
+      '<div class="row-between" style="gap:8px">' +
+      '<div class="row" style="gap:8px;min-width:0">' + U.icon('user', 14) +
+      '<b style="font-size:13.5px">' + U.esc(p.name) + '</b>' +
+      (remaining > 0 ? '<span class="badge soft">مستحق ' + U.money(remaining) + '</span>' : '') +
+      (items.length ? '<span class="badge soft">' + items.length + ' بند</span>' : '') + '</div>' +
+      (canEdit ? '<div class="row" style="gap:2px">' +
+        '<button type="button" class="btn btn-sm btn-ghost" data-add-party-item="' + U.esc(p.name) + '">＋ بند</button>' +
+        '<button type="button" class="icon-btn" data-del-party="' + p.id + '" title="حذف الطرف">' + U.icon('trash', 15) + '</button></div>' : '') +
+      '</div>' +
+      (items.length
+        ? '<div class="row wrap" style="gap:6px;margin:8px 14px 0 0">' + items.map(function (it) {
+            var row = rec ? (rec.byItem || []).filter(function (x) { return x.name === it.name; })[0] : null;
+            return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px" data-party-item="' + it.id + '" data-party="' + U.esc(p.name) + '">' +
+              U.esc(it.name) + (row && row.remaining > 0 ? ' <b class="small">' + U.money(row.remaining) + '</b>' : '') +
+              (canEdit ? ' <button type="button" class="icon-btn" style="width:18px;height:18px" data-party-item-move="up" data-party="' + U.esc(p.name) + '" data-item="' + it.id + '" title="فوق">' + U.icon('arrowUp', 10) + '</button>' +
+                '<button type="button" class="icon-btn" style="width:18px;height:18px" data-party-item-move="down" data-party="' + U.esc(p.name) + '" data-item="' + it.id + '" title="تحت">' + U.icon('arrowDown', 10) + '</button>' +
+                '<button type="button" class="icon-btn" style="width:18px;height:18px" data-party-item-edit="' + it.id + '" data-party="' + U.esc(p.name) + '" title="تعديل">' + U.icon('edit', 11) + '</button>' +
+                '<button type="button" class="icon-btn" style="width:18px;height:18px" data-party-item-del="' + it.id + '" data-party="' + U.esc(p.name) + '" title="حذف">' + U.icon('x', 11) + '</button>' : '') +
+              '</span>';
+          }).join('') + '</div>'
+        : '<div class="small muted" style="margin:6px 14px 0 0">مفيش بنود للشخص ده — ضيف بند عشان تعرف كل سلفة كانت في إيه</div>') +
+      '</div>';
+  }
+
+  /* ---------- كارت الأطراف ---------- */
+  function partiesCard() {
+    var parties = M.db.parties || [];
+    var canEdit = VH.can('add_txn') || VH.can('edit_txn');
+    return '<div class="card">' + VH.cardHead('الأطراف (مستحق عندهم)', 'أسماء محفوظة تختارها بسرعة عند تسجيل مستحق') +
+      '<div class="card-pad">' +
+      (canEdit ? '<form id="party-form" class="row" style="gap:8px;margin-bottom:14px">' +
+        '<input class="input grow" name="name" placeholder="اسم جديد… مثال: محمود" style="height:40px">' +
+        '<button class="btn btn-sm btn-primary" type="submit">＋ ضيف</button></form>' : '') +
+      (parties.length
+        ? parties.map(partyRow).join('')
+        : '<div class="help">مفيش أطراف محفوظة لحد دلوقتي. ضيف الاسم من هنا، أو من صفحة «إضافة حركة» وانت بتسجل مستحق — والاتنين بيتحفظوا في نفس القائمة.</div>') +
+      '<div class="help" style="margin-top:10px">لو حذفت اسم من القائمة، الحركات القديمة بتفضل زي ما هي — بس مش هيظهر في القائمة عند التسجيل.</div>' +
+      '</div></div>';
+  }
+
+  /* ============================ صفحة الأصناف والأطراف ============================ */
+  Views.cats = {
+    title: 'الأصناف والأطراف',
+    icon: 'grid',
+    sub: function () { return 'صنف رئيسي وجواه بنود · أسماء الأطراف اللي بتسلفهم'; },
+
+    render: function () {
+      var tab = window.__catsTab === 'parties' ? 'parties' : 'cats';
+      return '<div class="card" style="margin-bottom:16px"><div class="card-pad" style="padding-bottom:12px">' +
+        '<div class="pill-tabs" style="gap:6px">' +
+        '<button class="chip ' + (tab === 'cats' ? 'active' : '') + '" data-catstabs="cats">' + U.icon('grid', 14) + ' الأصناف</button>' +
+        '<button class="chip ' + (tab === 'parties' ? 'active' : '') + '" data-catstabs="parties">' + U.icon('users', 14) + ' الأطراف</button>' +
+        '</div></div></div>' +
+        '<div id="tab-cats"' + (tab === 'cats' ? '' : ' hidden') + '>' + catsManager() + '</div>' +
+        '<div id="tab-parties"' + (tab === 'parties' ? '' : ' hidden') + '>' + partiesCard() + '</div>';
+    },
+
+    mount: function (root) {
+      bindCatsParties(root);
+      U.on(root, 'click', '[data-catstabs]', function (e, el) {
+        var t = el.getAttribute('data-catstabs');
+        window.__catsTab = t;
+        root.querySelectorAll('[data-catstabs]').forEach(function (b) { b.classList.toggle('active', b === el); });
+        var a = root.querySelector('#tab-cats'), b2 = root.querySelector('#tab-parties');
+        if (a) a.hidden = t !== 'cats';
+        if (b2) b2.hidden = t !== 'parties';
+      });
+    }
+  };
+
   Views.settings = {
     title: 'الإعدادات',
     icon: 'settings',
@@ -339,7 +695,9 @@
       if (remote && !owner) {
         var parties0 = M.db.parties || [];
         var body = '';
-        if (VH.can('add_categories')) { body += catsManager(); }
+        body += '<div class="card"><div class="card-pad"><div class="row-between"><div><div class="s-t">الأصناف والأطراف</div>' +
+          '<div class="s-s">اتنقلوا لصفحة لوحدها في القائمة</div></div>' +
+          '<button class="btn btn-sm" data-goto="cats">افتح</button></div></div></div>';
         if (parties0.length) {
           body += '<div class="card">' + VH.cardHead('الأطراف (مستحق عندهم)', 'أسماء محفوظة') +
             '<div class="card-pad"><div class="row wrap" style="gap:6px">' + parties0.map(function (p) {
@@ -348,7 +706,8 @@
         }
         body += appearanceCard();
         body += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-          '<div class="kv"><span class="k">الإصدار</span><span class="v">1.5</span></div>' +
+          '<div class="kv"><span class="k">الإصدار</span><span class="v">' + U.esc(App.version()) + '</span></div>' +
+          '<div class="kv"><span class="k">تاريخ الإصدار</span><span class="v">' + U.esc((window.APP_VERSION || {}).released || '—') + '</span></div>' +
           '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
           '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">Supabase (سحابي)</span></div>' +
           '<div class="help" style="margin-top:10px">الصلاحيات بتتغير من صاحب الحساب، والبيانات بتوصلك مفلترة من السيرفر.</div>' +
@@ -398,7 +757,8 @@
 
       /* ---------- عن التطبيق ---------- */
       html += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-        '<div class="kv"><span class="k">الإصدار</span><span class="v">1.5</span></div>' +
+        '<div class="kv"><span class="k">الإصدار</span><span class="v">' + U.esc(App.version()) + '</span></div>' +
+          '<div class="kv"><span class="k">تاريخ الإصدار</span><span class="v">' + U.esc((window.APP_VERSION || {}).released || '—') + '</span></div>' +
         '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
         '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">' + (isSync ? 'Supabase (سحابي)' : 'المتصفح (محلي)') + '</span></div>' +
         '<div class="help" style="margin-top:10px">التطبيق بيشتغل من الموبايل والكمبيوتر. لو عايز تنزّله على الاستضافة، الملفات كلها جاهزة في مجلد المشروع ومعاها خطوات النشر.</div>' +
@@ -427,24 +787,6 @@
         '<span class="badge soft">' + (M.db.demo ? 'بيانات تجريبية' : 'بياناتك') + '</span></div>' +
         '</div></div>';
 
-      /* ---------- الأصناف ---------- */
-      html += catsManager();
-
-      /* ---------- الأطراف ---------- */
-      var parties = M.db.parties || [];
-      html += '<div class="card">' + VH.cardHead('الأطراف (مستحق عندهم)', 'أسماء محفوظة تختارها بسرعة عند تسجيل مستحق') +
-        '<div class="card-pad"><form id="party-form" class="row" style="gap:8px;margin-bottom:14px">' +
-        '<input class="input grow" name="name" placeholder="اسم جديد… مثال: محمود" style="height:40px">' +
-        '<button class="btn btn-sm btn-primary" type="submit">＋ ضيف</button></form>' +
-        (parties.length
-          ? '<div class="row wrap" style="gap:6px">' + parties.map(function (p) {
-            return '<span class="badge" style="padding:5px 10px">' + U.icon('user', 12) + ' ' + U.esc(p.name) +
-              ' <button class="icon-btn" style="width:20px;height:20px" data-del-party="' + p.id + '">' + U.icon('x', 11) + '</button></span>';
-          }).join('') + '</div>'
-          : '<div class="help">مفيش أطراف محفوظة لحد دلوقتي. ضيف الاسم من هنا، أو من صفحة «إضافة حركة» وانت بتسجل مستحق — والاتنين بيتحفظوا في نفس القائمة.</div>') +
-        '<div class="help" style="margin-top:10px">لو حذفت اسم من القائمة، الحركات القديمة بتفضل زي ما هي — بس مش هيظهر في القائمة عند التسجيل.</div>' +
-        '</div></div>';
-
       html += '</div></div>';
       return html;
     },
@@ -452,6 +794,8 @@
     mount: function (root) {
       var remote = !!(window.Auth && Auth.configured());
       var owner = !remote || Auth.isOwner();
+
+      U.on(root, 'click', '[data-goto]', function (e, el) { App.go(el.getAttribute('data-goto')); });
 
       /* المظهر */
       var thDark = root.querySelector('#th-dark');
@@ -655,212 +999,7 @@
         }
       };
 
-      /* ---------- الأصناف: إضافة صنف رئيسي أو بند ---------- */
-      U.on(root, 'submit', '[data-add-cat]', function (e, el) {
-        e.preventDefault();
-        var kind = el.getAttribute('data-add-cat');
-        var name = (el.querySelector('[name=name]').value || '').trim();
-        var parent = el.querySelector('[name=parent]').value || null;
-        if (!name) { U.toast('اكتب الاسم', 'err'); return; }
-        M.addCategory(name, kind, parent);
-        U.toast(parent ? 'تم إضافة البند' : 'تم إضافة الصنف', 'ok');
-        App.render();
-      });
 
-      /* بند جديد جوه صنف */
-      U.on(root, 'click', '[data-add-item]', function (e, el) {
-        var mainId = el.getAttribute('data-add-item');
-        var main = M.category(mainId);
-        U.modal({
-          title: 'بند جديد جوه «' + (main ? main.name : '') + '»',
-          body: '<form id="item-form" class="form-grid"><div class="field span2"><label for="it-name">اسم البند</label>' +
-            '<input id="it-name" class="input" placeholder="مثال: أكل"><div class="hint">البند بيتجمع تحت الصنف الرئيسي في التقارير والميزانية.</div></div></form>',
-          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="item-form">ضيف البند</button>',
-          onMount: function (m, close) {
-            var inp = m.querySelector('#it-name');
-            setTimeout(function () { if (inp) inp.focus(); }, 70);
-            m.querySelector('#item-form').onsubmit = function (ev) {
-              ev.preventDefault();
-              var nm = (inp.value || '').trim();
-              if (!nm) { U.toast('اكتب اسم البند', 'err'); return; }
-              M.addCategory(nm, main ? main.kind : 'expense', mainId);
-              close(); U.toast('تم إضافة البند', 'ok'); App.render();
-            };
-          }
-        });
-      });
-
-      /* تعديل صنف أو بند: الاسم واللون والصنف الرئيسي */
-      U.on(root, 'click', '[data-edit-cat]', function (e, el) {
-        var c = M.category(el.getAttribute('data-edit-cat'));
-        if (!c) return;
-        var isItem = !!c.parentId;
-        var swatches = (M.PALETTE || []).map(function (col) {
-          return '<button type="button" class="swatch' + (col === c.color ? ' on' : '') + '" data-col="' + col + '" style="background:' + col + '" aria-label="' + col + '"></button>';
-        }).join('');
-        var parentOpts = '';
-        if (isItem) {
-          parentOpts = '<div class="field span2" style="margin-top:4px"><label for="ed-parent">الصنف الرئيسي</label><select id="ed-parent" class="select">' +
-            M.mainCats(c.kind).filter(function (x) { return x.id !== c.id; }).map(function (x) {
-              return '<option value="' + x.id + '"' + (x.id === c.parentId ? ' selected' : '') + '>' + U.esc(x.name) + '</option>';
-            }).join('') + '</select></div>';
-        }
-        U.modal({
-          title: 'تعديل ' + (isItem ? 'البند' : 'الصنف'),
-          body: '<form id="ed-form" class="form-grid">' +
-            '<div class="field span2"><label for="ed-name">الاسم</label><input id="ed-name" class="input" value="' + U.esc(c.name) + '"></div>' +
-            '<div class="field span2"><label>اللون</label><div class="swatches">' + swatches + '</div></div>' +
-            parentOpts +
-            '</form>',
-          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="ed-form">حفظ</button>',
-          onMount: function (m, close) {
-            var inp = m.querySelector('#ed-name');
-            var chosen = c.color;
-            m.querySelectorAll('.swatch').forEach(function (b) {
-              b.onclick = function () {
-                chosen = b.getAttribute('data-col');
-                m.querySelectorAll('.swatch').forEach(function (x) { x.classList.toggle('on', x === b); });
-              };
-            });
-            setTimeout(function () { if (inp) { inp.focus(); inp.select(); } }, 70);
-            m.querySelector('#ed-form').onsubmit = function (ev) {
-              ev.preventDefault();
-              var nm = (inp.value || '').trim();
-              if (!nm) { U.toast('اكتب الاسم', 'err'); return; }
-              var patch = { name: nm, color: chosen };
-              var psel = m.querySelector('#ed-parent');
-              if (psel) patch.parentId = psel.value;
-              M.updateCategory(c.id, patch);
-              close();
-              U.toast('تم حفظ التعديل', 'ok');
-              App.render();
-            };
-          }
-        });
-      });
-
-      var partyForm = root.querySelector('#party-form');
-      if (partyForm) partyForm.onsubmit = function (e) {
-        e.preventDefault();
-        var nm = (new FormData(partyForm).get('name') || '').trim();
-        if (!nm) { U.toast('اكتب الاسم', 'err'); return; }
-        if (M.partyNames().indexOf(nm) > -1 && (M.db.parties || []).some(function (p) { return p.name === nm; })) {
-          U.toast('الاسم موجود في القائمة بالفعل', 'err');
-          return;
-        }
-        M.addParty(nm);
-        U.toast('تم إضافة الطرف', 'ok');
-        App.render();
-      };
-
-      U.on(root, 'click', '[data-del-party]', function (e, el2) {
-        var id = el2.getAttribute('data-del-party');
-        var p = (M.db.parties || []).filter(function (x) { return x.id === id; })[0];
-        U.confirm({ title: 'حذف الطرف', danger: true, okText: 'احذف', message: 'هتشيل «' + (p ? p.name : '') + '» من قائمة الأطراف. الحركات القديمة مش هتتأثر.' })
-          .then(function (ok) { if (!ok) return; M.removeParty(id); App.render(); });
-      });
-
-      /* ترتيب الأصناف: فوق/تحت (بيشتغل باللمس كمان) */
-      U.on(root, 'click', '[data-cat-move]', function (e, el) {
-        var id = el.getAttribute('data-cat-id');
-        var dir = el.getAttribute('data-cat-move') === 'up' ? -1 : 1;
-        if (M.moveCategory(id, dir)) { U.toast(dir < 0 ? 'طلع فوق' : 'نزل تحت'); App.render(); }
-      });
-
-      /* ترتيب بالسحب (كمبيوتر): من المقبض للصنف الرئيسي، أو من البند نفسه */
-      var dragId = null;
-      function clearHints() {
-        root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); });
-        root.querySelectorAll('.dragging').forEach(function (x) { x.classList.remove('dragging'); });
-      }
-      function sameGroup(a, b) {
-        if (!a || !b) return false;
-        return (a.parentId || null) === (b.parentId || null) && a.kind === b.kind && a.id !== b.id;
-      }
-      root.addEventListener('dragstart', function (e) {
-        var h = e.target.closest ? e.target.closest('[data-drag]') : null;
-        if (!h || !VH.can('add_categories')) return;
-        dragId = h.getAttribute('data-drag');
-        var row = h.closest('[data-cat-row]');
-        if (row) row.classList.add('dragging');
-        try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
-      });
-      root.addEventListener('dragover', function (e) {
-        if (!dragId) return;
-        var row = e.target.closest ? e.target.closest('[data-cat-row]') : null;
-        if (!row) return;
-        if (!sameGroup(M.category(dragId), M.category(row.getAttribute('data-cat-row')))) return;
-        e.preventDefault();
-        try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
-        clearHints();
-        var dragging = root.querySelector('[data-cat-row="' + dragId + '"]');
-        if (dragging) dragging.classList.add('dragging');
-        row.classList.add('drop-hint');
-      });
-      root.addEventListener('dragleave', function (e) {
-        if (e.target.closest && e.target.closest('[data-cat-row]')) {
-          var row = e.target.closest('[data-cat-row]');
-          if (row) row.classList.remove('drop-hint');
-        }
-      });
-      root.addEventListener('drop', function (e) {
-        if (!dragId) return;
-        var row = e.target.closest ? e.target.closest('[data-cat-row]') : null;
-        var from = dragId; dragId = null;
-        if (!row) { clearHints(); return; }
-        e.preventDefault();
-        var moved = M.moveCategoryBefore(from, row.getAttribute('data-cat-row'));
-        clearHints();
-        if (moved) U.toast('اتغيّر ترتيب الأصناف', 'ok');
-        App.render();
-      });
-      root.addEventListener('dragend', function () { dragId = null; clearHints(); });
-
-      /* حذف صنف أو بند — لو رئيسي وفيه بنود بنسأل: ننقلهم ولا نمسحهم معاه */
-      U.on(root, 'click', '[data-del-cat]', function (e, el2) {
-        var id = el2.getAttribute('data-del-cat');
-        var c = M.category(id);
-        if (!c) return;
-        var kids = M.childrenOf(id);
-        if (!kids.length) {
-          U.confirm({
-            title: 'حذف ' + (c.parentId ? 'البند' : 'الصنف'), danger: true, okText: 'احذف',
-            message: 'هتشيل «' + c.name + '» من القائمة. الحركات القديمة مش هتتأثر.'
-          }).then(function (ok) { if (!ok) return; M.removeCategory(id); U.toast('تم الحذف', 'ok'); App.render(); });
-          return;
-        }
-        var others = M.mainCats(c.kind).filter(function (m) { return m.id !== id; });
-        U.modal({
-          title: 'حذف «' + c.name + '» — جواه ' + kids.length + ' بند',
-          body: '<p style="font-size:13.5px;color:var(--ink-2);line-height:1.8">البنود اللي جواه لازم تروح مكان. اختار:</p>' +
-            (others.length
-              ? '<div class="field" style="margin-top:12px"><label for="mv-to">انقل البنود لصنف رئيسي</label>' +
-                '<select class="select" id="mv-to">' + others.map(function (m) {
-                  return '<option value="' + m.id + '">' + U.esc(m.name) + '</option>';
-                }).join('') + '</select></div>'
-              : '<div class="help" style="margin-top:10px">مفيش صنف رئيسي تاني تنقلهم عليه — لو مسحتهم مش هترجع.</div>') +
-            '<div class="help" style="margin-top:12px">في الحالتين حركاتك القديمة مش هتتأثر.</div>',
-          footer: '<button class="btn btn-ghost" data-close>إلغاء</button>' +
-            '<button class="btn btn-danger" data-del-all>امسحهم معاه</button>' +
-            (others.length ? '<button class="btn btn-primary" data-move>انقلهم واحذف</button>' : ''),
-          onMount: function (m, close) {
-            var mv = m.querySelector('[data-move]');
-            if (mv) mv.onclick = function () {
-              var to = m.querySelector('#mv-to').value;
-              close();
-              var r = M.removeCategory(id, { items: 'move', moveTo: to });
-              U.toast(r && r.moved ? 'اتنقل ' + r.moved + ' بند واتحذف الصنف' : 'تم الحذف', 'ok');
-              App.render();
-            };
-            m.querySelector('[data-del-all]').onclick = function () {
-              close();
-              var r = M.removeCategory(id, { items: 'delete' });
-              U.toast(r && r.dropped ? 'اتحذف الصنف و' + r.dropped + ' بند' : 'تم الحذف', 'ok');
-              App.render();
-            };
-          }
-        });
-      });
     }
   };
 

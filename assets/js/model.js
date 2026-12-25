@@ -170,7 +170,7 @@
   var M = {
     db: null,
     adapter: null,
-    state: { month: U.thisMonth(), txFilter: { type: 'all', src: 'all', q: '' }, editingId: null },
+    state: { month: U.thisMonth(), txFilter: { type: 'all', src: 'all', srcType: 'all', q: '' }, editingId: null },
     PALETTE: PALETTE,
 
     init: function (adapter, db) {
@@ -293,6 +293,30 @@
       return M.db.categories.filter(function (c) { return !c.parentId && (!kind || c.kind === kind); }).sort(byOrder);
     },
     childrenOf: function (mainId) { return M.db.categories.filter(function (c) { return c.parentId === mainId; }).sort(byOrder); },
+    /* ---------- بنود الأطراف: كل شخص ليه بنود (سلفة يناير، سلفة مواصلات...) ---------- */
+    partyByName: function (name) {
+      var n = String(name || '').trim();
+      return (M.db.parties || []).filter(function (p) { return p.name === n; })[0] || null;
+    },
+    partyItems: function (name) {
+      var p = M.partyByName(name);
+      if (!p || !p.items) return [];
+      return p.items.slice().sort(function (a, b) {
+        var ao = Number(a.order), bo = Number(b.order);
+        if (!isFinite(ao)) ao = 1e9;
+        if (!isFinite(bo)) bo = 1e9;
+        return ao - bo;
+      });
+    },
+    /* لون الصنف: البند بياخد لون صنفه الرئيسي إجباري — مالوش لون لوحده */
+    catColor: function (c) {
+      if (!c) return '#8b9a95';
+      if (c.parentId) {
+        var p = M.category(c.parentId);
+        if (p && p.color) return p.color;
+      }
+      return c.color || '#8b9a95';
+    },
     /* أخوات الصنف: نفس المستوى ونفس النوع، بترتيبهم */
     siblingsOf: function (c) {
       if (!c) return [];
@@ -356,7 +380,7 @@
       /* الترتيب اليدوي بتاع المستخدم هو اللي بيحكم — مش المبلغ */
       return M.mainCats(kind).map(function (m) {
         var items = M.childrenOf(m.id).map(function (c) {
-          return { id: c.id, name: c.name, color: c.color, cat: c, amount: M.directSpent(c.id, monthKey) };
+          return { id: c.id, name: c.name, color: m.color || '#8b9a95', cat: c, amount: M.directSpent(c.id, monthKey) };
         });
         var own = M.directSpent(m.id, monthKey);
         var total = own + U.sum(items, function (i) { return i.amount; });
@@ -462,7 +486,7 @@
       });
       var cats = Object.keys(byCat).map(function (id) {
         var c = M.category(id);
-        return { id: id, name: c ? c.name : 'أخرى', color: c ? c.color : '#9aa8a3', amount: byCat[id] };
+        return { id: id, name: c ? c.name : 'أخرى', color: c ? M.catColor(c) : '#9aa8a3', amount: byCat[id] };
       }).filter(function (c) { return c.amount > 0; }).sort(function (a, b) { return b.amount - a.amount; });
       return { income: income, expense: expense, net: income - expense, byCat: cats, count: count, list: list };
     },
@@ -514,6 +538,20 @@
       });
       return Object.keys(map).map(function (k) {
         map[k].remaining = Math.max(0, map[k].owed - map[k].collected);
+        /* تفصيل بالبند: كل بند بالباقي عليه + سطر «بدون بند» للحركات القديمة */
+        var byItem = {};
+        map[k].items.forEach(function (t) {
+          var key = t.partyItem || '';
+          byItem[key] = byItem[key] || { name: key, remaining: 0, count: 0 };
+          byItem[key].remaining += M.remainingOf(t);
+          byItem[key].count++;
+        });
+        map[k].byItem = Object.keys(byItem).map(function (kk) {
+          var row = byItem[kk];
+          var order = row.name ? (M.partyItems(k).filter(function (it) { return it.name === row.name; })[0] || {}).order : -1;
+          row.order = isFinite(Number(order)) ? Number(order) : 999;
+          return row;
+        }).sort(function (a, b) { return a.order - b.order; });
         return map[k];
       }).filter(function (r) { return r.owed > 0; });
     },
@@ -603,6 +641,26 @@
     },
 
     /* ---------- حسابات ---------- */
+    /* تحصيل من طرف: على بند معيّن، أو على الطرف كله من الأقدم للأحدث */
+    collectFrom: function (partyName, amount, accountId, date, itemName) {
+      var amt = U.num(amount);
+      if (amt <= 0) return { collected: 0, count: 0 };
+      var list = M.db.transactions.filter(function (t) {
+        if (!t.thirdParty || t.thirdParty.name !== partyName) return false;
+        if (itemName && t.partyItem !== itemName) return false;
+        return M.remainingOf(t) > 0;
+      }).sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : 1; });
+      var left = amt, count = 0;
+      list.forEach(function (t) {
+        if (left <= 0) return;
+        var take = Math.min(M.remainingOf(t), left);
+        if (take <= 0) return;
+        M.collect(t.id, take, accountId, date);
+        left -= take;
+        count++;
+      });
+      return { collected: amt - left, count: count };
+    },
     addAccount: function (a) {
       if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
       a.id = a.id || U.uid('acc');
@@ -678,10 +736,11 @@
       var c = {
         id: U.uid('cat'), name: name,
         kind: parent ? parent.kind : (kind || 'expense'),
-        color: parent ? parent.color : PALETTE[M.db.categories.length % PALETTE.length],
+        color: PALETTE[M.db.categories.length % PALETTE.length],
         parentId: parent ? parent.id : null,
         order: nextOrder(parent ? parent.id : null, parent ? parent.kind : (kind || 'expense'))
       };
+      if (parent) delete c.color;   /* لون البند هو لون رئيسيه */
       M.db.categories.push(c);
       M.persist();
       var sum = (parent ? parent.name + ' · ' : '') + c.name + ' (' + (c.kind === 'income' ? 'دخل' : 'مصروف') + ')';
@@ -700,7 +759,11 @@
         if (!nm) return null;
         c.name = nm;
       }
-      if (patch.color) c.color = patch.color;
+      if (patch.color && !c.parentId) {
+        c.color = patch.color;
+        /* كل بنود الصنف بتاخد نفس اللون — مفيش لون مخزّن للبند */
+        M.childrenOf(c.id).forEach(function (k) { delete k.color; });
+      }
       if (patch.parentId !== undefined) {
         var p = patch.parentId ? M.category(patch.parentId) : null;
         if (p && (p.parentId || p.id === id)) p = null;
@@ -791,6 +854,83 @@
       M.log('setup', 'أضاف طرف', name);
       M.op({ op: 'party_add', party: p, kind: 'setup', action: 'أضاف طرف', summary: name });
       return p;
+    },
+    /* ---------- بنود الطرف: إضافة/تعديل/حذف/ترتيب ---------- */
+    savePartyItems: function (party, action, summary) {
+      M.persist();
+      M.log('setup', action || 'عدّل بنود طرف', summary || party.name);
+      M.op({ op: 'party_delete', id: party.id, kind: 'setup', action: action, summary: summary });
+      M.op({ op: 'party_add', party: party, kind: 'setup', action: action, summary: summary });
+    },
+    addPartyItem: function (partyName, itemName) {
+      if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
+      var nm = String(itemName || '').trim();
+      if (!nm) return null;
+      var p = M.partyByName(partyName) || M.addParty(partyName);
+      if (!p) return null;
+      p.items = p.items || [];
+      if (p.items.some(function (it) { return it.name === nm; })) return p.items.filter(function (it) { return it.name === nm; })[0];
+      var max = -1;
+      p.items.forEach(function (it) { var o = Number(it.order); if (isFinite(o) && o > max) max = o; });
+      var item = { id: U.uid('pitem'), name: nm, order: max + 1 };
+      p.items.push(item);
+      M.savePartyItems(p, 'أضاف بند لطرف', p.name + ' · ' + nm);
+      return item;
+    },
+    renamePartyItem: function (partyName, itemId, newName) {
+      if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
+      var p = M.partyByName(partyName);
+      if (!p || !p.items) return null;
+      var it = p.items.filter(function (x) { return x.id === itemId; })[0];
+      if (!it) return null;
+      var nm = String(newName || '').trim();
+      if (!nm) return null;
+      var oldName = it.name;
+      it.name = nm;
+      /* الحركات اللي على البند القديم تتحول للاسم الجديد */
+      M.db.transactions.forEach(function (t) {
+        if (t.thirdParty && t.thirdParty.name === p.name && t.partyItem === oldName) {
+          t.partyItem = nm;
+          M.op({ op: 'txn_update', id: t.id, patch: { partyItem: nm }, kind: 'txn', action: 'عدّل بند', summary: nm });
+        }
+      });
+      M.savePartyItems(p, 'عدّل بند طرف', p.name + ' · ' + nm);
+      return it;
+    },
+    removePartyItem: function (partyName, itemId) {
+      if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
+      var p = M.partyByName(partyName);
+      if (!p || !p.items) return null;
+      var it = p.items.filter(function (x) { return x.id === itemId; })[0];
+      if (!it) return null;
+      p.items = p.items.filter(function (x) { return x.id !== itemId; });
+      var n = 0;
+      /* الحركات بتفضل زي ما هي — بترجع «بدون بند» */
+      M.db.transactions.forEach(function (t) {
+        if (t.thirdParty && t.thirdParty.name === p.name && t.partyItem === it.name) {
+          delete t.partyItem;
+          n++;
+          M.op({ op: 'txn_update', id: t.id, patch: { partyItem: null }, kind: 'txn', action: 'شال بند', summary: it.name });
+        }
+      });
+      M.savePartyItems(p, 'حذف بند طرف', p.name + ' · ' + it.name);
+      return { name: it.name, txns: n };
+    },
+    movePartyItem: function (partyName, itemId, dir) {
+      if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
+      var p = M.partyByName(partyName);
+      if (!p || !p.items) return false;
+      var list = M.partyItems(partyName);
+      var i = -1;
+      list.forEach(function (x, idx) { if (x.id === itemId) i = idx; });
+      var j = i + (dir < 0 ? -1 : 1);
+      if (i < 0 || j < 0 || j >= list.length) return false;
+      var moving = list[i];
+      list.splice(i, 1);
+      list.splice(j, 0, moving);
+      list.forEach(function (it, idx) { it.order = idx; });
+      M.savePartyItems(p, 'رتّب بنود طرف', p.name);
+      return true;
     },
     removeParty: function (id) {
       if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
@@ -928,6 +1068,16 @@
         while (used[next]) next++;
         c.order = next;
         used[next] = 1;
+      });
+    });
+    /* الترحيل: أي لون متخزن على بند بيتشال — البند بيلبس لون رئيسيه */
+    db.categories.forEach(function (c) { if (c.parentId) delete c.color; });
+    /* الأطراف: كل طرف ليه بنود، والحركات القديمة بتبقى «بدون بند» */
+    db.parties.forEach(function (p) {
+      p.items = Array.isArray(p.items) ? p.items : [];
+      p.items.forEach(function (it, i) {
+        if (!it.id) it.id = U.uid('pitem');
+        if (!isFinite(Number(it.order))) it.order = i;
       });
     });
     db.budgets = db.budgets || [];

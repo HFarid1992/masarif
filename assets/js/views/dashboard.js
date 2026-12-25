@@ -54,8 +54,44 @@
       if (pInc) kpis += VH.kpi({ label: 'دخل الشهر', value: s.income, icon: 'arrowDown', hint: deltaHtml(s.income, prev.income, false) });
       if (pExp) kpis += VH.kpi({ label: 'مصروف الشهر', value: s.expense, icon: 'arrowUp', cls: 'neg', hint: deltaHtml(s.expense, prev.expense, true) });
       if (pInc && pExp) kpis += VH.kpi({ label: 'الصافي', value: s.net, icon: 'chart', hint: s.net > 0 ? '<span style="color:var(--income)">وفرت الشهر ده</span>' : s.net < 0 ? '<span style="color:var(--expense)">مصروفك أكتر من دخلك</span>' : '<span class="muted">لسه مفيش حركات الشهر ده</span>' });
-      if (pAcc) kpis += VH.kpi({ label: 'الكاش في الخزنة', value: cashBal, icon: 'cash', cls: 'dark', hint: '<span>كل مصروف كاش بيتخصم منها أوتوماتيك</span>' });
       if (kpis) html += '<div class="grid kpis" style="margin-bottom:16px">' + kpis + '</div>';
+
+      /* إجمالي الكاش: كل الحسابات (خزنة + بنوك + محافظ) مع تفصيل جوه الكارت */
+      if (pAcc) {
+        var accs = M.db.accounts || [];
+        var balOf = function (a) { return M.accountBalance(a.id); };
+        var totalCash = accs.reduce(function (t2, a) { return t2 + balOf(a); }, 0);
+        var handCash = accs.filter(function (a) { return a.kind === 'cash'; }).reduce(function (t2, a) { return t2 + balOf(a); }, 0);
+        var cashOpen = !!window.__cashOpen;
+        html += '<div class="card cash-card" style="margin-bottom:16px"><div class="card-pad">' +
+          '<div class="row-between" style="gap:10px;align-items:flex-start">' +
+          '<div style="min-width:0">' +
+          '<div class="cash-lbl">إجمالي الكاش</div>' +
+          '<div class="cash-val">' + U.money(totalCash) + '</div>' +
+          '<div class="cash-sub">منهم ' + U.money(handCash, { bare: true }) + ' كاش في إيدك</div>' +
+          '</div>' +
+          (accs.length ? '<button type="button" class="cash-chev' + (cashOpen ? ' open' : '') + '" data-toggle-cash aria-expanded="' + (cashOpen ? 'true' : 'false') + '" aria-label="' + (cashOpen ? 'اقفل تفاصيل الحسابات' : 'اعرض تفاصيل الحسابات') + '">' + U.icon('down', 18) + '</button>' : '') +
+          '</div>' +
+          (accs.length
+            ? '<div id="cash-detail"' + (cashOpen ? '' : ' hidden') + '>' +
+                '<div class="cash-sep"></div>' +
+                accs.map(function (a) {
+                  var b = balOf(a);
+                  return '<div class="row-between cash-row">' +
+                    '<span class="row" style="gap:8px;min-width:0"><span class="cash-dot" style="background:' + (a.color || '#8b9a95') + '"></span>' +
+                    '<span class="cash-name">' + U.esc(a.name) + '</span></span>' +
+                    '<b class="cash-amt' + (b < 0 ? ' neg' : '') + '">' + U.money(b) + '</b></div>';
+                }).join('') +
+                '<div class="cash-more" id="cash-more" hidden>في حسابات تحت — اسحب جوه الكارت</div>' +
+                '<div class="cash-note">الحساب اللي تحت الصفر بيظهر بالأحمر وبيتخصم من الإجمالي</div>' +
+              '</div>'
+            : VH.empty({
+                icon: 'wallet', title: 'مفيش حسابات لسه',
+                text: 'ضيف خزنة الكاش أو حساب بنك وحدد رصيده الافتتاحي — وهنا هتشوف إجمالي كل فلوسك في مكان واحد.',
+                action: VH.can('add_txn') ? '<button class="btn btn-sm btn-primary" data-add-cash>ضيف خزنة الكاش</button>' : ''
+              })) +
+          '</div></div>';
+      }
 
       /* الرسوم */
       var donutCard = '', barsCard = '';
@@ -159,10 +195,22 @@
         var recv = M.receivables();
         side += '<div class="card">' + VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها') +
           '<div class="list">' + (recv.length ? recv.map(function (r) {
+            var open = !!(window.__openParty && window.__openParty[r.name]);
+            var rows = (r.byItem || []);
             return '<div class="list-row" style="padding:11px 20px"><div class="list-ico info">' + VH.initial(r.name) + '</div>' +
               '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
               '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) + '</div></div>' +
-              '<div class="list-amt t-info">' + U.money(r.remaining) + '</div></div>';
+              '<div class="row" style="gap:6px;align-items:center">' +
+              '<div class="list-amt t-info">' + U.money(r.remaining) + '</div>' +
+              (rows.length ? '<button type="button" class="chev' + (open ? ' open' : '') + '" data-toggle-party="' + U.esc(r.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="بنود ' + U.esc(r.name) + '">' + U.icon('down', 14) + '</button>' : '') +
+              '</div></div>' +
+              (open ? '<div style="padding:0 20px 10px 20px">' + rows.map(function (it) {
+                return '<div class="row-between" style="gap:10px;padding:3px 0;font-size:12.5px">' +
+                  '<span class="muted">' + U.esc(it.name || 'بدون بند') + '</span>' +
+                  '<b class="' + (it.remaining > 0 ? '' : 'muted') + '">' + U.money(it.remaining) + '</b></div>';
+              }).join('') +
+              (VH.can('add_txn') && VH.can('edit_txn') ? '<div class="row" style="gap:6px;margin-top:6px"><button class="btn btn-sm btn-ghost" data-collect-party="' + U.esc(r.name) + '">تحصيل من ' + U.esc(r.name) + '</button></div>' : '') +
+              '</div>' : '');
           }).join('') : VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>';
       }
 
@@ -174,6 +222,35 @@
     },
 
     mount: function (root) {
+      function cashOverflow() {
+        var det = root.querySelector('#cash-detail');
+        var more = root.querySelector('#cash-more');
+        if (!det || !more) return;
+        var over = !det.hidden && det.scrollHeight > det.clientHeight + 4;
+        more.hidden = !over;
+      }
+      U.on(root, 'click', '[data-toggle-party]', function (e, el) {
+        var name = el.getAttribute('data-toggle-party');
+        window.__openParty = window.__openParty || {};
+        window.__openParty[name] = !window.__openParty[name];
+        App.render();
+      });
+      U.on(root, 'click', '[data-collect-party]', function (e, el) {
+        if (window.VH && VH.collectParty) VH.collectParty(el.getAttribute('data-collect-party'));
+      });
+
+      var cashBtn = root.querySelector('[data-toggle-cash]');
+      if (cashBtn) cashBtn.onclick = function () {
+        window.__cashOpen = !window.__cashOpen;
+        var det = root.querySelector('#cash-detail');
+        if (det) det.hidden = !window.__cashOpen;
+        cashBtn.classList.toggle('open', window.__cashOpen);
+        cashBtn.setAttribute('aria-expanded', window.__cashOpen ? 'true' : 'false');
+        cashBtn.title = window.__cashOpen ? 'اقفل التفاصيل' : 'اعرض الحسابات';
+        cashOverflow();
+      };
+      cashOverflow();
+
       U.on(root, 'click', '[data-goto]', function (e, el) { App.go(el.getAttribute('data-goto')); });
     }
   };

@@ -54,7 +54,7 @@
       var canDel = VH.can('delete_txn');
       if (opts.noActions) { canEdit = false; canDel = false; }
       var cat = M.category(t.categoryId);
-      var color = cat ? cat.color : '#8b9a95';
+      var color = cat ? M.catColor(cat) : '#8b9a95';
       var title = t.note || (cat ? cat.name : TYPE_LABEL[t.type]);
       var sub = [];
       if (cat) sub.push(cat.name);
@@ -130,6 +130,46 @@
         '</div></div>';
     },
 
+    /* تحصيل من طرف: على بند معيّن أو على الطرف كله (الأقدم أولاً) */
+    collectParty: function (partyName) {
+      var rec = (M.receivables() || []).filter(function (r) { return r.name === partyName; })[0];
+      if (!rec || rec.remaining <= 0) { U.toast('مفيش مستحق على ' + partyName, 'err'); return; }
+      if (!VH.hasAccounts()) { U.toast('مفيش حسابات لسه — ضيف خزنة الكاش الأول.', 'err'); return; }
+      var items = (rec.byItem || []).filter(function (x) { return x.remaining > 0; });
+      var cash = M.cashAccount();
+      U.modal({
+        title: 'تحصيل من ' + partyName,
+        body: '<form id="pc-form" class="form-grid">' +
+          '<div class="field span2"><div class="row-between" style="background:var(--surface-2);padding:10px 14px;border-radius:12px"><span class="small muted">الباقي عليه</span><b class="t-info">' + U.money(rec.remaining) + '</b></div></div>' +
+          (items.length > 1 ? '<div class="field span2"><label for="pc-item">تحصيل على إيه</label><select id="pc-item" class="select">' +
+            '<option value="">الطرف كله — الأقدم الأول</option>' +
+            items.map(function (it) { return '<option value="' + U.esc(it.name) + '">' + U.esc(it.name || 'بدون بند') + ' — باقي ' + U.money(it.remaining) + '</option>'; }).join('') +
+            '</select></div>' : '') +
+          '<div class="field"><label for="pc-amount">المبلغ المحصّل</label><input id="pc-amount" class="input" type="number" step="any" min="0" value="' + rec.remaining + '"></div>' +
+          '<div class="field"><label for="pc-date">التاريخ</label><input id="pc-date" class="input" type="date" value="' + U.todayISO() + '"></div>' +
+          '<div class="field span2"><label for="pc-acc">الفلوس راحت فين</label><select id="pc-acc" class="select">' + VH.accountOptions(cash ? cash.id : '') + '</select></div>' +
+          '</form>',
+        footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="pc-form">تحصيل</button>',
+        onMount: function (m, close) {
+          var itemSel = m.querySelector('#pc-item');
+          var amt = m.querySelector('#pc-amount');
+          if (itemSel) itemSel.onchange = function () {
+            var row = (rec.byItem || []).filter(function (x) { return x.name === itemSel.value; })[0];
+            amt.value = row ? row.remaining : rec.remaining;
+          };
+          m.querySelector('#pc-form').onsubmit = function (e) {
+            e.preventDefault();
+            var v = U.num(amt.value);
+            if (v <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
+            var r = M.collectFrom(partyName, v, m.querySelector('#pc-acc').value, m.querySelector('#pc-date').value, itemSel ? itemSel.value : '');
+            close();
+            U.toast(r.collected ? 'اتحصّل ' + U.money(r.collected) : 'مفيش حاجة اتحصّلت', r.collected ? 'ok' : 'err');
+            App.render();
+          };
+        }
+      });
+    },
+
     /* نافذة الرصيد الافتتاحي — بتتفتح لوحدها بعد رجوع الافتراضيات، أو من كارت الخزنة */
     askOpening: function (accId) {
       var a = M.account(accId);
@@ -156,6 +196,47 @@
           };
         }
       });
+    },
+
+    /* أنواع الحسابات اللي فيها حاجة فعلاً — للاختيار على خطوتين */
+    payTypes: function () {
+      var out = [];
+      var accs = M.db.accounts || [];
+      if (accs.some(function (a) { return a.kind === 'cash'; })) out.push({ key: 'cash', label: 'الخزنة' });
+      if (accs.some(function (a) { return a.kind !== 'cash'; })) out.push({ key: 'bank', label: 'حسابات ومحافظ' });
+      if ((M.db.cards || []).length) out.push({ key: 'card', label: 'كروت' });
+      return out;
+    },
+    /* نوع أي قيمة مختارة: acc:<id> / card:<id> / <id> */
+    payTypeOf: function (value) {
+      if (!value) return '';
+      var isCard = String(value).indexOf('card:') === 0;
+      var id = String(value).replace(/^(acc|card):/, '');
+      if (isCard || M.card(id)) return 'card';
+      var a = M.account(id);
+      return a && a.kind === 'cash' ? 'cash' : 'bank';
+    },
+    /* خيارات نوع واحد بس — والقيمة زي ما هي (acc:/card: أو id خام) */
+    payOptionsOf: function (type, selected, raw) {
+      var out = '';
+      var val = function (prefix, id) { return raw ? id : prefix + id; };
+      var hint = { cash: 'خزنة', bank: 'حساب', card: 'كارت' };
+      if (type === 'cash' || type === 'bank') {
+        (M.db.accounts || []).forEach(function (a) {
+          var kind = a.kind === 'cash' ? 'cash' : 'bank';
+          if (kind !== type) return;
+          var v = val('acc:', a.id);
+          var sel = (selected === v || selected === a.id) ? ' selected' : '';
+          out += '<option value="' + v + '"' + sel + '>' + U.esc(a.name) + ' · ' + (a.kind === 'cash' ? hint.cash : (a.kind === 'wallet' ? 'محفظة' : hint.bank)) + ' — ' + U.money(M.accountBalance(a.id)) + '</option>';
+        });
+      } else if (type === 'card') {
+        (M.db.cards || []).forEach(function (c) {
+          var v = val('card:', c.id);
+          var sel = (selected === v || selected === c.id) ? ' selected' : '';
+          out += '<option value="' + v + '"' + sel + '>' + U.esc(c.name) + ' · كارت — مستخدم ' + U.money(M.cardUsed(c.id)) + '</option>';
+        });
+      }
+      return out;
     },
 
     payOptions: function (selected) {

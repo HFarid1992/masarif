@@ -34,6 +34,23 @@
     });
     return out;
   }
+  function loanItemOptions(partyName, selected) {
+    var items = M.partyItems(partyName);
+    if (!items.length) return '';
+    var out = '<option value=""' + (!selected ? ' selected' : '') + '>بدون بند</option>';
+    items.forEach(function (it) {
+      out += '<option value="' + U.esc(it.name) + '"' + (selected === it.name ? ' selected' : '') + '>' + U.esc(it.name) + '</option>';
+    });
+    return out;
+  }
+  function loanItemField(partyName, selected) {
+    var opts = loanItemOptions(partyName, selected);
+    return '<div class="field" id="loan-item-wrap"' + (opts ? '' : ' hidden') + '><label for="f-loan-item">البند</label>' +
+      '<div class="row" style="gap:6px"><select id="f-loan-item" class="select grow">' + (opts || '<option value="">بدون بند</option>') + '</select>' +
+      '<button type="button" class="btn btn-sm btn-ghost" data-new-loan-item>＋ بند جديد</button></div>' +
+      '<div class="field" id="new-loan-item-wrap" style="margin-top:8px" hidden><input id="f-new-loan-item" class="input" placeholder="مثال: سلفة يناير">' +
+      '<div class="hint">هيتضاف لبنود الشخص ده ويتحفظ مع السلفة.</div></div></div>';
+  }
   function catItemField(mainId, selected) {
     var opts = itemOptions(mainId, selected);
     return '<div class="field" id="f-cat-item-wrap"' + (opts ? '' : ' hidden') + '><label for="f-cat-item">البند</label>' +
@@ -68,9 +85,17 @@
   }
 
   function amountField(d) {
+    var manual = !!d.manualAmount;
     return '<div class="field span2"><div class="total-box"><span class="lbl">الإجمالي</span>' +
-      '<input id="f-amount" class="input-lg" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + (d.amount === '' ? '' : d.amount) + '" style="border:0;background:transparent;text-align:left;padding:0;height:auto;color:var(--brand-dark);font-weight:700;width:55%">' +
-      '</div><div class="inline-note">الكمية × السعر بيتحسبوا لوحدهم، وتقدر تعدّل الإجمالي على طول.</div></div>';
+      '<input id="f-amount" class="input-lg" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + (d.amount === '' ? '' : d.amount) + '"' + (manual ? '' : ' readonly') + ' style="border:0;background:transparent;text-align:left;padding:0;height:auto;color:var(--brand-dark);font-weight:700;width:50%">' +
+      '<button type="button" class="btn btn-sm btn-ghost" data-unlock-amount title="عدّل الإجمالي يدويًا"' + (manual ? ' hidden' : '') + '>' + U.icon('edit', 14) + ' تعديل</button>' +
+      '</div>' +
+      '<div class="row-between wrap" style="gap:6px;margin-top:6px">' +
+      '<div class="inline-note" id="amount-note">' + (manual
+        ? '<b>مُعدّل يدويًا</b> — مش حاصل ضرب الكمية × السعر'
+        : 'الكمية × السعر بيتحسبوا لوحدهم. لو المدفوع مختلف (خصم أو تقريب)، اضغط «تعديل».') + '</div>' +
+      (manual ? '<button type="button" class="link-btn" data-reset-amount>رجّع المحسوب</button>' : '') +
+      '</div></div>';
   }
 
   function renderForm(d) {
@@ -116,7 +141,10 @@
             title: d.type === 'income' ? 'مفيش حساب تستلم فيه الفلوس' : 'مفيش حساب تدفع منه',
             sub: 'ضيف خزنة الكاش بزرار واحد، وبعدها تسجل الحركة على طول من غير ما تسيب الصفحة.'
           }) + '</div>'
-        : '<div class="field span2"><label for="f-pay">' + (d.type === 'income' ? 'استلمت الفلوس في' : 'طريقة الدفع') + '</label><select id="f-pay" class="select">' + VH.payOptions(d.pay) + '</select><div class="inline-note" id="pay-note"></div></div>';
+        : '<div class="field"><label for="f-pay-type">' + (d.type === 'income' ? 'استلمت الفلوس في' : 'طريقة الدفع') + '</label><select id="f-pay-type" class="select">' + VH.payTypes().map(function (t) {
+            return '<option value="' + t.key + '"' + (VH.payTypeOf(d.pay) === t.key ? ' selected' : '') + '>' + t.label + '</option>';
+          }).join('') + '</select></div>' +
+          '<div class="field"><label for="f-pay">الحساب</label><select id="f-pay" class="select">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select><div class="inline-note" id="pay-note"></div></div>';
       if (d.type === 'expense') {
         h += '<div class="field span2" style="padding:12px 14px;background:var(--surface-2);border-radius:12px;border:1px solid var(--line)">' +
           '<label class="switch"><input type="checkbox" id="f-3p"' + (d.third ? ' checked' : '') + '><span class="track"></span><span class="sw-lbl">الحركة دي مستحق عند طرف تالت (مش مصروفك الشخصي)</span></label>' +
@@ -131,6 +159,7 @@
 
     if (d.type === 'loan') {
       h += '<div class="field"><label for="f-3p-name">سلفت لمين</label><select id="f-3p-name" class="select">' + partyOptions(d.thirdName) + '</select></div>';
+      h += loanItemField(d.thirdName, d.partyItem);
       h += '<div class="field"><label for="f-amount">المبلغ</label><input id="f-amount" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
       h += '<div class="field span2" id="newparty-wrap"' + (d.thirdName === '__new' ? '' : ' hidden') + '><label for="f-3p-new">اسم الشخص الجديد</label><input id="f-3p-new" class="input" placeholder="مثال: محمود" value="' + U.esc(d.thirdNew) + '"><div class="hint">هيتحفظ في قائمة الأطراف وتختاره بعد كده على طول.</div></div>';
       h += noAcc
@@ -263,6 +292,8 @@
         if (g('#f-3p-new') !== undefined) d.thirdNew = g('#f-3p-new');
         if (g('#f-3p-owed') !== undefined) d.thirdOwed = g('#f-3p-owed');
         if (g('#f-collect') !== undefined) d.collectRef = g('#f-collect');
+        if (g('#f-loan-item') !== undefined) d.partyItem = g('#f-loan-item');
+        if (g('#f-new-loan-item') !== undefined) d.newLoanItem = g('#f-new-loan-item');
       }
 
       function payNote() {
@@ -281,6 +312,19 @@
         }
       }
 
+      /* بنود الشخص في السلفة — بتتحدّث في مكانها */
+      function refreshLoanItem() {
+        var wrap = form.querySelector('#loan-item-wrap');
+        if (!wrap) return;
+        var opts = loanItemOptions(d.thirdName, '');
+        var sel = wrap.querySelector('#f-loan-item');
+        if (sel) sel.innerHTML = opts || '<option value="">بدون بند</option>';
+        wrap.hidden = false;   /* الخانة بتفضل ظاهرة عشان «＋ بند جديد» متختفيش */
+        var addWrap = form.querySelector('#new-loan-item-wrap');
+        if (addWrap) addWrap.hidden = true;
+        d.partyItem = '';
+      }
+
       /* خانة البند بتتحدّث في نفس مكانها — من غير إعادة رسم الصفحة ولا قفزة لفوق */
       function refreshItemField() {
         var wrap = form.querySelector('#f-cat-item-wrap');
@@ -291,14 +335,70 @@
         wrap.hidden = !opts;
       }
 
+      /* الإجمالي: محسوب ومقفول، و«تعديل» بيفتحه، وأي تغيير في الكمية/السعر بيرجّعه محسوب */
+      function setAmountMode(manual) {
+        d.manualAmount = !!manual;
+        var amtEl = form.querySelector('#f-amount');
+        var unlock = form.querySelector('[data-unlock-amount]');
+        var note = form.querySelector('#amount-note');
+        var reset = form.querySelector('[data-reset-amount]');
+        if (amtEl) { amtEl.readOnly = !manual; }
+        if (unlock) unlock.hidden = !!manual;
+        if (note) {
+          note.innerHTML = manual
+            ? '<b>مُعدّل يدويًا</b> — مش حاصل ضرب الكمية × السعر'
+            : 'الكمية × السعر بيتحسبوا لوحدهم. لو المدفوع مختلف (خصم أو تقريب)، اضغط «تعديل».';
+        }
+        if (manual && !reset) {
+          var wrap = note && note.parentNode;
+          if (wrap) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'link-btn';
+            b.setAttribute('data-reset-amount', '');
+            b.textContent = 'رجّع المحسوب';
+            wrap.appendChild(b);
+          }
+        } else if (!manual && reset) {
+          reset.remove();
+        }
+      }
+
       function recalc() {
         var q = U.num((form.querySelector('#f-qty') || {}).value);
         var p = (form.querySelector('#f-price') || {}).value;
         var amtEl = form.querySelector('#f-amount');
         if (!amtEl) return;
+        /* أي تغيير في الكمية أو السعر بيلغي التعديل اليدوي */
+        if (d.manualAmount) setAmountMode(false);
         if (p !== '' && p != null) amtEl.value = Math.round(q * U.num(p) * 100) / 100;
+        if (d.manualAmount === false) d.amount = amtEl.value;
         payNote();
       }
+
+      U.on(form, 'click', '[data-unlock-amount]', function (e, el) {
+        e.preventDefault();
+        setAmountMode(true);
+        var amtEl = form.querySelector('#f-amount');
+        if (amtEl) { amtEl.focus(); if (amtEl.select) amtEl.select(); }
+      });
+      U.on(form, 'click', '[data-reset-amount]', function (e, el) {
+        e.preventDefault();
+        setAmountMode(false);
+        recalc();
+        var amtEl = form.querySelector('#f-amount');
+        if (amtEl) amtEl.value = Math.round(U.num((form.querySelector('#f-qty') || {}).value) * U.num((form.querySelector('#f-price') || {}).value) * 100) / 100;
+        d.amount = (form.querySelector('#f-amount') || {}).value || '';
+        payNote();
+      });
+
+      U.on(form, 'click', '[data-new-loan-item]', function (e, el) {
+        e.preventDefault();
+        var w = form.querySelector('#new-loan-item-wrap');
+        if (!w) return;
+        w.hidden = !w.hidden;
+        if (!w.hidden) { var inp = form.querySelector('#f-new-loan-item'); if (inp) inp.focus(); }
+      });
 
       U.on(form, 'click', '.seg', function (e, el) {
         capture();
@@ -318,6 +418,7 @@
       });
 
       form.addEventListener('change', function (e) {
+        capture();
         if (e.target.id === 'f-cat') {
           d.catMain = e.target.value;
           d.catItem = '';
@@ -333,10 +434,21 @@
           d.catItem = e.target.value;
           d.catId = d.catItem || d.catMain || '';
         }
+        if (e.target.id === 'f-pay-type') {
+          var tp = e.target.value;
+          var psel = form.querySelector('#f-pay');
+          if (psel) {
+            psel.innerHTML = VH.payOptionsOf(tp, '');
+            d.pay = psel.value || '';
+          }
+          payNote();
+        }
         if (e.target.id === 'f-pay') payNote();
+        if (e.target.id === 'f-loan-item') { d.partyItem = e.target.value; }
         if (e.target.id === 'f-3p-name') {
           var npw = form.querySelector('#newparty-wrap');
           if (npw) npw.hidden = e.target.value !== '__new';
+          refreshLoanItem();
           if (e.target.value === '__new') {
             var ni = form.querySelector('#f-3p-new');
             if (ni) setTimeout(function () { ni.focus(); }, 30);
@@ -438,11 +550,18 @@
       }
       if (!ln) { U.toast('اختار الشخص أو ضيف واحد جديد', 'err'); return; }
       if (!d.from) { U.toast('اختار طلعت منين', 'err'); return; }
+      var loanItem = (d.partyItem || '').trim();
+      var newItem = (d.newLoanItem || '').trim();
+      if (newItem) {
+        var made = M.addPartyItem(ln, newItem);
+        loanItem = made ? made.name : newItem;
+      }
       t = {
         type: 'loan', date: date, amount: amount, accountId: d.from, payKind: 'account',
         note: (d.note || '').trim() || 'سلفة لـ ' + ln,
         thirdParty: { name: ln, owed: 0, collected: 0 }
       };
+      if (loanItem) t.partyItem = loanItem;
     } else if (d.type === 'transfer') {
       if (amount <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
       if (!d.from || !d.to) { U.toast('اختار الحسابين', 'err'); return; }
@@ -528,16 +647,31 @@
         '<div class="pill-tabs">' + chips.map(function (c) {
           return '<button class="chip ' + (f.type === c[0] ? 'active' : '') + '" data-ftype="' + c[0] + '">' + c[1] + '</button>';
         }).join('') + '</div>' +
-        '<select class="select" id="f-src" style="min-width:150px">' +
-        '<option value="all">كل الحسابات والكروت</option>' +
-        '<option value="cash"' + (f.src === 'cash' ? ' selected' : '') + '>الخزنة</option>' +
-        M.db.accounts.filter(function (a) { return a.kind !== 'cash'; }).map(function (a) {
-          return '<option value="acc:' + a.id + '"' + (f.src === 'acc:' + a.id ? ' selected' : '') + '>' + U.esc(a.name) + '</option>';
-        }).join('') +
-        M.db.cards.map(function (c) {
-          return '<option value="card:' + c.id + '"' + (f.src === 'card:' + c.id ? ' selected' : '') + '>' + U.esc(c.name) + '</option>';
-        }).join('') +
+        '<select class="select" id="f-src-type" style="min-width:140px">' +
+        '<option value="all"' + (f.srcType === 'all' || !f.srcType ? ' selected' : '') + '>كل الأنواع</option>' +
+        (M.db.accounts.some(function (a) { return a.kind === 'cash'; }) ? '<option value="cash"' + (f.srcType === 'cash' ? ' selected' : '') + '>الخزنة</option>' : '') +
+        (M.db.accounts.some(function (a) { return a.kind !== 'cash'; }) ? '<option value="bank"' + (f.srcType === 'bank' ? ' selected' : '') + '>حسابات ومحافظ</option>' : '') +
+        (M.db.cards.length ? '<option value="card"' + (f.srcType === 'card' ? ' selected' : '') + '>كروت</option>' : '') +
         '</select>' +
+        '<select class="select" id="f-src" style="min-width:150px">' + (function () {
+          var t = f.srcType || 'all', out = '<option value="all">الكل</option>';
+          if (t === 'all' || t === 'cash') {
+            M.db.accounts.filter(function (a) { return a.kind === 'cash'; }).forEach(function (a) {
+              out += '<option value="cash"' + (f.src === 'cash' ? ' selected' : '') + '>' + U.esc(a.name) + ' · خزنة</option>';
+            });
+          }
+          if (t === 'all' || t === 'bank') {
+            M.db.accounts.filter(function (a) { return a.kind !== 'cash'; }).forEach(function (a) {
+              out += '<option value="acc:' + a.id + '"' + (f.src === 'acc:' + a.id ? ' selected' : '') + '>' + U.esc(a.name) + ' · ' + (a.kind === 'wallet' ? 'محفظة' : 'حساب') + '</option>';
+            });
+          }
+          if (t === 'all' || t === 'card') {
+            M.db.cards.forEach(function (c) {
+              out += '<option value="card:' + c.id + '"' + (f.src === 'card:' + c.id ? ' selected' : '') + '>' + U.esc(c.name) + ' · كارت</option>';
+            });
+          }
+          return out;
+        })() + '</select>' +
         '<div class="search"><span>' + U.icon('search', 16) + '</span><input class="input" id="f-q" placeholder="دوّر على بيان أو صنف…" value="' + U.esc(f.q) + '"></div>' +
         '<label class="switch" style="white-space:nowrap"><input type="checkbox" id="f-allmonths"' + (f.allMonths ? ' checked' : '') + '><span class="track"></span><span class="sw-lbl">كل الشهور</span></label>' +
         '</div>' +
@@ -560,6 +694,12 @@
         f.type = el.getAttribute('data-ftype');
         App.render();
       });
+      var srcType = root.querySelector('#f-src-type');
+      if (srcType) srcType.onchange = function () {
+        f.srcType = srcType.value;
+        f.src = 'all';
+        App.render();
+      };
       var src = root.querySelector('#f-src');
       if (src) src.onchange = function () { f.src = src.value; App.render(); };
       var allm = root.querySelector('#f-allmonths');

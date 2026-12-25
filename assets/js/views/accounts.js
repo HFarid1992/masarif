@@ -340,8 +340,14 @@
         '<button type="button" class="seg active" data-tr="transfer">تحويل بين حسابين</button>' +
         '<button type="button" class="seg" data-tr="cardpay">سداد كارت</button>' +
         '</div></div>' +
-        '<div class="field"><label>من حساب</label><select class="select" name="from" id="tr-from">' + VH.accountOptions(accs[0] ? accs[0].id : '') + '</select></div>' +
-        '<div class="field" id="tr-to-wrap"><label>إلى حساب</label><select class="select" name="to" id="tr-to">' + VH.accountOptions(accs[1] ? accs[1].id : (accs[0] ? accs[0].id : '')) + '</select></div>' +
+        '<div class="field"><label for="tr-from-type">من نوع</label><select class="select" id="tr-from-type">' + VH.payTypes().filter(function (t) { return t.key !== 'card'; }).map(function (t) {
+          return '<option value="' + t.key + '"' + (VH.payTypeOf(accs[0] ? accs[0].id : '') === t.key ? ' selected' : '') + '>' + t.label + '</option>';
+        }).join('') + '</select></div>' +
+        '<div class="field"><label>من حساب</label><select class="select" name="from" id="tr-from">' + VH.payOptionsOf(VH.payTypeOf(accs[0] ? accs[0].id : ''), accs[0] ? accs[0].id : '', true) + '</select></div>' +
+        '<div class="field" id="tr-to-type-wrap"><label for="tr-to-type">إلى نوع</label><select class="select" id="tr-to-type">' + VH.payTypes().filter(function (t) { return t.key !== 'card'; }).map(function (t) {
+          return '<option value="' + t.key + '"' + (VH.payTypeOf(accs[1] ? accs[1].id : '') === t.key ? ' selected' : '') + '>' + t.label + '</option>';
+        }).join('') + '</select></div>' +
+        '<div class="field" id="tr-to-wrap"><label>إلى حساب</label><select class="select" name="to" id="tr-to">' + VH.payOptionsOf(VH.payTypeOf(accs[1] ? accs[1].id : ''), accs[1] ? accs[1].id : '', true) + '</select></div>' +
         '<div class="field"><label>المبلغ</label><input class="input" name="amount" type="number" step="any" min="0" placeholder="0"></div>' +
         '<div class="field"><label>التاريخ</label><input class="input" name="date" type="date" value="' + U.todayISO() + '"></div>' +
         '<div class="field span2"><label>ملاحظة</label><input class="input" name="note" placeholder="اختياري"></div>' +
@@ -361,12 +367,28 @@
       var mode = 'transfer';
       var toWrap = form.querySelector('#tr-to-wrap');
 
+      var fromType = form.querySelector('#tr-from-type');
+      var toType = form.querySelector('#tr-to-type');
+      var toTypeWrap = form.querySelector('#tr-to-type-wrap');
+      var fromSel = form.querySelector('#tr-from');
+
+      if (fromType) fromType.onchange = function () {
+        fromSel.innerHTML = VH.payOptionsOf(fromType.value, '', true);
+      };
+      if (toType) toType.onchange = function () {
+        var tsel = form.querySelector('#tr-to');
+        if (tsel) tsel.innerHTML = VH.payOptionsOf(toType.value, '', true);
+      };
+
       function renderTo() {
         if (mode === 'transfer') {
-          toWrap.innerHTML = '<label>إلى حساب</label><select class="select" name="to" id="tr-to">' + VH.accountOptions(M.db.accounts[1] ? M.db.accounts[1].id : '') + '</select>';
+          if (toTypeWrap) toTypeWrap.hidden = false;
+          toWrap.innerHTML = '<label>إلى حساب</label><select class="select" name="to" id="tr-to">' + VH.payOptionsOf(toType ? toType.value : 'bank', M.db.accounts[1] ? M.db.accounts[1].id : '', true) + '</select>';
         } else if (!M.db.cards.length) {
+          if (toTypeWrap) toTypeWrap.hidden = true;
           toWrap.innerHTML = '<label>الكارت</label><div class="inline-note">مفيش كروت مسجلة — ضيف كارت من صفحة الكروت الأول.</div>';
         } else {
+          if (toTypeWrap) toTypeWrap.hidden = true;
           toWrap.innerHTML = '<label>الكارت</label><select class="select" name="to" id="tr-to">' + M.db.cards.map(function (c) {
             return '<option value="' + c.id + '">' + U.esc(c.name) + ' — مستخدم ' + U.money(M.cardUsed(c.id)) + '</option>';
           }).join('') + '</select>';

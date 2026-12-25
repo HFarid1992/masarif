@@ -12,6 +12,7 @@
     { id: 'transactions', label: 'الحركات', icon: 'list' },
     { id: 'accounts', label: 'الحسابات', icon: 'wallet' },
     { id: 'cards', label: 'الكروت', icon: 'card' },
+    { id: 'cats', label: 'الأصناف والأطراف', icon: 'grid' },
     { id: 'transfers', label: 'التحويلات', icon: 'transfer' },
     { id: 'budget', label: 'الميزانية', icon: 'target' },
     { id: 'reports', label: 'التقارير', icon: 'chart' },
@@ -43,8 +44,19 @@
         case 'budget': return p.budgets;
         case 'reports': return p.reports;
         case 'log': return p.log;
+        case 'cats': return true;   /* الأصناف والأطراف: العرض للكل والتعديل حسب الصلاحية */
         default: return true;
       }
+    },
+
+    /* رقم النسخة من مصدر واحد (assets/js/version.js) — البناء هو اللي بيكتبه */
+    version: function () {
+      var v = window.APP_VERSION || {};
+      return v.version ? 'v' + v.version : '';
+    },
+    versionInfo: function () {
+      var v = window.APP_VERSION || {};
+      return { version: v.version || '', released: v.released || '' };
     },
 
     nav: function () {
@@ -259,7 +271,8 @@
         }).join('') + '</div>' +
         App.userChip() +
         '<div class="sync-badge"><span class="dot ' + (M.adapter && M.adapter.kind === 'supabase' ? 'ok' : 'warn') + '"></span>' +
-        '<span id="sync-text">' + (M.adapter && M.adapter.kind === 'supabase' ? 'متزامن بين أجهزتك' : 'محفوظ على الجهاز') + '</span></div>';
+        '<span id="sync-text">' + (M.adapter && M.adapter.kind === 'supabase' ? 'متزامن بين أجهزتك' : 'محفوظ على الجهاز') + '</span></div>' +
+        '<div class="sb-version">' + U.esc(App.version()) + '</div>';
 
       if (!sb._bound) {
         sb._bound = true;
@@ -339,7 +352,8 @@
             '<span class="list-ico" style="background:var(--brand-soft);color:var(--brand)">' + U.icon(n.icon, 17) + '</span>' +
             '<span class="list-main"><span class="list-t">' + n.label + '</span></span>' +
             '<span class="muted">' + U.icon('chevronLeft', 16) + '</span></button>';
-        }).join('') + '</div>',
+        }).join('') + '</div>' +
+          '<div class="more-version">' + U.esc(App.version()) + '</div>',
         onMount: function (m, close) {
           m.querySelectorAll('[data-more]').forEach(function (b) {
             b.onclick = function () { close(); App.go(b.getAttribute('data-more')); };
@@ -364,7 +378,8 @@
         thirdOwed: t.thirdParty ? t.thirdParty.owed : '',
         from: t.accountId || '',
         to: t.toAccountId || t.toCardId || '',
-        collectRef: t.refTxnId || ''
+        collectRef: t.refTxnId || '',
+        partyItem: t.partyItem || '', newLoanItem: ''
       };
       App.go('add');
     },
