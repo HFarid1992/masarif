@@ -69,11 +69,10 @@
       if (pAcc && accs.length) kpis +=
         '<div class="kpi cash kpi-cash">' +
           '<div class="cash-top">' +
+            '<span class="kpi-lbl">إجمالي الكاش</span>' +
             '<span class="cash-tools">' +
-              '<span class="cash-ico">' + U.icon('chart', 16) + '</span>' +
               '<button type="button" class="cash-chev" data-cash-pop aria-haspopup="dialog" aria-expanded="false" aria-label="تفاصيل الأرصدة" title="تفاصيل الأرصدة">' + U.icon('down', 14) + '</button>' +
             '</span>' +
-            '<span class="kpi-lbl">إجمالي الكاش</span>' +
           '</div>' +
           '<div class="kpi-val' + (totalCash < 0 ? ' neg' : '') + '">' + U.money(totalCash) + '</div>' +
           '<div class="cash-sub2">منهم ' + U.money(handCash, { bare: true }) + ' كاش في إيدك</div>' +
