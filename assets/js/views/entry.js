@@ -663,12 +663,12 @@
           }
           if (t === 'all' || t === 'bank' || t === 'wallet') {
             M.db.accounts.filter(function (a) { return a.kind !== 'cash' && (t === 'all' || a.kind === t); }).forEach(function (a) {
-              out += '<option value="acc:' + a.id + '"' + (f.src === 'acc:' + a.id ? ' selected' : '') + '>' + U.esc(a.name) + ' · ' + (a.kind === 'wallet' ? 'محفظة' : 'حساب') + '</option>';
+              out += '<option value="acc:' + a.id + '"' + (f.src === 'acc:' + a.id ? ' selected' : '') + '>' + U.esc(a.name) + (a.last4 ? ' ••' + U.esc(a.last4) : '') + '</option>';
             });
           }
           if (t === 'all' || t === 'card') {
             M.db.cards.forEach(function (c) {
-              out += '<option value="card:' + c.id + '"' + (f.src === 'card:' + c.id ? ' selected' : '') + '>' + U.esc(c.name) + ' · كارت</option>';
+              out += '<option value="card:' + c.id + '"' + (f.src === 'card:' + c.id ? ' selected' : '') + '>' + U.esc(c.name) + (c.last4 ? ' ••' + U.esc(c.last4) : '') + '</option>';
             });
           }
           return out;

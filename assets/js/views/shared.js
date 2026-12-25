@@ -284,13 +284,13 @@
           if (kind !== type) return;
           var v = val('acc:', a.id);
           var sel = (selected === v || selected === a.id) ? ' selected' : '';
-          out += '<option value="' + v + '"' + sel + '>' + U.esc(a.name) + ' · ' + (a.kind === 'cash' ? hint.cash : (a.kind === 'wallet' ? 'محفظة' : hint.bank)) + ' — ' + U.money(M.accountBalance(a.id)) + '</option>';
+          out += '<option value="' + v + '"' + sel + '>' + U.esc(a.name) + (a.last4 ? ' ••' + U.esc(a.last4) : '') + ' — ' + U.money(M.accountBalance(a.id)) + '</option>';
         });
       } else if (type === 'card') {
         (M.db.cards || []).forEach(function (c) {
           var v = val('card:', c.id);
           var sel = (selected === v || selected === c.id) ? ' selected' : '';
-          out += '<option value="' + v + '"' + sel + '>' + U.esc(c.name) + ' · كارت — مستخدم ' + U.money(M.cardUsed(c.id)) + '</option>';
+          out += '<option value="' + v + '"' + sel + '>' + U.esc(c.name) + (c.last4 ? ' ••' + U.esc(c.last4) : '') + ' — مستخدم ' + U.money(M.cardUsed(c.id)) + '</option>';
         });
       }
       return out;

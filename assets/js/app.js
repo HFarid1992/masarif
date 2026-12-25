@@ -206,8 +206,22 @@
       var h = (location.hash || '').replace(/^#\/?/, '');
       var view = Views[h] ? h : 'dashboard';
       if (!App.allowed(view)) view = 'dashboard';
+      /* كل صفحة بتفتح على حالتها الأساسية: نخرج من أي قسم/تاب/تعديل جوه الصفحة اللي كنا فيها */
+      if (App.current && App.current !== view) App.resetViewState();
       App.current = view;
       App.render();
+    },
+
+    /* تصفير حالة الواجهة المؤقتة (قسم الإعدادات، تاب الأصناف، فلاتر، مسودة، تعديل) */
+    resetViewState: function () {
+      var st = (window.M && M.state) || {};
+      st.settingsSec = '';
+      st.editingId = null;
+      if (st.txFilter) st.txFilter = { type: 'all', src: 'all', srcType: 'all', q: '' };
+      st.catsKind = 'expense';
+      st.catsMain = null;
+      st.reportsTab = '';
+      st.logFilter = '';
     },
 
     render: function () {

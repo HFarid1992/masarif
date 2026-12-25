@@ -1171,6 +1171,26 @@
     if (!db || typeof db !== 'object') return emptyDb();
     db.accounts = db.accounts || [];
     db.cards = db.cards || [];
+    /* تنظيف الأسماء: شيل اللاحقة القديمة «· حساب / · كارت / · محفظة» وتوحيد الاسم مع الجهة */
+    var SUFFIX = /\s*[·\-]\s*(حساب|كارت|محفظة)\s*$/;
+    function cleanEntityName(x) {
+      var n = String(x == null ? '' : x).replace(SUFFIX, '').replace(/\s+/g, ' ').trim();
+      return n;
+    }
+    db.accounts.forEach(function (a) {
+      a.name = cleanEntityName(a.name);
+      a.bank = cleanEntityName(a.bank === '—' ? '' : a.bank);
+      if (!a.name && a.bank) a.name = a.bank;
+      if (!a.bank && a.name) a.bank = a.name;
+      if (a.last4 != null) { a.last4 = String(a.last4).replace(/\D/g, '').slice(-4); if (!a.last4) delete a.last4; }
+    });
+    db.cards.forEach(function (c) {
+      c.name = cleanEntityName(c.name);
+      c.bank = cleanEntityName(c.bank);
+      if (!c.name && c.bank) c.name = c.bank;
+      if (!c.bank && c.name) c.bank = c.name;
+      if (c.last4 != null) { c.last4 = String(c.last4).replace(/\D/g, '').slice(-4); if (!c.last4) delete c.last4; }
+    });
     db.parties = db.parties || [];
     db.categories = db.categories || [];
     /* الأصناف القديمة كلها بقت أصناف رئيسية (parentId = null) — والبنود مستوى واحد بس */

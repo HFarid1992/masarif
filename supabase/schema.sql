@@ -24,6 +24,8 @@ create table if not exists public.app_members (
 
 -- ترقية من نسخة قديمة (كانت viewer بدور واحد)
 alter table public.app_members add column if not exists perms jsonb not null default '{}'::jsonb;
+-- إيقاف/تشغيل مستخدم: المالك بس اللي بيغيّرها (السياسات تحت)
+alter table public.app_members add column if not exists active boolean not null default true;
 alter table public.app_members drop constraint if exists app_members_role_check;
 update public.app_members set role = 'member' where role = 'viewer';
 alter table public.app_members
@@ -48,7 +50,7 @@ as $$ select lower(coalesce(auth.jwt() ->> 'email', '')); $$;
 
 create or replace function public.my_role()
 returns text language sql stable security definer set search_path = public
-as $$ select m.role from public.app_members m where lower(m.email) = public.my_email(); $$;
+as $$ select m.role from public.app_members m where lower(m.email) = public.my_email() and coalesce(m.active, true); $$;
 
 -- الصلاحيات الفعلية للطالب.
 -- قاعدة مهمة: الأرصدة والحسابات مش بتظهر إلا لو مسموح بالدخل كمان،

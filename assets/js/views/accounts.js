@@ -36,7 +36,7 @@
         html += '<div class="tile ' + (a.kind === 'cash' ? 'cash' : '') + '">' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
           '<span class="kind-ico ' + a.kind + '" style="' + (a.color ? 'background:' + a.color + '1a;color:' + a.color : '') + '">' + U.icon(KIND_ICON[a.kind] || 'bank', 18) + '</span>' +
-          '<div><div class="tile-name">' + U.esc(a.name) + '</div><div class="tile-sub">' + U.esc(a.bank || KIND_LABEL[a.kind]) + ' · ' + KIND_LABEL[a.kind] + '</div></div></div>' +
+          '<div><div class="tile-name">' + U.esc(a.name) + '</div><div class="tile-sub">' + KIND_LABEL[a.kind] + (a.last4 ? ' · ••' + U.esc(a.last4) : '') + '</div></div></div>' +
           (ro ? '<div></div>' : '<div class="row" style="gap:2px"><button class="icon-btn" data-edit-acc="' + a.id + '" title="تعديل">' + U.icon('edit', 16) + '</button>' +
           '<button class="icon-btn" data-del-acc="' + a.id + '" title="حذف">' + U.icon('trash', 16) + '</button></div>') + '</div>' +
           '<div><div class="tile-bal" style="' + (bal < 0 ? 'color:var(--expense)' : '') + '">' + U.money(bal) + '</div>' +
@@ -77,11 +77,11 @@
     U.modal({
       title: isNew ? 'حساب جديد' : 'تعديل الحساب',
       body: '<form id="acc-form" class="form-grid" novalidate>' +
-        '<div class="field span2"><label>اسم الحساب</label><input class="input" name="name" value="' + U.esc(a.name) + '" placeholder="مثال: حساب البنك الأهلي"></div>' +
-        '<div class="field"><label>البنك / الجهة</label><input class="input" name="bank" value="' + U.esc(a.bank === '—' ? '' : a.bank) + '" placeholder="البنك الأهلي المصري"></div>' +
+        '<div class="field span2"><label>البنك / الجهة</label><input class="input" name="bank" value="' + U.esc(a.bank === '—' ? '' : (a.bank || a.name || '')) + '" placeholder="مثال: البنك الأهلي المصري · فودافون كاش"></div>' +
         '<div class="field"><label>النوع</label><select class="select" name="kind">' +
         ['bank', 'cash', 'wallet'].map(function (k) { return '<option value="' + k + '"' + (a.kind === k ? ' selected' : '') + '>' + KIND_LABEL[k] + '</option>'; }).join('') +
         '</select></div>' +
+        '<div class="field"><label>آخر ٤ أرقام <span class="muted" style="font-weight:400">(اختياري)</span></label><input class="input" name="last4" inputmode="numeric" maxlength="4" value="' + U.esc(a.last4 || '') + '" placeholder="1234" dir="ltr"><div class="hint">لو عندك أكتر من حساب في نفس الجهة.</div></div>' +
         '<div class="field"><label>الرصيد الافتتاحي</label><input class="input" name="opening" type="number" step="any" value="' + U.num(a.opening) + '"><div class="hint">الفلوس اللي في الحساب قبل ما تبدأ تسجل هنا.</div></div>' +
         '<div class="field"><label>ملاحظة</label><input class="input" name="note" value="' + U.esc(a.note || '') + '" placeholder="اختياري"></div>' +
         VH.colorField('acc-colors', a.color || '', 'لون الحساب', 'اللون ده بيظهر في الحساب وفي الرئيسية.') +
@@ -92,16 +92,21 @@
         m.querySelector('#acc-form').onsubmit = function (e) {
           e.preventDefault();
           var fd = new FormData(e.target);
+          var ent = (fd.get('bank') || '').trim();
+          var kind = fd.get('kind');
+          if (!ent && kind === 'cash') ent = 'الخزنة';
           var data = {
-            name: (fd.get('name') || '').trim(),
-            bank: (fd.get('bank') || '').trim() || '—',
-            kind: fd.get('kind'),
+            name: ent,
+            bank: ent || '—',
+            kind: kind,
             opening: U.num(fd.get('opening')),
             note: (fd.get('note') || '').trim(),
             color: getAccColor() || a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]
           };
-          var nf = e.target.querySelector('[name=name]');
-          if (!data.name) { U.toast('اكتب اسم الحساب الأول', 'err'); if (nf) nf.focus(); return; }
+          var last4 = String(fd.get('last4') || '').replace(/\D/g, '').slice(-4);
+          if (last4) data.last4 = last4;
+          var nf = e.target.querySelector('[name=bank]');
+          if (!data.name) { U.toast('اكتب اسم البنك أو الجهة', 'err'); if (nf) nf.focus(); return; }
           if (M.dupIn(M.db.accounts, data.name, isNew ? null : a.id)) { VH.nameErr(nf, true); if (nf) nf.focus(); return; }
           VH.nameErr(nf, false);
           if (isNew) {
@@ -219,8 +224,8 @@
     U.modal({
       title: isNew ? 'كريدت كارد جديد' : 'تعديل الكارت',
       body: '<form id="card-form" class="form-grid" novalidate>' +
-        '<div class="field span2"><label>اسم الكارت</label><input class="input" name="name" value="' + U.esc(c.name) + '" placeholder="مثال: فيزا الأهلي"></div>' +
-        '<div class="field"><label>البنك</label><input class="input" name="bank" value="' + U.esc(c.bank || '') + '" placeholder="البنك الأهلي المصري"></div>' +
+        '<div class="field span2"><label>البنك / الجهة</label><input class="input" name="bank" value="' + U.esc(c.bank || c.name || '') + '" placeholder="مثال: فيزا الأهلي"></div>' +
+        '<div class="field"><label>آخر ٤ أرقام <span class="muted" style="font-weight:400">(اختياري)</span></label><input class="input" name="last4" inputmode="numeric" maxlength="4" value="' + U.esc(c.last4 || '') + '" placeholder="1234" dir="ltr"></div>' +
         '<div class="field"><label>الحد الائتماني</label><input class="input" name="limit" type="number" step="any" value="' + U.num(c.limit) + '" placeholder="60000"></div>' +
         '<div class="field"><label>يوم كشف الحساب</label><input class="input" name="statementDay" type="number" min="1" max="28" value="' + U.num(c.statementDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>يوم السداد</label><input class="input" name="dueDay" type="number" min="1" max="28" value="' + U.num(c.dueDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
@@ -233,17 +238,20 @@
         m.querySelector('#card-form').onsubmit = function (e) {
           e.preventDefault();
           var fd = new FormData(e.target);
+          var cent = (fd.get('bank') || '').trim();
           var data = {
-            name: (fd.get('name') || '').trim(),
-            bank: (fd.get('bank') || '').trim(),
+            name: cent,
+            bank: cent,
             limit: U.num(fd.get('limit')),
             statementDay: Math.min(28, Math.max(1, U.num(fd.get('statementDay')) || 25)),
             dueDay: Math.min(28, Math.max(1, U.num(fd.get('dueDay')) || 10)),
             minPercent: U.num(fd.get('minPercent')) || 5,
             color: getCardColor() || c.color || M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length]
           };
-          var nf2 = e.target.querySelector('[name=name]');
-          if (!data.name) { U.toast('اكتب اسم الكارت الأول', 'err'); if (nf2) nf2.focus(); return; }
+          var clast4 = String(fd.get('last4') || '').replace(/\D/g, '').slice(-4);
+          if (clast4) data.last4 = clast4;
+          var nf2 = e.target.querySelector('[name=bank]');
+          if (!data.name) { U.toast('اكتب اسم البنك أو الجهة', 'err'); if (nf2) nf2.focus(); return; }
           if (M.dupIn(M.db.cards, data.name, isNew ? null : c.id)) { VH.nameErr(nf2, true); if (nf2) nf2.focus(); return; }
           VH.nameErr(nf2, false);
           if (isNew) M.addCard(data);

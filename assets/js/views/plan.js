@@ -895,12 +895,18 @@
       /* ---------- المستخدمون ---------- */
       if (!remote) {
         html += '\u0001users\u0001' + '<div class="card">' + VH.cardHead('المستخدمون والصلاحيات', 'بيتظبطوا لما توصل Supabase') +
-          '<div class="card-pad"><div class="help">عشان تضيف مستخدمين وتحدد كل واحد يشوف إيه، لازم تكون متزامن مع Supabase. دلوقتي بياناتك على الجهاز ده بس، ومفيش مستخدمين تانيين.</div>' +
+          '<div class="card-pad"><div class="setting-row"><div><div class="s-t">تغيير الباسورد</div>' +
+            '<div class="s-s">الباسورد بيتاح بعد ربط Supabase — في الوضع المحلي مفيش حساب ولا باسورد أصلاً.</div></div>' +
+            '<span class="badge">مش متاح</span></div>' +
+            '<div class="help">عشان تضيف مستخدمين وتحدد كل واحد يشوف إيه، لازم تكون متزامن مع Supabase. دلوقتي بياناتك على الجهاز ده بس، ومفيش مستخدمين تانيين.</div>' +
           '<div class="row" style="margin-top:12px"><button class="btn btn-sm" data-goto-sec="sync">افتح التخزين والمزامنة</button></div></div></div>';
       }
       if (remote) {
-        html += '\u0001users\u0001' + '<div class="card">' + VH.cardHead('المستخدمون', 'اللي يقدروا يفتحوا التطبيق — وكل واحد بيشوف إيه') +
+        html += '\u0001users\u0001' + '<div class="card">' + VH.cardHead('المستخدمون والصلاحيات', 'اللي يقدروا يفتحوا التطبيق — وكل واحد بيشوف إيه') +
           '<div class="card-pad">' +
+          '<div class="setting-row"><div><div class="s-t">تغيير الباسورد</div>' +
+          '<div class="s-s">باسورد حسابك انت على السحابة. محدش يقدر يغيّر باسورد حد تاني من هنا — المالك بيبعت رابط للمستخدم وهو اللي بيحط باسورده.</div></div>' +
+          '<button class="btn btn-sm" data-chpw>تغيير</button></div>' +
           '<div id="members-list"><div class="help">بنجيب القائمة…</div></div>' +
           '<form id="member-form" class="row" style="gap:8px;margin-top:14px">' +
           '<input class="input grow" name="email" type="email" dir="ltr" placeholder="name@example.com" style="height:40px">' +
@@ -1022,8 +1028,12 @@
             '<div class="list-s">' + (isOwner ? 'صاحب الحساب — كل الصلاحيات' : 'بيشوف: ' + U.esc(pm.view) + '<br>' + U.esc(pm.edit)) + '</div></div>' +
             (isOwner
               ? '<span class="badge inc">مالك</span>'
-              : '<div class="row" style="gap:4px"><button class="btn btn-sm btn-ghost" data-perms="' + U.esc(m.email) + '">الصلاحيات</button>' +
-                '<button class="icon-btn" data-del-member="' + U.esc(m.email) + '" title="شيل الصلاحية">' + U.icon('trash', 16) + '</button></div>') +
+              : '<div class="row" style="gap:4px;flex-wrap:wrap;justify-content:flex-end">' +
+                (m.active === false ? '<span class="badge" style="opacity:.7">موقوف</span>' : '') +
+                '<button class="btn btn-sm btn-ghost" data-perms="' + U.esc(m.email) + '">الصلاحيات</button>' +
+                '<button class="btn btn-sm btn-ghost" data-chpw-member="' + U.esc(m.email) + '" title="إرسال رابط إعادة تعيين الباسورد">رابط باسورد</button>' +
+                '<button class="btn btn-sm btn-ghost" data-toggle-member="' + U.esc(m.email) + '" data-active="' + (m.active === false ? '0' : '1') + '">' + (m.active === false ? 'تشغيل' : 'إيقاف') + '</button>' +
+                '<button class="icon-btn" data-del-member="' + U.esc(m.email) + '" title="حذف الوصول">' + U.icon('trash', 16) + '</button></div>') +
             '</div>';
         };
 
@@ -1064,6 +1074,51 @@
               U.toast('تم حفظ الصلاحيات', 'ok');
               loadList();
             }).catch(function (er) { U.toast(er.message || 'مش قادر أحفظ', 'err'); });
+          });
+        });
+
+        /* تغيير باسورد المستخدم لنفسه */
+        var chpw = root.querySelector('[data-chpw]');
+        if (chpw) chpw.onclick = function () {
+          U.modal({
+            title: 'تغيير الباسورد',
+            body: '<form id="chpw-form" class="form-grid"><div class="field span2"><label for="chpw-a">الباسورد الجديد</label>' +
+              '<input class="input" id="chpw-a" type="password" dir="ltr" autocomplete="new-password" placeholder="6 حروف أو أرقام على الأقل"></div>' +
+              '<div class="field span2"><label for="chpw-b">تأكيد الباسورد</label>' +
+              '<input class="input" id="chpw-b" type="password" dir="ltr" autocomplete="new-password"></div></form>',
+            footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="chpw-form">احفظ</button>',
+            onMount: function (m, close) {
+              m.querySelector('#chpw-form').onsubmit = function (ev) {
+                ev.preventDefault();
+                var a = (m.querySelector('#chpw-a').value || ''), b2 = (m.querySelector('#chpw-b').value || '');
+                if (a.length < 6) { U.toast('الباسورد لازم 6 حروف أو أرقام على الأقل', 'err'); return; }
+                if (a !== b2) { U.toast('الباسوردين مش زي بعض', 'err'); return; }
+                Auth.updatePassword(a).then(function () {
+                  close(); U.toast('اتغير الباسورد', 'ok');
+                }).catch(function (er) { U.toast(er.message || 'مش قادر أغيّر الباسورد', 'err'); });
+              };
+            }
+          });
+        };
+
+        U.on(root, 'click', '[data-chpw-member]', function (e, el2) {
+          var em2 = el2.getAttribute('data-chpw-member');
+          U.confirm({ title: 'رابط إعادة تعيين الباسورد', okText: 'ابعت الرابط', message: 'هنبعت لـ «' + em2 + '» رابط يغيّر بيه باسورده بنفسه. الباسورد نفسه مش بيتغير غير بيده.' })
+            .then(function (ok) {
+              if (!ok) return;
+              Auth.sendReset(em2).then(function () { U.toast('اتبعت رابط إعادة التعيين', 'ok'); })
+                .catch(function (er) { U.toast(er.message || 'مش قادر أبعت الرابط', 'err'); });
+            });
+        });
+
+        U.on(root, 'click', '[data-toggle-member]', function (e, el2) {
+          var em3 = el2.getAttribute('data-toggle-member');
+          var makeActive = el2.getAttribute('data-active') === '0';
+          Auth.Members.setActive(em3, makeActive).then(function () {
+            U.toast(makeActive ? 'اتشغّل الوصول' : 'اتوقف الوصول', 'ok');
+            loadList();
+          }).catch(function (er) {
+            U.toast((er && er.status === 400) ? 'شغّل تحديث قاعدة البيانات من supabase/schema.sql الأول' : (er.message || 'مش قادر أغيّر الحالة'), 'err');
           });
         });
 

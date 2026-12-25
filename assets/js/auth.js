@@ -165,6 +165,11 @@
     return tokenCall('recover', body);
   }
 
+  /* إرسال رابط إعادة تعيين الباسورد لإيميل (المستخدم هو اللي بيحط الباسورد الجديد) */
+  function sendReset(email) {
+    return recover(email);
+  }
+
   function updatePassword(newPass) {
     var b = base();
     return jfetch(b.url + '/auth/v1/user', {
@@ -302,7 +307,7 @@
   var Members = {
     list: function () {
       var b = base();
-      return jfetch(b.url + '/rest/v1/app_members?select=email,role,perms,created_at&order=created_at.asc', { headers: headers() })
+      return jfetch(b.url + '/rest/v1/app_members?select=email,role,perms,active,created_at&order=created_at.asc', { headers: headers() })
         .then(function (rows) { return rows || []; });
     },
     add: function (email, perms) {
@@ -324,6 +329,15 @@
         method: 'PATCH',
         headers: headers({ 'Prefer': 'return=minimal' }),
         body: JSON.stringify({ perms: perms })
+      });
+    },
+    /* إيقاف/تشغيل وصول مستخدم — السيرفر بيسمح بيها للمالك بس (RLS) */
+    setActive: function (email, active) {
+      var b = base();
+      return jfetch(b.url + '/rest/v1/app_members?email=eq.' + encodeURIComponent(String(email).toLowerCase()), {
+        method: 'PATCH',
+        headers: headers({ 'Prefer': 'return=minimal' }),
+        body: JSON.stringify({ active: !!active })
       });
     },
     remove: function (email) {
@@ -373,6 +387,7 @@
     signUp: signUp,
     recover: recover,
     updatePassword: updatePassword,
+    sendReset: sendReset,
     recoveryFromUrl: recoveryFromUrl,
     whoami: whoami,
     signOut: signOut,
