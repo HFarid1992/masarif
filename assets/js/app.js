@@ -15,8 +15,7 @@
     { id: 'budget', label: 'الميزانية', icon: 'target' },
     { id: 'reports', label: 'التقارير', icon: 'chart' },
     { id: 'log', label: 'السجل', icon: 'clock' },
-    { id: 'settings', label: 'الإعدادات', icon: 'settings' },
-    { id: 'about', label: 'عن التطبيق', icon: 'info' }
+    { id: 'settings', label: 'الإعدادات', icon: 'settings' }
   ];
   var MONTH_VIEWS = { dashboard: 1, transactions: 1, budget: 1, reports: 1 };
 
@@ -246,25 +245,9 @@
     userChip: function () {
       if (!App.isRemote()) return '';
       var em = Auth.email() || '';
-      var owner = Auth.role() === 'owner';
-      var p = Auth.perms();
-      var bits = [];
-      if (owner) bits.push('مالك · بيعدل');
-      else {
-        if (p.tx_expense) bits.push('مصروف');
-        if (p.tx_income) bits.push('دخل');
-        if (p.tx_transfer) bits.push('تحويلات');
-        if (p.tx_loan) bits.push('سلف');
-        if (p.accounts) bits.push('حسابات');
-        if (p.cards) bits.push('كروت');
-        if (p.reports) bits.push('تقارير');
-        if (p.add_txn || p.edit_txn || p.delete_txn || p.edit_accounts || p.edit_cards || p.add_categories) bits.push('بيعدل');
-        if (!bits.length) bits.push('مفيش صلاحيات');
-      }
+      /* سطر صغير بس: الإيميل اللي داخل بيه + زرار الخروج */
       return '<div class="user-chip">' +
-        '<span class="u-avatar">' + U.esc((em || '؟').charAt(0).toUpperCase()) + '</span>' +
-        '<span class="u-main"><span class="u-mail" dir="ltr" title="' + U.esc(em) + '">' + U.esc(em) + '</span>' +
-        '<span class="u-role">' + U.esc(bits.join(' · ')) + '</span></span>' +
+        '<span class="u-mail" dir="ltr" title="' + U.esc(em) + '">' + U.esc(em) + '</span>' +
         '<button class="icon-btn" data-signout title="تسجيل الخروج" aria-label="تسجيل الخروج">' + U.icon('logout', 16) + '</button>' +
         '</div>';
     },

@@ -704,22 +704,6 @@
       var email = (window.Auth && Auth.email) ? Auth.email() : '';
       var html = '';
 
-      /* ---------- حسابي ---------- */
-      if (remote) {
-        var pm = permsSummary(Auth.member() ? Auth.member().perms : {});
-        html += '<div class="card">' + VH.cardHead('حسابي', owner ? 'صاحب الحساب — بيعدل كل حاجة' : 'عضو — الصلاحيات تحت') +
-          '<div class="card-pad">' +
-          '<div class="setting-row"><div><div class="s-t" dir="ltr" style="text-align:right">' + U.esc(email) + '</div>' +
-          '<div class="s-s">' + (owner ? 'بيضيف ويعدل ويحذف، وهو الوحيد اللي بيضيف مستخدمين ويحدد صلاحياتهم.' : 'بيشوف: ' + U.esc(pm.view) + ' — ' + U.esc(pm.edit)) + '</div></div>' +
-          '<span class="badge ' + (owner ? 'inc' : 'soft') + '">' + (owner ? 'مالك' : 'عضو') + '</span></div>' +
-          '<div class="row" style="margin-top:12px;gap:8px">' +
-          (Auth.can('log') ? '<button class="btn btn-sm" data-golog>' + U.icon('clock', 15) + ' افتح السجل</button>' : '') +
-          '<button class="btn btn-sm" data-signout>' + U.icon('logout', 15) + ' تسجيل الخروج</button>' +
-          '</div>' +
-          (owner ? '<div class="help" style="margin-top:10px">السجل بيسجل كل حركة بوقتها وبإيميل اللي عملها، وتغيير الصلاحيات بيتسجل فيه كمان.</div>' : '') +
-          '</div></div>';
-      }
-
       /* ---------- عضو: صفحة مختصرة ---------- */
       if (remote && !owner) {
         var parties0 = M.db.parties || [];
@@ -733,12 +717,14 @@
               return '<span class="badge" style="padding:5px 10px">' + U.icon('user', 12) + ' ' + U.esc(p.name) + '</span>';
             }).join('') + '</div></div></div>';
         }
-        body += appearanceCard();
         return '<div class="grid g-2"><div class="stack">' + html + '</div><div class="stack">' + body + '</div></div>';
       }
 
       html += '<div class="grid g-2"><div class="stack">';
-      html += appearanceCard();
+      /* ---------- عن التطبيق (صفحة لوحدها) ---------- */
+      html += '<div class="card"><div class="card-pad"><div class="setting-row" style="border-bottom:0"><div><div class="s-t">عن التطبيق</div>' +
+        '<div class="s-s">الإصدار ' + U.esc(App.version()) + ' · تاريخ الإصدار ' + U.esc((window.APP_VERSION || {}).released || '—') + '</div></div>' +
+        '<button class="btn btn-sm" data-goto="about">افتح</button></div></div></div>';
 
       /* ---------- التخزين والمزامنة ---------- */
       if (remote) {
