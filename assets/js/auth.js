@@ -361,102 +361,6 @@
     }
   };
 
-  /* ---------- استعادة كلمة السر من غير إيميل ----------
-     كل حاجة بتم عن طريق دوال السيرفر (supabase/schema-password-reset.sql):
-       reset_request  → الموظف بيعمل طلب (من غير تسجيل دخول)
-       reset_pending  → قائمة الطلبات (المالك بس — والقاعدة هي اللي بتمنع)
-       reset_approve  → الموافقة وتوليد كود 6 أرقام (بيرجع مرة واحدة)
-       reset_cancel   → إلغاء طلب
-       reset_verify   → التحقق من الكود (للسيرفر بس)
-       (والباسورد بيتغيّر في GoTrue عن طريق Edge Function reset-password)
-     مفيش أي مفتاح سري في الواجهة، والكود نفسه مش بيتخزن — الهاش بس.
-  */
-  function rpc(fn, body) {
-    var b = base();
-    if (!b.url) return Promise.reject(new Error('التطبيق مش متظبط على Supabase.'));
-    return jfetch(b.url + '/rest/v1/rpc/' + fn, {
-      method: 'POST', headers: headers(), body: JSON.stringify(body || {})
-    });
-  }
-
-  var RESET_ERROR = {
-    bad_email: 'اكتب إيميل صحيح.',
-    bad_code: 'الكود غلط — راجع الأرقام اللي بعتها لك المالك.',
-    expired: 'الكود انتهت صلاحيته — اطلب من المالك كود جديد.',
-    locked: 'محاولات كتير غلط على الكود ده — اطلب من المالك كود جديد.',
-    no_request: 'مفيش طلب موافق عليه للإيميل ده. اضغط «نسيت كلمة السر» تاني.',
-    weak_password: 'الباسورد لازم 6 حروف أو أرقام على الأقل.',
-    owner_only: 'الطلبات دي للمالك بس.',
-    used: 'الطلب ده اتستخدم قبل كده — اعمل طلب جديد.',
-    canceled: 'الطلب ده ملغي — اعمل طلب جديد.',
-    not_found: 'الطلب مش موجود.',
-    no_auth_user: 'مفيش حساب تسجيل دخول بالإيميل ده.',
-    password_update_failed: 'مش قادر أحفظ الباسورد الجديد — جرّب تاني أو اطلب كود جديد.',
-    server: 'حصل خطأ في السيرفر — جرّب تاني.'
-  };
-
-  function resetErr(j) {
-    var code = (j && j.error) || '';
-    var e = new Error(RESET_ERROR[code] || 'حصل خطأ — جرّب تاني.');
-    e.code = code;
-    return e;
-  }
-
-  function resetCall(fn, body) {
-    return rpc(fn, body).then(function (j) {
-      if (j && j.ok === false) throw resetErr(j);
-      return j || {};
-    }).catch(function (e) {
-      if (e && e.code) throw e;
-      /* الدالة مش موجودة = ملف SQL لسه ما اتشغّلش */
-      if (e && (e.status === 404 || /404|not find|does not exist/i.test(String(e.message || '')))) {
-        var m = new Error('خدمة استعادة كلمة السر لسه مش متظبطة على السيرفر.');
-        m.code = 'not_installed';
-        throw m;
-      }
-      throw e;
-    });
-  }
-
-  var Reset = {
-    /* الموظف: طلب استعادة */
-    request: function (email) { return resetCall('reset_request', { p_email: String(email || '').trim() }); },
-    /* الموظف: الكود + الباسورد الجديد
-       التحقق من الكود في SQL، وتغيير الباسورد في GoTrue عن طريق
-       Edge Function (supabase/functions/reset-password) — مفيش أي مفتاح هنا. */
-    redeem: function (email, code, pass) {
-      var b = base();
-      if (!b.url) return Promise.reject(new Error('التطبيق مش متظبط على Supabase.'));
-      var body = {
-        email: String(email || '').trim(),
-        code: String(code || '').replace(/\D/g, ''),
-        new_password: String(pass || '')
-      };
-      return jfetch(b.url + '/functions/v1/reset-password', {
-        method: 'POST', headers: headers(), body: JSON.stringify(body)
-      }).then(function (j) {
-        if (j && j.ok === true) return j;
-        throw resetErr(j || { error: 'unknown' });
-      }).catch(function (e) {
-        if (e && e.code) throw e;
-        if (e && (e.status === 404 || /404|not find|does not exist/i.test(String(e.message || '')))) {
-          var m = new Error('خدمة تغيير الباسورد لسه مش متظبطة على السيرفر (الدالة reset-password).');
-          m.code = 'not_installed';
-          throw m;
-        }
-        throw e;
-      });
-    },
-
-    /* المالك: الطلبات والعدد */
-    pending: function () { return resetCall('reset_pending', {}); },
-    /* المالك: موافقة → كود */
-    approve: function (id) { return resetCall('reset_approve', { p_id: id }); },
-    /* المالك: إلغاء */
-    cancel: function (id) { return resetCall('reset_cancel', { p_id: id }); },
-    ERRORS: RESET_ERROR
-  };
-
   /* ---------- التشغيل ---------- */
   function init() {
     if (!configured()) { member = { email: '', role: 'owner', perms: {} }; return Promise.resolve({ status: 'ok', role: 'owner', email: '' }); }
@@ -519,7 +423,6 @@
       try { var raw = localStorage.getItem('masarif.db.v1'); if (!raw) return 0; var d = JSON.parse(raw); return (d && d.transactions) ? d.transactions.length : 0; }
       catch (e) { return 0; }
     },
-    Members: Members,
-    Reset: Reset
+    Members: Members
   };
 })();
