@@ -167,8 +167,18 @@
 
   /* ---------- modal ---------- */
   var openModals = [];
+
+  /* عناصر بتاخد فوكس جوه النافذة (لعزل التاب جوه النافذة) */
+  function focusables(box) {
+    var sel = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    return Array.prototype.slice.call(box.querySelectorAll(sel)).filter(function (el) {
+      return el.offsetWidth || el.offsetHeight || el.getClientRects().length;
+    });
+  }
+
   function modal(opts) {
     var root = document.getElementById('modal-root');
+    var prevFocus = document.activeElement;
     var back = document.createElement('div');
     back.className = 'modal-backdrop';
     back.innerHTML =
@@ -180,18 +190,97 @@
       '</div>';
     root.appendChild(back);
     openModals.push(back);
-    function onKey(e) { if (e.key === 'Escape') close(); }
+
+    var box = back.querySelector('.modal');
+    var form = back.querySelector('form');
+    /* الزرار الأساسي: التأكيد الصريح، وبعده الحفظ/الأساسي، والخطير آخر اختيار */
+    function pickPrimary() {
+      var foot = back.querySelector('.modal-foot');
+      if (!foot) return null;
+      return foot.querySelector('[data-yes]') || foot.querySelector('[data-primary]') ||
+        foot.querySelector('.btn-primary') || foot.querySelector('[type="submit"]') ||
+        foot.querySelector('.btn-danger');
+    }
+    var primary = pickPrimary();
+
+    function isTop() { return openModals[openModals.length - 1] === back; }
+
+    function firePrimary() {
+      if (primary && !primary.disabled) primary.click();
+    }
+
+    function submitForm() {
+      if (!form) { firePrimary(); return; }
+      try {
+        if (form.requestSubmit) form.requestSubmit();
+        else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      } catch (err) { firePrimary(); }
+    }
+
+    function onKey(e) {
+      if (!isTop()) return;
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.isComposing || e.keyCode === 229) return;
+      var t = e.target || document.activeElement;
+      var tag = t && t.tagName;
+      var onButton = !!(t && t.closest && t.closest('button'));
+      if (e.key === 'Enter') {
+        if (tag === 'TEXTAREA') return;                       /* Enter في الملاحظات = سطر جديد */
+        if (onButton) return;                                 /* الزرار بيعمل كليك لوحده */
+        e.preventDefault();
+        if (form) submitForm(); else firePrimary();
+        return;
+      }
+      if (e.key === ' ' || e.key === 'Spacebar') {
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || onButton) return; /* مسافة عادية جوه الخانة */
+        if (e.repeat) return;
+        e.preventDefault();
+        firePrimary();
+        return;
+      }
+      if (e.key === 'Tab') {
+        var list = focusables(box);
+        if (!list.length) return;
+        var i = list.indexOf(document.activeElement);
+        var next = e.shiftKey ? (i <= 0 ? list.length - 1 : i - 1) : (i === -1 || i === list.length - 1 ? 0 : i + 1);
+        e.preventDefault();
+        list[next].focus();
+      }
+      /* Backspace مش مربوط بأي حاجة — مش بنمسح حاجة بزر واحد */
+    }
+
     function close() {
+      if (openModals.indexOf(back) === -1) return;
       back.remove();
       document.removeEventListener('keydown', onKey);
       openModals = openModals.filter(function (x) { return x !== back; });
+      /* الفوكس يرجع لمكانه اللي فتحت النافذة منه */
+      if (prevFocus && prevFocus !== document.body && document.contains(prevFocus) && prevFocus.focus) {
+        try { prevFocus.focus(); } catch (err) {}
+      }
       if (opts.onClose) opts.onClose();
     }
+
     back.addEventListener('click', function (e) {
       if (e.target === back || e.target.closest('[data-close]')) { e.preventDefault(); close(); }
     });
     document.addEventListener('keydown', onKey);
-    if (opts.onMount) opts.onMount(back.querySelector('.modal'), close);
+    if (opts.onMount) opts.onMount(box, close);
+
+    /* الفوكس: أول خانة لو فيه خانة (الكتابة على طول)، وإلا زرار التأكيد عشان Enter والمسافة ينفذوا */
+    var typing = box.querySelector('.modal-body input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([disabled]):not([readonly]), .modal-body textarea:not([disabled]):not([readonly])');
+    setTimeout(function () {
+      if (!isTop()) return;
+      if (document.activeElement && box.contains(document.activeElement)) return; /* onMount اختار حاجة بنفسه */
+      if (typing) { try { typing.focus(); if (typing.select && typing.tagName === 'INPUT') typing.select(); } catch (err) {} }
+      else if (primary) { try { primary.focus(); } catch (err) {} }
+      else {
+        /* نافذة من غير زرار أساسي (زي قائمة «المزيد») — الفوكس على أول حاجة فيها */
+        var first = focusables(box).filter(function (el) { return !el.hasAttribute('data-close'); })[0];
+        if (first) { try { first.focus(); } catch (err) {} }
+      }
+    }, 60);
+
     return close;
   }
 

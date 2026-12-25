@@ -8,23 +8,36 @@
   function catsManager() {
     var canEdit = VH.can('add_categories');
 
-    function mainRow(m) {
+    function moveBtns(c, sib, small) {
+      var i = sib.indexOf(c);
+      var sz = small ? 10 : 14;
+      var box = small ? 'width:18px;height:18px' : '';
+      return '<button type="button" class="icon-btn" style="' + box + '" data-cat-move="up" data-cat-id="' + c.id + '"' +
+          (i <= 0 ? ' disabled' : '') + ' title="طلّعه فوق" aria-label="طلّعه فوق">' + U.icon('arrowUp', sz) + '</button>' +
+        '<button type="button" class="icon-btn" style="' + box + '" data-cat-move="down" data-cat-id="' + c.id + '"' +
+          (i < 0 || i >= sib.length - 1 ? ' disabled' : '') + ' title="نزّله تحت" aria-label="نزّله تحت">' + U.icon('arrowDown', sz) + '</button>';
+    }
+
+    function mainRow(m, sib) {
       var kids = M.childrenOf(m.id);
-      return '<div class="cat-main">' +
+      return '<div class="cat-main" data-cat-row="' + m.id + '" data-cat-group="main|' + m.kind + '">' +
         '<div class="row-between" style="gap:8px">' +
-        '<div class="row" style="gap:8px;min-width:0"><span class="cat-dot" style="background:' + m.color + '"></span>' +
+        '<div class="row" style="gap:8px;min-width:0">' +
+        (canEdit ? '<span class="drag-handle" draggable="true" data-drag="' + m.id + '" title="اسحب لتغيير الترتيب" aria-label="اسحب لتغيير الترتيب">' + U.icon('more', 14) + '</span>' : '') +
+        '<span class="cat-dot" style="background:' + m.color + '"></span>' +
         '<b style="font-size:13.5px">' + U.esc(m.name) + '</b>' +
         (kids.length ? '<span class="badge soft">' + kids.length + ' بند</span>' : '') + '</div>' +
-        (canEdit ? '<div class="row" style="gap:2px">' +
+        (canEdit ? '<div class="row" style="gap:2px">' + moveBtns(m, sib, false) +
           '<button type="button" class="btn btn-sm btn-ghost" data-add-item="' + m.id + '">＋ بند</button>' +
           '<button type="button" class="icon-btn" data-edit-cat="' + m.id + '" title="تعديل الاسم واللون">' + U.icon('edit', 15) + '</button>' +
           '<button type="button" class="icon-btn" data-del-cat="' + m.id + '" title="حذف">' + U.icon('trash', 15) + '</button></div>' : '') +
         '</div>' +
         (kids.length
           ? '<div class="row wrap" style="gap:6px;margin:8px 14px 0 0">' + kids.map(function (k) {
-              return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px"' + (canEdit ? ' data-edit-cat="' + k.id + '" title="اضغط للتعديل"' : '') + '><span class="cat-dot" style="background:' + k.color + '"></span>' + U.esc(k.name) +
-                (canEdit ? ' <button type="button" class="icon-btn" style="width:20px;height:20px" data-edit-cat="' + k.id + '" title="تعديل">' + U.icon('edit', 11) + '</button>' +
-                  '<button type="button" class="icon-btn" style="width:20px;height:20px" data-del-cat="' + k.id + '" title="حذف">' + U.icon('x', 11) + '</button>' : '') +
+              return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px"' + (canEdit ? ' data-edit-cat="' + k.id + '" data-cat-row="' + k.id + '" data-cat-group="item|' + k.parentId + '" data-drag="' + k.id + '" draggable="true" title="اضغط للتعديل · اسحب للترتيب"' : '') + '><span class="cat-dot" style="background:' + k.color + '"></span>' + U.esc(k.name) +
+                (canEdit ? ' ' + moveBtns(k, kids, true) +
+                  '<button type="button" class="icon-btn" style="width:18px;height:18px" data-edit-cat="' + k.id + '" title="تعديل">' + U.icon('edit', 11) + '</button>' +
+                  '<button type="button" class="icon-btn" style="width:18px;height:18px" data-del-cat="' + k.id + '" title="حذف">' + U.icon('x', 11) + '</button>' : '') +
                 '</span>';
             }).join('') + '</div>'
           : '<div class="small muted" style="margin:6px 14px 0 0">مفيش بنود جوه الصنف ده</div>') +
@@ -34,7 +47,7 @@
     function kindBlock(kind, label) {
       var mains = M.mainCats(kind);
       return '<div style="margin-bottom:16px"><div class="lbl-sm" style="margin-bottom:8px">' + label + '</div>' +
-        (mains.length ? mains.map(mainRow).join('') : '<div class="small muted" style="margin-bottom:8px">مفيش أصناف لسه</div>') +
+        (mains.length ? mains.map(function (m) { return mainRow(m, mains); }).join('') : '<div class="small muted" style="margin-bottom:8px">مفيش أصناف لسه</div>') +
         (canEdit
           ? '<form data-add-cat="' + kind + '" class="row wrap" style="gap:8px;margin-top:10px">' +
             '<input class="input grow" name="name" placeholder="اسم جديد…" style="height:40px">' +
@@ -335,7 +348,7 @@
         }
         body += appearanceCard();
         body += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-          '<div class="kv"><span class="k">الإصدار</span><span class="v">1.4</span></div>' +
+          '<div class="kv"><span class="k">الإصدار</span><span class="v">1.5</span></div>' +
           '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
           '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">Supabase (سحابي)</span></div>' +
           '<div class="help" style="margin-top:10px">الصلاحيات بتتغير من صاحب الحساب، والبيانات بتوصلك مفلترة من السيرفر.</div>' +
@@ -385,7 +398,7 @@
 
       /* ---------- عن التطبيق ---------- */
       html += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-        '<div class="kv"><span class="k">الإصدار</span><span class="v">1.4</span></div>' +
+        '<div class="kv"><span class="k">الإصدار</span><span class="v">1.5</span></div>' +
         '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
         '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">' + (isSync ? 'Supabase (سحابي)' : 'المتصفح (محلي)') + '</span></div>' +
         '<div class="help" style="margin-top:10px">التطبيق بيشتغل من الموبايل والكمبيوتر. لو عايز تنزّله على الاستضافة، الملفات كلها جاهزة في مجلد المشروع ومعاها خطوات النشر.</div>' +
@@ -746,6 +759,62 @@
         U.confirm({ title: 'حذف الطرف', danger: true, okText: 'احذف', message: 'هتشيل «' + (p ? p.name : '') + '» من قائمة الأطراف. الحركات القديمة مش هتتأثر.' })
           .then(function (ok) { if (!ok) return; M.removeParty(id); App.render(); });
       });
+
+      /* ترتيب الأصناف: فوق/تحت (بيشتغل باللمس كمان) */
+      U.on(root, 'click', '[data-cat-move]', function (e, el) {
+        var id = el.getAttribute('data-cat-id');
+        var dir = el.getAttribute('data-cat-move') === 'up' ? -1 : 1;
+        if (M.moveCategory(id, dir)) { U.toast(dir < 0 ? 'طلع فوق' : 'نزل تحت'); App.render(); }
+      });
+
+      /* ترتيب بالسحب (كمبيوتر): من المقبض للصنف الرئيسي، أو من البند نفسه */
+      var dragId = null;
+      function clearHints() {
+        root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); });
+        root.querySelectorAll('.dragging').forEach(function (x) { x.classList.remove('dragging'); });
+      }
+      function sameGroup(a, b) {
+        if (!a || !b) return false;
+        return (a.parentId || null) === (b.parentId || null) && a.kind === b.kind && a.id !== b.id;
+      }
+      root.addEventListener('dragstart', function (e) {
+        var h = e.target.closest ? e.target.closest('[data-drag]') : null;
+        if (!h || !VH.can('add_categories')) return;
+        dragId = h.getAttribute('data-drag');
+        var row = h.closest('[data-cat-row]');
+        if (row) row.classList.add('dragging');
+        try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
+      });
+      root.addEventListener('dragover', function (e) {
+        if (!dragId) return;
+        var row = e.target.closest ? e.target.closest('[data-cat-row]') : null;
+        if (!row) return;
+        if (!sameGroup(M.category(dragId), M.category(row.getAttribute('data-cat-row')))) return;
+        e.preventDefault();
+        try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+        clearHints();
+        var dragging = root.querySelector('[data-cat-row="' + dragId + '"]');
+        if (dragging) dragging.classList.add('dragging');
+        row.classList.add('drop-hint');
+      });
+      root.addEventListener('dragleave', function (e) {
+        if (e.target.closest && e.target.closest('[data-cat-row]')) {
+          var row = e.target.closest('[data-cat-row]');
+          if (row) row.classList.remove('drop-hint');
+        }
+      });
+      root.addEventListener('drop', function (e) {
+        if (!dragId) return;
+        var row = e.target.closest ? e.target.closest('[data-cat-row]') : null;
+        var from = dragId; dragId = null;
+        if (!row) { clearHints(); return; }
+        e.preventDefault();
+        var moved = M.moveCategoryBefore(from, row.getAttribute('data-cat-row'));
+        clearHints();
+        if (moved) U.toast('اتغيّر ترتيب الأصناف', 'ok');
+        App.render();
+      });
+      root.addEventListener('dragend', function () { dragId = null; clearHints(); });
 
       /* حذف صنف أو بند — لو رئيسي وفيه بنود بنسأل: ننقلهم ولا نمسحهم معاه */
       U.on(root, 'click', '[data-del-cat]', function (e, el2) {

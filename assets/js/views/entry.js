@@ -15,23 +15,46 @@
     return M.state.draft;
   }
 
-  /* قائمة الأصناف: الصنف الرئيسي وبعده بنوده في مجموعة واحدة — تختار الرئيسي أو بند معين */
-  function catOptions(kind, selected) {
+  /* اختيار الصنف على خطوتين: الأول الصنف الرئيسي، وبعده بنوده بس */
+  function mainOptions(kind, selected) {
     var out = '';
     M.mainCats(kind).forEach(function (m) {
-      var kids = M.childrenOf(m.id);
-      if (!kids.length) {
-        out += '<option value="' + m.id + '"' + (selected === m.id ? ' selected' : '') + '>' + U.esc(m.name) + '</option>';
-        return;
-      }
-      out += '<optgroup label="' + U.esc(m.name) + '">';
-      out += '<option value="' + m.id + '"' + (selected === m.id ? ' selected' : '') + '>' + U.esc(m.name) + ' — إجمالي بدون بند</option>';
-      kids.forEach(function (k) {
-        out += '<option value="' + k.id + '"' + (selected === k.id ? ' selected' : '') + '>— ' + U.esc(k.name) + '</option>';
-      });
-      out += '</optgroup>';
+      out += '<option value="' + m.id + '"' + (selected === m.id ? ' selected' : '') + '>' + U.esc(m.name) + '</option>';
     });
     return out + '<option value="__new"' + (selected === '__new' ? ' selected' : '') + '>＋ صنف جديد…</option>';
+  }
+  /* بنود الصنف المختار — فاضية لو مفيش بنود (ساعتها الخانة بتختفي والحركة بتتسجل على الرئيسي) */
+  function itemOptions(mainId, selected) {
+    if (!mainId || mainId === '__new') return '';
+    var kids = M.childrenOf(mainId);
+    if (!kids.length) return '';
+    var out = '<option value=""' + (!selected ? ' selected' : '') + '>بدون بند — على الصنف الرئيسي</option>';
+    kids.forEach(function (k) {
+      out += '<option value="' + k.id + '"' + (selected === k.id ? ' selected' : '') + '>' + U.esc(k.name) + '</option>';
+    });
+    return out;
+  }
+  function catItemField(mainId, selected) {
+    var opts = itemOptions(mainId, selected);
+    return '<div class="field" id="f-cat-item-wrap"' + (opts ? '' : ' hidden') + '><label for="f-cat-item">البند</label>' +
+      '<select id="f-cat-item" class="select">' + (opts || '<option value="">بدون بند</option>') + '</select></div>';
+  }
+  /* نستنتج الاختيارين من catId المحفوظ (حركة قديمة على رئيسي، أو على بند، أو صنف جديد) */
+  function syncCatDraft(d) {
+    var c = d.catId ? M.category(d.catId) : null;
+    if (d.catId === '__new') { d.catMain = '__new'; d.catItem = ''; return d; }
+    if (c && c.parentId) { d.catMain = c.parentId; d.catItem = c.id; }
+    else if (c) { d.catMain = c.id; d.catItem = ''; }
+    else {
+      if (!d.catMain || !M.category(d.catMain)) {
+        var first = M.mainCats(d.type)[0];
+        d.catMain = first ? first.id : '';
+        d.catItem = '';
+      }
+      if (d.catItem && !M.category(d.catItem)) d.catItem = '';
+    }
+    d.catId = d.catItem || d.catMain || '';
+    return d;
   }
 
   function partyOptions(selected) {
@@ -72,7 +95,8 @@
 
     if (d.type === 'expense' || d.type === 'income') {
       var noCats = !M.categories(d.type).length;
-      h += '<div class="field"><label for="f-cat">' + (d.type === 'income' ? 'مصدر الدخل' : 'الصنف') + '</label><select id="f-cat" class="select">' + catOptions(d.type, noCats ? '__new' : d.catId) + '</select></div>';
+      h += '<div class="field"><label for="f-cat">' + (d.type === 'income' ? 'مصدر الدخل' : 'الصنف') + '</label><select id="f-cat" class="select">' + mainOptions(d.type, noCats ? '__new' : d.catMain) + '</select></div>';
+      h += catItemField(noCats ? '__new' : d.catMain, d.catItem);
       h += '<div class="field span2" id="newcat-wrap"' + (noCats || d.catId === '__new' ? '' : ' hidden') + '><label for="f-newcat">اسم الصنف الجديد</label><input id="f-newcat" class="input" placeholder="مثال: صيانة عربية" value="' + U.esc(d.newCat) + '">' +
         '<div class="field" style="margin-top:8px"><label for="f-newcat-parent">يتضاف تحت</label><select id="f-newcat-parent" class="select">' +
         '<option value="">صنف رئيسي جديد</option>' +
@@ -198,8 +222,8 @@
         if (d.type === 'cardpay' && M.db.cards.length) d.to = M.db.cards[0].id;
         else if (M.db.accounts.length > 1) d.to = M.db.accounts[1].id;
       }
-      if (!d.catId) d.catId = (M.categories('expense')[0] || {}).id || '';
-      if (d.type === 'income' && d.catId && !M.category(d.catId)) d.catId = (M.categories('income')[0] || {}).id;
+      if (d.type === 'income' && d.catId && !M.category(d.catId)) { d.catId = ''; d.catMain = ''; d.catItem = ''; }
+      syncCatDraft(d);
 
       var editing = M.state.editingId ? M.txn(M.state.editingId) : null;
       return '<div class="grid g-2-1">' +
@@ -223,7 +247,12 @@
         if (g('#f-qty') !== undefined) d.qty = g('#f-qty');
         if (g('#f-price') !== undefined) d.price = g('#f-price');
         if (g('#f-amount') !== undefined) d.amount = g('#f-amount');
-        if (g('#f-cat') !== undefined) d.catId = g('#f-cat');
+        if (g('#f-cat') !== undefined) d.catMain = g('#f-cat');
+        if (g('#f-cat-item') !== undefined) d.catItem = g('#f-cat-item');
+        if (g('#f-cat') !== undefined || g('#f-cat-item') !== undefined) {
+          if (d.catMain === '__new') { d.catItem = ''; d.catId = '__new'; }
+          else d.catId = d.catItem || d.catMain || '';
+        }
         if (g('#f-newcat') !== undefined) d.newCat = g('#f-newcat');
         if (g('#f-newcat-parent') !== undefined) d.newCatParent = g('#f-newcat-parent');
         if (g('#f-pay') !== undefined) d.pay = g('#f-pay');
@@ -252,6 +281,16 @@
         }
       }
 
+      /* خانة البند بتتحدّث في نفس مكانها — من غير إعادة رسم الصفحة ولا قفزة لفوق */
+      function refreshItemField() {
+        var wrap = form.querySelector('#f-cat-item-wrap');
+        if (!wrap) return;
+        var opts = itemOptions(d.catMain, d.catItem);
+        var sel = wrap.querySelector('#f-cat-item');
+        if (sel) sel.innerHTML = opts || '<option value="">بدون بند</option>';
+        wrap.hidden = !opts;
+      }
+
       function recalc() {
         var q = U.num((form.querySelector('#f-qty') || {}).value);
         var p = (form.querySelector('#f-price') || {}).value;
@@ -266,6 +305,7 @@
         var t = el.getAttribute('data-type');
         if (t !== d.type) {
           d.type = t; d.amount = ''; d.price = '';
+          d.catMain = ''; d.catItem = '';
           if (t === 'income') d.catId = (M.categories('income')[0] || {}).id || '';
           if (t === 'expense') d.catId = (M.categories('expense')[0] || {}).id || '';
         }
@@ -279,11 +319,19 @@
 
       form.addEventListener('change', function (e) {
         if (e.target.id === 'f-cat') {
+          d.catMain = e.target.value;
+          d.catItem = '';
+          d.catId = d.catMain === '__new' ? '__new' : d.catMain;
           var wrap = form.querySelector('#newcat-wrap');
           if (wrap) wrap.hidden = e.target.value !== '__new';
           if (e.target.value !== '__new') {
             var nc = form.querySelector('#f-newcat'); if (nc) nc.value = '';
           }
+          refreshItemField();
+        }
+        if (e.target.id === 'f-cat-item') {
+          d.catItem = e.target.value;
+          d.catId = d.catItem || d.catMain || '';
         }
         if (e.target.id === 'f-pay') payNote();
         if (e.target.id === 'f-3p-name') {

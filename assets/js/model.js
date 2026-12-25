@@ -285,14 +285,51 @@
     card: function (id) { return M.db.cards.filter(function (c) { return c.id === id; })[0] || null; },
     category: function (id) { return M.db.categories.filter(function (c) { return c.id === id; })[0] || null; },
     categories: function (kind) {
-      return M.db.categories.filter(function (c) { return !kind || c.kind === kind; });
+      return M.db.categories.filter(function (c) { return !kind || c.kind === kind; }).sort(byOrder);
     },
     /* ---------- أصناف على مستويين: صنف رئيسي وجواه بنود ---------- */
     isMain: function (c) { return !!c && !c.parentId; },
     mainCats: function (kind) {
-      return M.db.categories.filter(function (c) { return !c.parentId && (!kind || c.kind === kind); });
+      return M.db.categories.filter(function (c) { return !c.parentId && (!kind || c.kind === kind); }).sort(byOrder);
     },
-    childrenOf: function (mainId) { return M.db.categories.filter(function (c) { return c.parentId === mainId; }); },
+    childrenOf: function (mainId) { return M.db.categories.filter(function (c) { return c.parentId === mainId; }).sort(byOrder); },
+    /* أخوات الصنف: نفس المستوى ونفس النوع، بترتيبهم */
+    siblingsOf: function (c) {
+      if (!c) return [];
+      return M.db.categories.filter(function (x) {
+        return (x.parentId || null) === (c.parentId || null) && x.kind === c.kind;
+      }).sort(byOrder);
+    },
+    /* ترتيب يدوي: حرّك صنف فوق/تحت جوّه أخواته */
+    moveCategory: function (id, dir) {
+      if (!M.can('add_categories')) return M.denied('مش مسموح لك تعدل أصناف.');
+      var c = M.category(id);
+      if (!c) return false;
+      var sib = M.siblingsOf(c);
+      var i = sib.indexOf(c);
+      var j = i + (dir < 0 ? -1 : 1);
+      if (i < 0 || j < 0 || j >= sib.length) return false;
+      sib.splice(i, 1);
+      sib.splice(j, 0, c);
+      applyOrder(sib, 'رتّب الأصناف', (c.parentId ? 'رتّب بنود «' + (M.category(c.parentId) || {}).name + '»' : 'رتّب الأصناف الرئيسية'));
+      return true;
+    },
+    /* السحب والإفلات: حط الصنف قبل صنف تاني في نفس المستوى */
+    moveCategoryBefore: function (id, targetId) {
+      if (!M.can('add_categories')) return M.denied('مش مسموح لك تعدل أصناف.');
+      if (id === targetId) return false;
+      var c = M.category(id), t = M.category(targetId);
+      if (!c || !t) return false;
+      if ((c.parentId || null) !== (t.parentId || null) || c.kind !== t.kind) return false;
+      var sib = M.siblingsOf(c);
+      var from = sib.indexOf(c), to = sib.indexOf(t);
+      if (from < 0 || to < 0) return false;
+      sib.splice(from, 1);
+      to = sib.indexOf(t);
+      sib.splice(to, 0, c);
+      applyOrder(sib, 'رتّب الأصناف', c.name);
+      return true;
+    },
     /* اسم كامل: «هيثم · أكل» للبند، و«هيثم» للرئيسي */
     catLabel: function (id) {
       var c = M.category(id);
@@ -316,15 +353,15 @@
     },
     /* تجميع الشهر: كل صنف رئيسي بإجماليه وبنوده لوحدها */
     rollupMain: function (kind, monthKey) {
-      var out = M.mainCats(kind).map(function (m) {
+      /* الترتيب اليدوي بتاع المستخدم هو اللي بيحكم — مش المبلغ */
+      return M.mainCats(kind).map(function (m) {
         var items = M.childrenOf(m.id).map(function (c) {
           return { id: c.id, name: c.name, color: c.color, cat: c, amount: M.directSpent(c.id, monthKey) };
-        }).sort(function (a, b) { return b.amount - a.amount; });
+        });
         var own = M.directSpent(m.id, monthKey);
         var total = own + U.sum(items, function (i) { return i.amount; });
         return { id: m.id, name: m.name, color: m.color, cat: m, own: own, total: total, items: items };
       });
-      return out.sort(function (a, b) { return b.total - a.total; });
     },
     /* إجمالي الميزانية: سقف الرئيسي، ولو مالوش سقف بنجمع سقوف بنوده */
     budgetTotals: function (monthKey) {
@@ -642,7 +679,8 @@
         id: U.uid('cat'), name: name,
         kind: parent ? parent.kind : (kind || 'expense'),
         color: parent ? parent.color : PALETTE[M.db.categories.length % PALETTE.length],
-        parentId: parent ? parent.id : null
+        parentId: parent ? parent.id : null,
+        order: nextOrder(parent ? parent.id : null, parent ? parent.kind : (kind || 'expense'))
       };
       M.db.categories.push(c);
       M.persist();
@@ -823,6 +861,39 @@
     });
   }
 
+  /* ---------- ترتيب الأصناف اليدوي ---------- */
+  function byOrder(a, b) {
+    var ao = Number(a && a.order), bo = Number(b && b.order);
+    if (!isFinite(ao)) ao = 1e9;
+    if (!isFinite(bo)) bo = 1e9;
+    if (ao !== bo) return ao - bo;
+    return String(a && a.name || '').localeCompare(String(b && b.name || ''), 'ar');
+  }
+  function nextOrder(parentId, kind) {
+    var max = -1;
+    (M.db.categories || []).forEach(function (c) {
+      if ((c.parentId || null) !== (parentId || null) || c.kind !== kind) return;
+      var o = Number(c.order);
+      if (isFinite(o) && o > max) max = o;
+    });
+    return max + 1;
+  }
+  /* بيعيد ترقيم مجموعة الإخوة 0..n-1 ويحفظ — وبيرسل عملية لكل صنف اتغير ترتيبه عشان العضو يشوف نفس الترتيب */
+  function applyOrder(list, action, summary) {
+    var changed = [];
+    list.forEach(function (c, i) {
+      if (Number(c.order) !== i) { c.order = i; changed.push(c); }
+    });
+    if (!changed.length) return false;
+    M.persist();
+    if (action) M.log('setup', action, summary || '');
+    changed.forEach(function (c) {
+      M.op({ op: 'category_delete', id: c.id, kind: 'setup', action: action, summary: summary });
+      M.op({ op: 'category_add', category: c, kind: 'setup', action: action, summary: summary });
+    });
+    return true;
+  }
+
   function normalize(db) {
     if (!db || typeof db !== 'object') return emptyDb();
     db.accounts = db.accounts || [];
@@ -837,6 +908,27 @@
       var p = catById[c.parentId];
       if (!p || p.id === c.id || p.parentId) { c.parentId = null; return; }
       c.kind = p.kind;
+    });
+    /* ترتيب الأصناف: كل صنف ليه order — الأصناف القديمة بتاخد ترتيبها الحالي زي ما هو */
+    var orderGroups = {};
+    db.categories.forEach(function (c) {
+      var g = (c.parentId || 'main') + '|' + c.kind;
+      (orderGroups[g] = orderGroups[g] || []).push(c);
+    });
+    Object.keys(orderGroups).forEach(function (g) {
+      var arr = orderGroups[g], used = {};
+      arr.forEach(function (c) {
+        var o = Number(c.order);
+        if (!isFinite(o) || used[o]) c.order = null;
+        else used[o] = 1;
+      });
+      var next = 0;
+      arr.forEach(function (c) {
+        if (c.order !== null) return;
+        while (used[next]) next++;
+        c.order = next;
+        used[next] = 1;
+      });
     });
     db.budgets = db.budgets || [];
     db.transactions = db.transactions || [];
