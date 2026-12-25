@@ -112,6 +112,7 @@
     card: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/>',
     wallet: '<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5.5A2.5 2.5 0 0 1 3 17.5z"/><path d="M3 8.5V7a2 2 0 0 1 2-2h11"/><circle cx="17" cy="13" r="1.2"/>',
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    pound: '<circle cx="12" cy="12" r="8.6"/><path d="M9.7 16.2h4.9"/><path d="M9.9 12.9h4"/><path d="M11.6 16V10.2a2 2 0 0 1 3.4-1.4"/>',
     transfer: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
     settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/>',

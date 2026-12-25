@@ -49,6 +49,7 @@
       var y = padT + (innerH / 3) * g;
       grid += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="' + cssv('--chart-grid', '#eef2f0') + '" stroke-width="1"/>';
     }
+    var expColor = opts.expenseColor || cssv('--chart-expense', '#e2726f');
     var barsHtml = '';
     series.forEach(function (s, i) {
       var cx = padL + slot * i + slot / 2;
@@ -56,7 +57,7 @@
       var he = Math.max(2, (s.expense / max) * innerH);
       var x1 = cx - bw - 2, x2 = cx + 2;
       barsHtml += '<rect x="' + x1.toFixed(1) + '" y="' + (padT + innerH - hi).toFixed(1) + '" width="' + bw + '" height="' + hi.toFixed(1) + '" rx="4" fill="' + cssv('--chart-income', '#0e7c6b') + '" opacity=".9"><title>' + U.esc(s.label) + ' — دخل ' + U.money(s.income) + '</title></rect>';
-      barsHtml += '<rect x="' + x2.toFixed(1) + '" y="' + (padT + innerH - he).toFixed(1) + '" width="' + bw + '" height="' + he.toFixed(1) + '" rx="4" fill="' + cssv('--chart-expense', '#e2726f') + '" opacity=".92"><title>' + U.esc(s.label) + ' — مصروف ' + U.money(s.expense) + '</title></rect>';
+      barsHtml += '<rect x="' + x2.toFixed(1) + '" y="' + (padT + innerH - he).toFixed(1) + '" width="' + bw + '" height="' + he.toFixed(1) + '" rx="4" fill="' + expColor + '" opacity=".92"><title>' + U.esc(s.label) + ' — مصروف ' + U.money(s.expense) + '</title></rect>';
       barsHtml += '<text x="' + cx.toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" class="bar-x">' + U.esc(s.label) + '</text>';
     });
     return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="مقارنة الدخل والمصروف">' + grid + barsHtml + '</svg></div>';

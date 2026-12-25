@@ -60,8 +60,8 @@
 
       var kpis = '';
       if (pInc) kpis += VH.kpi({ label: 'دخل الشهر', value: s.income, icon: 'arrowDown', hint: deltaHtml(s.income, prev.income, false) });
-      if (pExp) kpis += VH.kpi({ label: 'مصروف الشهر', value: s.expense, icon: 'arrowUp', cls: 'neg', hint: deltaHtml(s.expense, prev.expense, true) });
-      if (pInc && pExp) kpis += VH.kpi({ label: 'الصافي', value: s.net, icon: 'chart', hint: s.net > 0 ? '<span style="color:var(--income)">وفرت الشهر ده</span>' : s.net < 0 ? '<span style="color:var(--expense)">مصروفك أكتر من دخلك</span>' : '<span class="muted">لسه مفيش حركات الشهر ده</span>' });
+      if (pExp) kpis += VH.kpi({ label: 'مصاريف الشهر', value: s.expense, icon: 'arrowUp', cls: 'neg', hint: deltaHtml(s.expense, prev.expense, true) });
+      if (pInc && pExp) kpis += VH.kpi({ label: 'الصافي', value: s.net, icon: 'pound', cls: 'kpi-net', hint: s.net > 0 ? '<span style="color:var(--income)">وفرت الشهر ده</span>' : s.net < 0 ? '<span style="color:var(--expense)">مصروفك أكتر من دخلك</span>' : '<span class="muted">لسه مفيش حركات الشهر ده</span>' });
       /* «عليك» = اللي عليك للكروت + اللي عند الناس — بيظهر بس لو أكبر من صفر */
       var owe = (pCards ? t.cardsDue : 0) + (pLoan ? t.receivable : 0);
 
@@ -129,9 +129,9 @@
           VH.cardHead(pInc ? 'الدخل والمصروف — 6 شهور' : 'المصروف — 6 شهور',
             (pInc ? 'أخضر: دخل · ' : '') + 'أحمر: مصروف') +
           '<div class="card-pad">' + (hasBars
-            ? Charts.bars(series) + '<div class="bars-legend" style="justify-content:center;margin-top:6px">' +
+            ? Charts.bars(series, { expenseColor: 'var(--expense)' }) + '<div class="bars-legend" style="justify-content:center;margin-top:6px">' +
             (pInc ? '<span><i style="background:var(--chart-income)"></i>دخل</span>' : '') +
-            (pExp ? '<span><i style="background:var(--chart-expense)"></i>مصروف</span>' : '') + '</div>'
+            (pExp ? '<span><i style="background:var(--expense)"></i>مصروف</span>' : '') + '</div>'
             : VH.empty({ icon: 'chart', title: 'لسه مفيش أرقام', text: 'أول ما تسجل حركات، هنا هتشوف مقارنة الدخل والمصروف على 6 شهور.' })) +
           '</div></div>';
       }
