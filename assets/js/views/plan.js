@@ -364,9 +364,6 @@
     var c = M.category(el.getAttribute('data-edit-cat'));
       if (!c) return;
     var isItem = !!c.parentId;
-    var swatches = isItem ? '' : (M.PALETTE || []).map(function (col) {
-        return '<button type="button" class="swatch' + (col === M.catColor(c) ? ' on' : '') + '" data-col="' + col + '" style="background:' + col + '" aria-label="' + col + '"></button>';
-      }).join('');
     var parentOpts = '';
       if (isItem) {
         var pk = c.kind || ((M.category(c.parentId) || {}).kind) || 'expense';
@@ -380,25 +377,19 @@
         title: 'تعديل ' + (isItem ? 'البند' : 'الصنف'),
         body: '<form id="ed-form" class="form-grid">' +
           '<div class="field span2"><label for="ed-name">الاسم</label><input id="ed-name" class="input" value="' + U.esc(c.name) + '"></div>' +
-          (isItem ? '' : '<div class="field span2"><label>اللون</label><div class="swatches">' + swatches + '</div><div class="hint">لون الصنف الرئيسي بيسري على كل بنوده.</div></div>') +
+          (isItem ? '' : VH.colorField('cat-color', M.catColor(c), 'اللون', 'لون الصنف الرئيسي بيسري على كل بنوده.')) +
           parentOpts +
           '</form>',
         footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="ed-form">حفظ</button>',
         onMount: function (m, close) {
         var inp = m.querySelector('#ed-name');
-        var chosen = M.catColor(c);
-          m.querySelectorAll('.swatch').forEach(function (b) {
-            b.onclick = function () {
-              chosen = b.getAttribute('data-col');
-              m.querySelectorAll('.swatch').forEach(function (x) { x.classList.toggle('on', x === b); });
-            };
-          });
+        var getCatColor = isItem ? null : VH.colorWire(m, 'cat-color', M.catColor(c));
           setTimeout(function () { if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (err) {} } }, 70);
           m.querySelector('#ed-form').onsubmit = function (ev) {
             ev.preventDefault();
           var nm = (inp.value || '').trim();
             if (!nm) { U.toast('اكتب الاسم', 'err'); return; }
-          var patch = isItem ? { name: nm } : { name: nm, color: chosen };
+          var patch = isItem ? { name: nm } : { name: nm, color: (getCatColor && getCatColor()) || M.catColor(c) };
           var psel = m.querySelector('#ed-parent');
             if (psel) patch.parentId = psel.value;
             var tgt = patch.parentId != null ? patch.parentId : c.parentId;
