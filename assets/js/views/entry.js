@@ -129,7 +129,7 @@
           return '<option value="' + m.id + '"' + (d.newCatParent === m.id ? ' selected' : '') + '>' + U.esc(m.name) + ' — بند جواه</option>';
         }).join('') + '</select></div>' +
         (noCats
-          ? '<div class="hint">مفيش أصناف ' + (d.type === 'income' ? 'دخل' : 'مصروف') + ' لسه — اكتب اسم أول صنف هنا، أو <button type="button" class="link-btn" data-restore-defaults-now>رجّع الأصناف الافتراضية</button>.</div>'
+          ? '<div class="hint">مفيش أصناف ' + (d.type === 'income' ? 'دخل' : 'مصروف') + ' لسه — اكتب اسم أول صنف هنا وهيتحفظ في «تصنيفات الحركات».</div>'
           : '<div class="hint">هيتضاف للقائمة على طول ويبقى تختاره بعد كده.</div>') +
         '</div>';
       h += '<div class="field span2"><label for="f-note">البيان / الوصف</label><input id="f-note" class="input" placeholder="مثال: سوبر ماركت" value="' + U.esc(d.note) + '"></div>';

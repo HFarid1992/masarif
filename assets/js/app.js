@@ -92,6 +92,7 @@
         M.init(r.ad, db);
         if (fresh && r.ad.kind === 'local') M.saveNow();
         App.ready = true;
+        if (window.Idle && Idle.start) Idle.start();
         AuthUI.hide();
         App.buildChrome();
         App.route();
@@ -170,15 +171,6 @@
         U.toast('اتضافت خزنة الكاش — حدد رصيدها الافتتاحي', 'ok');
         App.render();
         if (VH.askOpening) VH.askOpening(acc.id);
-      });
-      U.on(document.body, 'click', '[data-restore-defaults-now]', function (e) {
-        e.preventDefault();
-        if (!M.canWrite()) { U.toast('حسابك للاطلاع فقط — مفيش تعديل.', 'err'); return; }
-        var added = M.restoreDefaults ? M.restoreDefaults() : null;
-        if (!added) return;
-        U.toast(added.cats || added.acc ? 'رجّعنا الأصناف الافتراضية' + (added.acc ? ' وخزنة الكاش' : '') : 'الأصناف الافتراضية موجودة بالفعل', 'ok');
-        App.render();
-        if (added.acc) { var ca = M.cashAccount(); if (ca && VH.askOpening) VH.askOpening(ca.id); }
       });
       U.on(document.body, 'click', '[data-toggle-cat]', function (e, el) {
         e.preventDefault();

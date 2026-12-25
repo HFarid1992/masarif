@@ -38,12 +38,11 @@
           '<div class="row" style="gap:12px"><span class="kpi-ico" style="background:var(--brand-soft);color:var(--brand-ink)">' + U.icon('info', 16) + '</span>' +
           '<div><div style="font-weight:700;font-size:13.5px">' + (noAcc ? 'التطبيق فاضي — أول خطوة: ضيف حساب' : 'أهلاً بيك — التطبيق فاضي وجاهز لبياناتك') + '</div>' +
           '<div class="small muted">' + (noAcc
-            ? 'مفيش حسابات ولا أصناف لسه. اضغط «ضيف خزنة الكاش» وحدد رصيدها الافتتاحي، أو رجّع الأصناف الافتراضية، وبعدها سجّل أول حركة.'
+            ? 'مفيش حسابات ولا أصناف لسه. اضغط «ضيف خزنة الكاش» وحدد رصيدها الافتتاحي، وضيف أصنافك من «تصنيفات الحركات»، وبعدها سجّل أول حركة.'
             : 'ابدأ بأول حركة، وضيف كروتك وحساباتك في أي وقت. كل الأرصدة بتتحسب لوحدها من الحركات.') + '</div></div></div>' +
           '<div class="row wrap" style="gap:8px">' +
           (noAcc
-            ? '<button class="btn btn-sm btn-primary" data-add-cash>' + U.icon('plus', 15) + ' ضيف خزنة الكاش</button>' +
-              '<button class="btn btn-sm" data-restore-defaults-now>رجّع الافتراضيات</button>'
+            ? '<button class="btn btn-sm btn-primary" data-add-cash>' + U.icon('plus', 15) + ' ضيف خزنة الكاش</button>'
             : '<button class="btn btn-sm" data-goto="accounts">الحسابات</button>' +
               '<button class="btn btn-sm btn-primary" data-goto="add">＋ إضافة حركة</button>') +
           '</div>' +

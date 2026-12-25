@@ -122,11 +122,10 @@
         '<span class="nudge-ico">' + U.icon(opts.icon || 'wallet', 18) + '</span>' +
         '<div class="nudge-main">' +
         '<div class="nudge-t">' + U.esc(opts.title || 'مفيش حسابات لسه — ضيف حساب الأول') + '</div>' +
-        '<div class="nudge-s">' + U.esc(opts.sub || 'زرار واحد يضيف «خزنة الكاش» وتقدر تسجل على طول، أو ترجّع الأصناف الافتراضية من الإعدادات.') + '</div>' +
+        '<div class="nudge-s">' + U.esc(opts.sub || 'زرار واحد يضيف «خزنة الكاش» وتقدر تسجل على طول.') + '</div>' +
         '</div>' +
         '<div class="nudge-actions">' +
         '<button type="button" class="btn btn-sm btn-primary" data-add-cash>' + U.icon('plus', 15) + ' ضيف خزنة الكاش</button>' +
-        '<button type="button" class="btn btn-sm" data-restore-defaults-now>رجّع الافتراضيات</button>' +
         '</div></div>';
     },
 

@@ -338,8 +338,8 @@
       applyOrder(sib, 'رتّب الأصناف', (c.parentId ? 'رتّب بنود «' + (M.category(c.parentId) || {}).name + '»' : 'رتّب الأصناف الرئيسية'));
       return true;
     },
-    /* السحب والإفلات: حط الصنف قبل صنف تاني في نفس المستوى */
-    moveCategoryBefore: function (id, targetId) {
+    /* السحب والإفلات: حط الصنف قبل أو بعد صنف تاني في نفس المستوى */
+    moveCategoryTo: function (id, targetId, after) {
       if (!M.can('add_categories')) return M.denied('مش مسموح لك تعدل أصناف.');
       if (id === targetId) return false;
       var c = M.category(id), t = M.category(targetId);
@@ -348,12 +348,17 @@
       var sib = M.siblingsOf(c);
       var from = sib.indexOf(c), to = sib.indexOf(t);
       if (from < 0 || to < 0) return false;
+      /* لو المكان هو نفسه اللي هو فيه، مفيش تغيير */
+      var want = to + (after ? 1 : 0);
+      if (want > from) want -= 1;
+      if (want === from) return false;
       sib.splice(from, 1);
       to = sib.indexOf(t);
-      sib.splice(to, 0, c);
+      sib.splice(to + (after ? 1 : 0), 0, c);
       applyOrder(sib, 'رتّب الأصناف', c.name);
       return true;
     },
+    moveCategoryBefore: function (id, targetId) { return M.moveCategoryTo(id, targetId, false); },
     /* اسم كامل: «هيثم · أكل» للبند، و«هيثم» للرئيسي */
     catLabel: function (id) {
       var c = M.category(id);
@@ -953,6 +958,64 @@
       M.persist();
       return true;
     },
+    /* مسح اختياري: بيحدد المستخدم هيمسح إيه، وممكن فترة للحركات (من/إلى) */
+    wipeParts: function (opts) {
+      if (M.isMember() || !M.canWrite()) { M.denied('ده للمالك بس.'); return null; }
+      opts = opts || {};
+      var from = opts.from || '', to = opts.to || '';
+      var inRange = function (t) {
+        var d = String(t.date || '');
+        if (from && d < from) return false;
+        if (to && d > to) return false;
+        return true;
+      };
+      var before = {
+        transactions: (M.db.transactions || []).length,
+        accounts: (M.db.accounts || []).length,
+        cards: (M.db.cards || []).length,
+        parties: (M.db.parties || []).length,
+        budgets: (M.db.budgets || []).length,
+        categories: (M.db.categories || []).length
+      };
+      var removed = { transactions: 0, accounts: 0, cards: 0, parties: 0, budgets: 0, categories: 0 };
+
+      /* الحسابات والكروت: بنشيل معاهم الحركات اللي بتشاور عليهم عشان مفيش صفوف معلّقة */
+      var deadAcc = {}, deadCard = {}, deadCat = {}, deadParty = {};
+      if (opts.accounts) (M.db.accounts || []).forEach(function (a) { deadAcc[a.id] = 1; });
+      if (opts.cards) (M.db.cards || []).forEach(function (c) { deadCard[c.id] = 1; });
+      if (opts.categories) (M.db.categories || []).forEach(function (c) { deadCat[c.id] = 1; });
+      if (opts.parties) (M.db.parties || []).forEach(function (p) { deadParty[p.name] = 1; });
+
+      var keep = [];
+      (M.db.transactions || []).forEach(function (t) {
+        var drop = false;
+        if (opts.transactions && inRange(t)) drop = true;
+        if (deadAcc[t.accountId] || deadAcc[t.toAccountId]) drop = true;
+        if (deadCard[t.cardId] || deadCard[t.toCardId]) drop = true;
+        if (deadCat[t.categoryId]) drop = true;
+        if (t.thirdParty && deadParty[t.thirdParty.name]) drop = true;
+        if (drop) removed.transactions++; else keep.push(t);
+      });
+      M.db.transactions = keep;
+
+      if (opts.accounts) { removed.accounts = (M.db.accounts || []).length; M.db.accounts = []; }
+      if (opts.cards) { removed.cards = (M.db.cards || []).length; M.db.cards = []; }
+      if (opts.parties) { removed.parties = (M.db.parties || []).length; M.db.parties = []; }
+      if (opts.budgets) { removed.budgets = (M.db.budgets || []).length; M.db.budgets = []; }
+      if (opts.categories) { removed.categories = (M.db.categories || []).length; M.db.categories = []; }
+
+      var bits = [];
+      if (removed.transactions) bits.push(removed.transactions + ' حركة');
+      if (removed.accounts) bits.push(removed.accounts + ' حساب');
+      if (removed.cards) bits.push(removed.cards + ' كارت');
+      if (removed.parties) bits.push(removed.parties + ' طرف');
+      if (removed.budgets) bits.push(removed.budgets + ' ميزانية');
+      if (removed.categories) bits.push(removed.categories + ' صنف');
+      M.log('data', 'مسح', bits.length ? bits.join(' · ') : 'مفيش حاجة اتحددت');
+      M.persist();
+      return { before: before, removed: removed, summary: bits.join(' · ') };
+    },
+
     /* رجوع الأصناف الافتراضية + خزنة الكاش لو مفيش أي حساب */
     restoreDefaults: function () {
       if (M.isMember() || !M.canWrite()) { M.denied('ده للمالك بس.'); return null; }

@@ -529,7 +529,19 @@
       if (!over) return;
       var targetId = over.getAttribute('data-cat-row');
       if (targetId === d.id) return;
-      if (M.moveCategoryBefore(d.id, targetId)) {
+      /* قبل ولا بعد الهدف؟ حسب مكان الإصبع/الماوس بالنسبة لنص الهدف */
+      var tr = over.getBoundingClientRect();
+      var src = root.querySelector('[data-cat-row="' + d.id + '"]');
+      var sr = src ? src.getBoundingClientRect() : null;
+      var sameRow = sr ? Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height) : false;
+      var after;
+      if (sameRow) {
+        /* صف أفقي (البنود): في RTL الأكبر ترتيبًا على الشمال */
+        after = e.clientX < (tr.left + tr.width / 2);
+      } else {
+        after = e.clientY > (tr.top + tr.height / 2);
+      }
+      if (M.moveCategoryTo(d.id, targetId, after)) {
         U.toast('اتغيّر الترتيب', 'ok');
         App.render();
       }
@@ -777,6 +789,24 @@
       }
 
       html += '<div class="grid g-2"><div class="stack">';
+      /* ---------- القفل التلقائي عند الخمول ---------- */
+      var idleCfg = (window.Idle ? Idle.get() : { enabled: true, minutes: 30 });
+      var idleOk = !!(window.Idle && Idle.usable());
+      html += '<div class="card">' + VH.cardHead('القفل التلقائي', idleOk ? (idleCfg.enabled ? 'مفعّل' : 'متوقف') : 'محتاج حساب مسجّل') +
+        '<div class="card-pad">' +
+        (idleOk
+          ? '<div class="setting-row"><div><div class="s-t">اقفل التطبيق لوحدي بعد فترة خمول</div>' +
+            '<div class="s-s">بعد القفل تدخل بالباسورد بس، ومفيش أي حاجة مكتوبة بتضيع.</div></div>' +
+            '<label class="switch"><input type="checkbox" id="idle-on"' + (idleCfg.enabled ? ' checked' : '') + '><span class="track"></span></label></div>' +
+            '<div class="setting-row"' + (idleCfg.enabled ? '' : ' hidden') + ' id="idle-min-row"><div><div class="s-t">بعد قد إيه؟</div>' +
+            '<div class="s-s">الافتراضي 30 دقيقة.</div></div>' +
+            '<select class="select" id="idle-min" style="max-width:150px">' +
+            [5, 15, 30, 60].map(function (m) {
+              return '<option value="' + m + '"' + (idleCfg.minutes === m ? ' selected' : '') + '>' + m + ' دقيقة</option>';
+            }).join('') + '</select></div>'
+          : '<div class="help">القفل التلقائي بيشتغل لما تكون داخل بحساب على السحابة (عشان نتأكد من الباسورد وقت الفتح). في الوضع المحلي مفيش باسورد، فمش بيتفعّل.</div>') +
+        '</div></div>';
+
       /* ---------- عن التطبيق (صفحة لوحدها) ---------- */
       html += '<div class="card"><div class="card-pad"><div class="setting-row" style="border-bottom:0"><div><div class="s-t">عن التطبيق</div>' +
         '<div class="s-s">الإصدار ' + U.esc(App.version()) + ' · تاريخ الإصدار ' + U.esc((window.APP_VERSION || {}).released || '—') + '</div></div>' +
@@ -825,14 +855,12 @@
       html += '<div class="card">' + VH.cardHead('البيانات والنسخ الاحتياطي', 'صدّر نسخة قبل أي تغيير كبير') +
         '<div class="card-pad">' +
         (remote ? '' : '<div class="field" style="margin-bottom:14px"><label for="dev-name">اسم الجهاز (بيظهر في السجل)</label><input class="input" id="dev-name" value="' + U.esc(M.deviceName()) + '"><div class="hint">مثلاً: لابتوب البيت، أو الموبايل.</div></div>') +
-        '<div class="setting-row"><div><div class="s-t">تصدير نسخة (JSON)</div><div class="s-s">ملف فيه كل حساباتك وكروتك وحركاتك.</div></div>' +
+        '<div class="setting-row"><div><div class="s-t">تصدير نسخة (JSON)</div><div class="s-s">ملف فيه كل حساباتك وكروتك وحركاتك — تقدر تحميه بباسورد.</div></div>' +
         '<button class="btn btn-sm" data-export>' + U.icon('download', 15) + ' تصدير</button></div>' +
         '<div class="setting-row"><div><div class="s-t">استيراد نسخة</div><div class="s-s">هيستبدل البيانات الحالية بالملف اللي تختاره.</div></div>' +
         '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="imp-file" accept="application/json,.json" hidden></label></div>' +
-        '<div class="setting-row"><div><div class="s-t">مسح كل البيانات</div><div class="s-s">يمسح كل حاجة: الحركات والحسابات والكروت والأطراف والميزانيات والأصناف. التطبيق يرجع فاضي تمامًا — مفيش رجوع، خد نسخة الأول.</div></div>' +
-        '<button class="btn btn-sm btn-danger" data-empty>امسح كل البيانات</button></div>' +
-        '<div class="setting-row"><div><div class="s-t">الأصناف الافتراضية</div><div class="s-s">لو مسحت كل حاجة، الزرار ده بيرجّع أصناف البداية (أكل وشرب، مواصلات، فواتير…) وكمان خزنة الكاش لو مفيش أي حساب.</div></div>' +
-        '<button class="btn btn-sm" data-restore-defaults>رجّع الافتراضيات</button></div>' +
+        '<div class="setting-row"><div><div class="s-t">مسح البيانات</div><div class="s-s">اختار هتمسح إيه بالظبط، ولو عايز حدّد فترة للحركات. مفيش رجوع، خد نسخة الأول.</div></div>' +
+        '<button class="btn btn-sm btn-danger" data-empty>امسح…</button></div>' +
         '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">' +
         (backup
           ? 'آخر حالة للبيانات قبل ما تفتح التطبيق (' + backup.transactions.length + ' حركة). لو حصل أي مشكلة تقدر ترجّعها.'
@@ -853,6 +881,24 @@
       U.on(root, 'click', '[data-goto]', function (e, el) { App.go(el.getAttribute('data-goto')); });
 
       /* المظهر */
+      /* القفل التلقائي */
+      var idleOn = root.querySelector('#idle-on');
+      var idleMin = root.querySelector('#idle-min');
+      var idleRow = root.querySelector('#idle-min-row');
+      if (idleOn) idleOn.onchange = function () {
+        var cfg = (window.Idle ? Idle.get() : { enabled: true, minutes: 30 });
+        cfg.enabled = idleOn.checked;
+        if (window.Idle) Idle.apply(cfg);
+        if (idleRow) idleRow.hidden = !cfg.enabled;
+        U.toast(cfg.enabled ? 'القفل التلقائي اتفعّل' : 'القفل التلقائي اتوقف', 'ok');
+      };
+      if (idleMin) idleMin.onchange = function () {
+        var cfg = (window.Idle ? Idle.get() : { enabled: true, minutes: 30 });
+        cfg.minutes = Number(idleMin.value);
+        if (window.Idle) Idle.apply(cfg);
+        U.toast('هيقفل بعد ' + cfg.minutes + ' دقيقة خمول', 'ok');
+      };
+
       var thDark = root.querySelector('#th-dark');
       if (thDark) thDark.onchange = function () {
         if (!window.Theme) return;
@@ -987,13 +1033,33 @@
 
       var exp = root.querySelector('[data-export]');
       if (exp) exp.onclick = function () {
-        M.log('data', 'صدّر', 'نسخة احتياطية');
-        var blob = new Blob([JSON.stringify(M.db, null, 2)], { type: 'application/json' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'masarif-backup-' + U.todayISO() + '.json';
-        document.body.appendChild(a); a.click(); a.remove();
-        U.toast('تم تصدير النسخة', 'ok');
+        U.modal({
+          title: 'تصدير نسخة',
+          body: '<form id="exp-form" class="form-grid">' +
+            '<div class="field span2"><label for="exp-pass">باسورد للتشفير (اختياري)</label>' +
+            '<input class="input" id="exp-pass" type="password" dir="ltr" autocomplete="new-password" placeholder="سيبه فاضي لو مش عايز تشفير">' +
+            '<div class="hint">لو حطيت باسورد، الملف ميفتحش غير بيه. الباسورد مش بيتحفظ في أي مكان — لو نسيته الملف بيروح.</div></div>' +
+            '</form>',
+          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="exp-form">تصدير</button>',
+          onMount: function (m, close) {
+            var inp = m.querySelector('#exp-pass');
+            setTimeout(function () { if (inp) inp.focus(); }, 60);
+            m.querySelector('#exp-form').onsubmit = function (ev) {
+              ev.preventDefault();
+              var pass = (inp.value || '').trim();
+              close();
+              Backup.pack(M.db, pass).then(function (text) {
+                M.log('data', 'صدّر', pass ? 'نسخة مشفّرة' : 'نسخة احتياطية');
+                var blob = new Blob([text], { type: 'application/json' });
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'masarif-backup-' + U.todayISO() + (pass ? '-enc' : '') + '.json';
+                document.body.appendChild(a); a.click(); a.remove();
+                U.toast(pass ? 'اتصدّرت نسخة مشفّرة' : 'تم تصدير النسخة', 'ok');
+              }).catch(function (e) { U.toast('مش قادر أصدّر: ' + e.message, 'err'); });
+            };
+          }
+        });
       };
 
       var imp = root.querySelector('#imp-file');
@@ -1002,58 +1068,102 @@
         if (!f) return;
         var fr = new FileReader();
         fr.onload = function () {
-          try {
-            var obj = JSON.parse(fr.result);
-            if (!obj || !obj.transactions) throw new Error('ملف غير صالح');
-            M.importDb(obj);
+          var obj;
+          try { obj = JSON.parse(fr.result); } catch (e) { U.toast('الملف مش صالح: مش JSON', 'err'); return; }
+          var applyDb = function (db) {
+            if (!db || !db.transactions) { U.toast('الملف مش صالح: مفيش حركات جواه', 'err'); return; }
+            M.importDb(db);
             U.toast('تم استيراد البيانات', 'ok');
             App.render();
-          } catch (e) { U.toast('الملف مش صالح: ' + e.message, 'err'); }
+          };
+          if (!Backup.isEncrypted(obj)) { applyDb(obj); return; }
+          /* الملف مشفّر: بنطلب الباسورد */
+          U.modal({
+            title: 'الملف مشفّر',
+            body: '<form id="imp-form" class="form-grid">' +
+              '<div class="field span2"><label for="imp-pass">باسورد الملف</label>' +
+              '<input class="input" id="imp-pass" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••"></div>' +
+              '<div class="auth-err" id="imp-err" hidden></div></form>',
+            footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="imp-form">افتح واستورد</button>',
+            onMount: function (m, close) {
+              var inp = m.querySelector('#imp-pass');
+              var err = m.querySelector('#imp-err');
+              var btn = m.querySelector('[type="submit"]');
+              setTimeout(function () { if (inp) inp.focus(); }, 60);
+              m.querySelector('#imp-form').onsubmit = function (ev) {
+                ev.preventDefault();
+                var pass = (inp.value || '');
+                if (!pass) { err.textContent = 'اكتب الباسورد.'; err.hidden = false; return; }
+                btn.disabled = true; btn.innerHTML = '<span class="spin"></span> بنفتح…';
+                Backup.unpack(obj, pass).then(function (db) {
+                  close();
+                  applyDb(db);
+                }).catch(function (e2) {
+                  btn.disabled = false; btn.textContent = 'افتح واستورد';
+                  err.textContent = e2.wrongPassword ? 'الباسورد غلط — جرّب تاني.' : ('مش قادر أفتح الملف: ' + e2.message);
+                  err.hidden = false;
+                  inp.value = ''; inp.focus();
+                });
+              };
+            }
+          });
         };
         fr.readAsText(f);
+        imp.value = '';
       };
 
       var em2 = root.querySelector('[data-empty]');
       if (em2) em2.onclick = function () {
         if (!M.canWrite()) { U.toast('حسابك للاطلاع فقط — مفيش مسح.', 'err'); return; }
-        var n = M.db.transactions.length + ' حركة و' + M.db.accounts.length + ' حساب و' + M.db.cards.length +
-          ' كارت و' + (M.db.categories || []).length + ' صنف';
-        U.confirm({
-          title: 'مسح كل البيانات', danger: true, okText: 'امسح كل حاجة', cancelText: 'إلغاء',
-          message: 'هيتم مسح ' + n + ' — الأصناف كمان. مفيش رجوع. لو محتاج، خد نسخة احتياطية الأول. بعد المسح تقدر ترجّع الأصناف الافتراضية بزرار واحد.'
-        }).then(function (ok) {
-          if (!ok) return;
-          var done = M.resetToEmpty();
-          if (done === null) return;
-          var finish = function (saved) {
-            if (saved === false) U.toast('اتمسح على الجهاز — الحفظ على السيرفر فشل', 'err');
-            else U.toast('اتمسح كل حاجة — التطبيق فاضي', 'ok');
-            App.go('dashboard');
-          };
-          var p = M.saveNow ? M.saveNow() : null;
-          if (p && typeof p.then === 'function') p.then(finish, function () { finish(false); });
-          else finish();
+        var parts = [
+          ['transactions', 'الحركات', (M.db.transactions || []).length],
+          ['accounts', 'الحسابات', (M.db.accounts || []).length],
+          ['cards', 'الكروت', (M.db.cards || []).length],
+          ['parties', 'الأطراف', (M.db.parties || []).length],
+          ['budgets', 'الميزانيات', (M.db.budgets || []).length],
+          ['categories', 'الأصناف', (M.db.categories || []).length]
+        ];
+        U.modal({
+          title: 'مسح البيانات',
+          body: '<div class="form-grid">' +
+            '<div class="field span2"><label>هتمسح إيه؟</label>' +
+            parts.map(function (p) {
+              return '<label class="row" style="gap:8px;align-items:center;padding:5px 0"><input type="checkbox" data-wipe-part="' + p[0] + '">' +
+                '<span>' + p[1] + '</span><span class="small muted">(' + p[2] + ')</span></label>';
+            }).join('') + '</div>' +
+            '<div class="field"><label for="wipe-from">من يوم (للحركات)</label><input class="input" id="wipe-from" type="date"></div>' +
+            '<div class="field"><label for="wipe-to">إلى يوم</label><input class="input" id="wipe-to" type="date"></div>' +
+            '<div class="field span2"><div class="help">لو سيبت التاريخين فاضيين، كل الحركات هتتشال. ولو مسحت الحسابات أو الكروت أو الأصناف، الحركات اللي عليها بتتشال معاها عشان مفيش صفوف معلّقة.</div></div>' +
+            '<div class="auth-err" id="wipe-err" hidden></div></div>',
+          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-danger" type="button" data-wipe-go>امسح المحدد</button>',
+          onMount: function (m, close) {
+            m.querySelector('[data-wipe-go]').onclick = function () {
+              var sel = {};
+              var any = false;
+              m.querySelectorAll('[data-wipe-part]').forEach(function (cb) {
+                if (cb.checked) { sel[cb.getAttribute('data-wipe-part')] = true; any = true; }
+              });
+              var err = m.querySelector('#wipe-err');
+              if (!any) { err.textContent = 'اختار حاجة واحدة على الأقل.'; err.hidden = false; return; }
+              var from = (m.querySelector('#wipe-from').value || '');
+              var to = (m.querySelector('#wipe-to').value || '');
+              if (from && to && from > to) { err.textContent = '«من» بعد «إلى» — ظبط التاريخ.'; err.hidden = false; return; }
+              close();
+              var res = M.wipeParts({ transactions: !!sel.transactions, accounts: !!sel.accounts, cards: !!sel.cards,
+                parties: !!sel.parties, budgets: !!sel.budgets, categories: !!sel.categories, from: from, to: to });
+              if (res === null) return;
+              var finish = function (saved) {
+                if (saved === false) U.toast('اتمسح على الجهاز — الحفظ على السيرفر فشل', 'err');
+                else U.toast(res.summary ? 'اتمسح: ' + res.summary : 'مفيش حاجة اتحددت', 'ok');
+                App.go('dashboard');
+              };
+              var p = M.saveNow ? M.saveNow() : null;
+              if (p && typeof p.then === 'function') p.then(finish, function () { finish(false); });
+              else finish();
+            };
+          }
         });
       };
-
-      var rd = root.querySelector('[data-restore-defaults]');
-      if (rd) rd.onclick = function () {
-        if (!M.canWrite()) { U.toast('حسابك للاطلاع فقط — مفيش تعديل.', 'err'); return; }
-        var added = M.restoreDefaults();
-        if (added === null) return;
-        if (!added.cats && !added.acc) { U.toast('الأصناف الافتراضية موجودة بالفعل', 'ok'); return; }
-        var bits = [];
-        if (added.cats) bits.push(added.cats + ' صنف');
-        if (added.acc) bits.push('خزنة الكاش');
-        U.toast('رجّعنا ' + bits.join(' و'), 'ok');
-        App.render();
-        /* الخزنة بترجع برصيد صفر — بنسأله عن الرصيد الافتتاحي على طول */
-        if (added.acc) {
-          var ca = M.cashAccount();
-          if (ca && VH.askOpening) setTimeout(function () { VH.askOpening(ca.id); }, 220);
-        }
-      };
-
 
     }
   };
