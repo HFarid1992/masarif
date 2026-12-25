@@ -194,7 +194,13 @@
 
       var recv = M.receivables();
 
-      var html = '<div class="grid g-2" style="margin-bottom:16px">' +
+      var exportBar = '<div class="card" style="margin-bottom:14px"><div class="card-pad row-between" style="gap:12px;flex-wrap:wrap">' +
+        '<div><b style="font-size:14px">تصدير التقرير</b>' +
+        '<div style="font-size:12px;color:var(--ink-3);margin-top:2px">Excel أو PDF — اختار الفترة والأقسام</div></div>' +
+        '<button class="btn btn-primary" data-export-open>' + U.icon('download', 17) + ' تصدير</button>' +
+        '</div></div>';
+
+      var html = exportBar + '<div class="grid g-2" style="margin-bottom:16px">' +
         '<div class="card">' + VH.cardHead('دخل الشهر ومصاريف الشهر', 'أخضر: دخل الشهر · أحمر: مصاريف الشهر') + '<div class="card-pad">' + bars +
         '<div class="bars-legend" style="justify-content:center;margin-top:6px"><span><i style="background:var(--brand-ink)"></i>دخل الشهر</span><span><i style="background:var(--expense)"></i>مصاريف الشهر</span></div></div></div>' +
         '<div class="card">' + VH.cardHead('ملخص الشهور', 'الشهر الحالي ' + U.monthLabel(m)) +
@@ -236,6 +242,10 @@
     },
 
     mount: function (root) {
+      U.on(root, 'click', '[data-export-open]', function () {
+        if (window.EXPORT && window.EXPORT.open) window.EXPORT.open();
+        else U.toast('التصدير مش متاح دلوقتي', 'err');
+      });
       U.on(root, 'click', '[data-collect]', function (e, el) {
         if (!VH.can('add_txn') || !VH.can('edit_txn')) { U.toast('التحصيل محتاج صلاحية إضافة وتعديل حركة.', 'err'); return; }
         collectModal(el.getAttribute('data-collect'));

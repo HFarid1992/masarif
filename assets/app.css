@@ -453,6 +453,11 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
 .boot{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:10px;z-index:200;color:var(--ink-3);font-size:13px;transition:opacity .25s}
 .boot.hide{opacity:0;pointer-events:none}
 .boot-mark{width:64px;height:64px;border-radius:20px;background:linear-gradient(150deg,var(--brand-grad-a),var(--brand-grad-b));color:var(--on-brand);display:grid;place-items:center;box-shadow:0 12px 30px rgba(10,95,82,.28);animation:pulse 1.6s ease-in-out infinite}
+/* أيقونة التطبيق في شاشة التحميل — نفس أيقونة السايدبار واللوجين، وبتتبع ثيم التطبيق */
+.boot-mark img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.boot-mark img.ico-light{display:none}
+html[data-theme="light"] .boot-mark img.ico-light{display:block}
+html[data-theme="light"] .boot-mark img.ico-dark{display:none}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
 
 /* ---------- filters bar ---------- */
@@ -723,3 +728,9 @@ body:has(.modal) .fab-add{display:none}
 .brand-mark img.ico-light{display:none}
 html[data-theme="light"] .brand-mark img.ico-light{display:block}
 html[data-theme="light"] .brand-mark img.ico-dark{display:none}
+
+/* ---------- نافذة تصدير التقرير ---------- */
+.exp-secs{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin-top:4px}
+.exp-sec{margin:0;min-width:0}
+.exp-sec .sw-lbl{font-size:12.5px;line-height:1.5}
+@media (max-width:520px){.exp-secs{grid-template-columns:1fr}}

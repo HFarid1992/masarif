@@ -59,8 +59,8 @@
       var hi = Math.max(2, (s.income / max) * innerH);
       var he = Math.max(2, (s.expense / max) * innerH);
       var x1 = cx - bw - 2, x2 = cx + 2;
-      barsHtml += '<rect x="' + x1.toFixed(1) + '" y="' + (padT + innerH - hi).toFixed(1) + '" width="' + bw + '" height="' + hi.toFixed(1) + '" rx="4" fill="' + incColor + '" opacity=".9"><title>' + U.esc(s.label) + ' — ' + U.esc(incLabel) + ' ' + U.money(s.income) + '</title></rect>';
-      barsHtml += '<rect x="' + x2.toFixed(1) + '" y="' + (padT + innerH - he).toFixed(1) + '" width="' + bw + '" height="' + he.toFixed(1) + '" rx="4" fill="' + expColor + '" opacity=".92"><title>' + U.esc(s.label) + ' — ' + U.esc(expLabel) + ' ' + U.money(s.expense) + '</title></rect>';
+      barsHtml += '<rect x="' + x1.toFixed(1) + '" y="' + (padT + innerH - hi).toFixed(1) + '" width="' + bw + '" height="' + hi.toFixed(1) + '" rx="4" fill="' + incColor + '"><title>' + U.esc(s.label) + ' — ' + U.esc(incLabel) + ' ' + U.money(s.income) + '</title></rect>';
+      barsHtml += '<rect x="' + x2.toFixed(1) + '" y="' + (padT + innerH - he).toFixed(1) + '" width="' + bw + '" height="' + he.toFixed(1) + '" rx="4" fill="' + expColor + '"><title>' + U.esc(s.label) + ' — ' + U.esc(expLabel) + ' ' + U.money(s.expense) + '</title></rect>';
       barsHtml += '<text x="' + cx.toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" class="bar-x">' + U.esc(s.label) + '</text>';
     });
     return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="مقارنة الدخل والمصروف">' + grid + barsHtml + '</svg></div>';

@@ -22,8 +22,8 @@
   function brand(sub) {
     return '<div class="auth-brand">' +
       '<div class="brand-mark">' +
-        '<img class="ico-dark" src="assets/icons/icon-192.png?v=1.17.5" alt="مصاريفي" width="24" height="24">' +
-        '<img class="ico-light" src="assets/icons/icon-light-192.png?v=1.17.5" alt="" aria-hidden="true" width="24" height="24">' +
+        '<img class="ico-dark" src="assets/icons/icon-192.png?v=1.17.6" alt="مصاريفي" width="24" height="24">' +
+        '<img class="ico-light" src="assets/icons/icon-light-192.png?v=1.17.6" alt="" aria-hidden="true" width="24" height="24">' +
       '</div>' +
       '<div class="brand-txt"><div class="brand-name">مصاريفي</div><div class="brand-sub">' + U.esc(sub || 'مصاريف ودخل بالجنيه') + '</div></div>' +
       ((window.Theme && window.Theme.buttonHtml) ? window.Theme.buttonHtml() : '') +
