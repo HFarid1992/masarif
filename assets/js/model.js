@@ -394,6 +394,20 @@
       return true;
     },
     moveCategoryBefore: function (id, targetId) { return M.moveCategoryTo(id, targetId, false); },
+    /* ترتيب نهائي حسب قايمة ids (بعد سحب حي في الواجهة) */
+    setCategoryOrder: function (ids) {
+      if (!M.can('add_categories')) return M.denied('مش مسموح لك تعدل أصناف.');
+      if (!ids || !ids.length) return false;
+      var first = M.category(ids[0]);
+      if (!first) return false;
+      var sib = M.siblingsOf(first);
+      var map = {};
+      sib.forEach(function (c) { map[c.id] = c; });
+      var list = ids.map(function (id) { return map[id]; }).filter(Boolean);
+      sib.forEach(function (c) { if (list.indexOf(c) < 0) list.push(c); });
+      if (!applyOrder(list, 'رتّب الأصناف', first.name)) return false;
+      return true;
+    },
     /* اسم كامل: «هيثم · أكل» للبند، و«هيثم» للرئيسي */
     catLabel: function (id) {
       var c = M.category(id);
