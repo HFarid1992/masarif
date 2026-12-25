@@ -47,16 +47,18 @@
 
     function kindBlock(kind, label) {
       var mains = M.mainCats(kind);
+      /* خانة الإضافة فوق في كل التابات — زي تاب السلف بالظبط */
+      var addForm = canEdit
+        ? '<form data-add-cat="' + kind + '" class="row wrap" style="gap:8px;margin:0 0 14px">' +
+          '<input class="input grow" name="name" placeholder="اسم جديد…" style="height:40px">' +
+          '<select class="select" name="parent" style="width:190px;height:40px"><option value="">صنف رئيسي جديد</option>' +
+          mains.map(function (m) { return '<option value="' + m.id + '">بند جوه: ' + U.esc(m.name) + '</option>'; }).join('') +
+          '</select>' +
+          '<button class="btn btn-sm btn-primary" type="submit">＋ ضيف</button></form>'
+        : '';
       return '<div style="margin-bottom:16px"><div class="lbl-sm" style="margin-bottom:8px">' + label + '</div>' +
+        addForm +
         (mains.length ? mains.map(function (m) { return mainRow(m, mains); }).join('') : '<div class="small muted" style="margin-bottom:8px">مفيش أصناف لسه</div>') +
-        (canEdit
-          ? '<form data-add-cat="' + kind + '" class="row wrap" style="gap:8px;margin-top:10px">' +
-            '<input class="input grow" name="name" placeholder="اسم جديد…" style="height:40px">' +
-            '<select class="select" name="parent" style="width:190px;height:40px"><option value="">صنف رئيسي جديد</option>' +
-            mains.map(function (m) { return '<option value="' + m.id + '">بند جوه: ' + U.esc(m.name) + '</option>'; }).join('') +
-            '</select>' +
-            '<button class="btn btn-sm btn-primary" type="submit">＋ ضيف</button></form>'
-          : '') +
         '</div>';
     }
 
@@ -200,10 +202,17 @@
         '</div>';
 
       html += '<div class="grid g-2-1">' +
+        '<div class="stack">' +
         '<div class="card">' + VH.cardHead('مصاريف ' + U.monthLabel(m) + ' حسب الفئة', 'المقارنة بالشهر اللي فات') +
         '<div class="table-wrap"><table class="tb"><thead><tr><th>الفئة</th><th>المبلغ</th><th>النسبة</th><th>الشهر السابق</th><th>التغيير</th></tr></thead><tbody>' +
         (catRows || '<tr><td colspan="5"><div class="empty" style="padding:26px">مفيش مصاريف الشهر ده</div></td></tr>') +
         '</tbody></table></div></div>' +
+        '<div class="card">' + VH.cardHead('أكبر مصاريف الشهر', '') + '<div class="list">' +
+        (M.inMonth(m).filter(function (t) { return t.type === 'expense' && M.personalAmount(t) > 0; }).sort(function (a, b) { return M.personalAmount(b) - M.personalAmount(a); }).slice(0, 5).map(function (t) {
+          return VH.txnRow(t, { noActions: true });
+        }).join('') || '<div class="empty" style="padding:24px">مفيش مصاريف</div>') +
+        '</div></div>' +
+        '</div>' +
 
         '<div class="stack">' +
         '<div class="card">' + VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها — مستحقات وسلف') +
@@ -220,11 +229,6 @@
             '</div></div>';
         }).join('') : VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>' +
 
-        '<div class="card">' + VH.cardHead('أكبر مصاريف الشهر', '') + '<div class="list">' +
-        (M.inMonth(m).filter(function (t) { return t.type === 'expense' && M.personalAmount(t) > 0; }).sort(function (a, b) { return M.personalAmount(b) - M.personalAmount(a); }).slice(0, 5).map(function (t) {
-          return VH.txnRow(t, { noActions: true });
-        }).join('') || '<div class="empty" style="padding:24px">مفيش مصاريف</div>') +
-        '</div></div>' +
         '</div></div>';
 
       return html;
