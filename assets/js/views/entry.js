@@ -40,6 +40,7 @@
 
   function renderForm(d) {
     var h = '';
+    var noAcc = !VH.hasAccounts(), noPay = !VH.hasPayTargets();
     var segs = [['expense', 'مصروف', 'exp'], ['income', 'دخل', 'inc'], ['loan', 'سلفة', ''], ['transfer', 'تحويل', ''], ['cardpay', 'سداد كارت', ''], ['collect', 'تحصيل', '']];
     var canType = function (t) {
       if (t === 'expense') return VH.can('tx_expense');
@@ -58,13 +59,23 @@
     h += '<div class="field"><label for="f-date">التاريخ</label><input id="f-date" class="input" type="date" value="' + U.esc(d.date || U.todayISO()) + '"><div class="hint">متسجل لوحده بتاريخ النهاردة</div></div>';
 
     if (d.type === 'expense' || d.type === 'income') {
-      h += '<div class="field"><label for="f-cat">' + (d.type === 'income' ? 'مصدر الدخل' : 'الصنف') + '</label><select id="f-cat" class="select">' + catOptions(d.type, d.catId) + '</select></div>';
-      h += '<div class="field span2" id="newcat-wrap"' + (d.catId === '__new' ? '' : ' hidden') + '><label for="f-newcat">اسم الصنف الجديد</label><input id="f-newcat" class="input" placeholder="مثال: صيانة عربية" value="' + U.esc(d.newCat) + '"><div class="hint">هيتضاف للقائمة على طول ويبقى تختاره بعد كده.</div></div>';
+      var noCats = !M.categories(d.type).length;
+      h += '<div class="field"><label for="f-cat">' + (d.type === 'income' ? 'مصدر الدخل' : 'الصنف') + '</label><select id="f-cat" class="select">' + catOptions(d.type, noCats ? '__new' : d.catId) + '</select></div>';
+      h += '<div class="field span2" id="newcat-wrap"' + (noCats || d.catId === '__new' ? '' : ' hidden') + '><label for="f-newcat">اسم الصنف الجديد</label><input id="f-newcat" class="input" placeholder="مثال: صيانة عربية" value="' + U.esc(d.newCat) + '">' +
+        (noCats
+          ? '<div class="hint">مفيش أصناف ' + (d.type === 'income' ? 'دخل' : 'مصروف') + ' لسه — اكتب اسم أول صنف هنا، أو <button type="button" class="link-btn" data-restore-defaults-now>رجّع الأصناف الافتراضية</button>.</div>'
+          : '<div class="hint">هيتضاف للقائمة على طول ويبقى تختاره بعد كده.</div>') +
+        '</div>';
       h += '<div class="field span2"><label for="f-note">البيان / الوصف</label><input id="f-note" class="input" placeholder="مثال: سوبر ماركت" value="' + U.esc(d.note) + '"></div>';
       h += '<div class="field"><label for="f-qty">الكمية</label><input id="f-qty" class="input" type="number" inputmode="decimal" step="any" min="0" value="' + U.esc(d.qty) + '"></div>';
       h += '<div class="field"><label for="f-price">سعر الوحدة</label><input id="f-price" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.price) + '"></div>';
       h += amountField(d);
-      h += '<div class="field span2"><label for="f-pay">' + (d.type === 'income' ? 'استلمت الفلوس في' : 'طريقة الدفع') + '</label><select id="f-pay" class="select">' + VH.payOptions(d.pay) + '</select><div class="inline-note" id="pay-note"></div></div>';
+      h += noPay
+        ? '<div class="field span2">' + VH.noTargetsBox({
+            title: d.type === 'income' ? 'مفيش حساب تستلم فيه الفلوس' : 'مفيش حساب تدفع منه',
+            sub: 'ضيف خزنة الكاش بزرار واحد، وبعدها تسجل الحركة على طول من غير ما تسيب الصفحة.'
+          }) + '</div>'
+        : '<div class="field span2"><label for="f-pay">' + (d.type === 'income' ? 'استلمت الفلوس في' : 'طريقة الدفع') + '</label><select id="f-pay" class="select">' + VH.payOptions(d.pay) + '</select><div class="inline-note" id="pay-note"></div></div>';
       if (d.type === 'expense') {
         h += '<div class="field span2" style="padding:12px 14px;background:var(--surface-2);border-radius:12px;border:1px solid var(--line)">' +
           '<label class="switch"><input type="checkbox" id="f-3p"' + (d.third ? ' checked' : '') + '><span class="track"></span><span class="sw-lbl">الحركة دي مستحق عند طرف تالت (مش مصروفك الشخصي)</span></label>' +
@@ -81,18 +92,29 @@
       h += '<div class="field"><label for="f-3p-name">سلفت لمين</label><select id="f-3p-name" class="select">' + partyOptions(d.thirdName) + '</select></div>';
       h += '<div class="field"><label for="f-amount">المبلغ</label><input id="f-amount" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
       h += '<div class="field span2" id="newparty-wrap"' + (d.thirdName === '__new' ? '' : ' hidden') + '><label for="f-3p-new">اسم الشخص الجديد</label><input id="f-3p-new" class="input" placeholder="مثال: محمود" value="' + U.esc(d.thirdNew) + '"><div class="hint">هيتحفظ في قائمة الأطراف وتختاره بعد كده على طول.</div></div>';
-      h += '<div class="field span2"><label for="f-from">طلعت منين</label><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select><div class="inline-note">الفلوس بتتخصم من الحساب بس مش بتتحسب مصروف — بتتحسب مستحقة عند الشخص لحد ما ترجع.</div></div>';
+      h += noAcc
+        ? '<div class="field span2">' + VH.noTargetsBox({ title: 'مفيش حساب تطلع منه السلفة', sub: 'ضيف خزنة الكاش الأول، وبعدها تقدر تسجل السلفة.' }) + '</div>'
+        : '<div class="field span2"><label for="f-from">طلعت منين</label><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select><div class="inline-note">الفلوس بتتخصم من الحساب بس مش بتتحسب مصروف — بتتحسب مستحقة عند الشخص لحد ما ترجع.</div></div>';
       h += '<div class="field span2"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
     }
 
     if (d.type === 'transfer' || d.type === 'cardpay') {
-      h += '<div class="field"><label for="f-from">من حساب</label><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>';
-      if (d.type === 'transfer') {
-        h += '<div class="field"><label for="f-to">إلى حساب</label><select id="f-to" class="select">' + VH.accountOptions(d.to) + '</select></div>';
+      if (noAcc) {
+        h += '<div class="field span2">' + VH.noTargetsBox({
+          title: d.type === 'cardpay' ? 'مفيش حساب تسدد منه الكارت' : 'مفيش حسابات تعمل منها تحويل',
+          sub: d.type === 'cardpay' ? 'ضيف خزنة الكاش أو حساب بنكي الأول.' : 'التحويل محتاج حسابين — ضيفهم من صفحة الحسابات.'
+        }) + '</div>';
       } else {
-        h += '<div class="field"><label for="f-to">الكارت</label><select id="f-to" class="select">' + M.db.cards.map(function (c) {
-          return '<option value="' + c.id + '"' + (d.to === c.id ? ' selected' : '') + '>' + U.esc(c.name) + ' — مستخدم ' + U.money(M.cardUsed(c.id)) + ' · أقل سداد ' + U.money(M.cardMinPayment(c.id)) + '</option>';
-        }).join('') + '</select></div>';
+        h += '<div class="field"><label for="f-from">من حساب</label><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>';
+        if (d.type === 'transfer') {
+          h += '<div class="field"><label for="f-to">إلى حساب</label><select id="f-to" class="select">' + VH.accountOptions(d.to) + '</select></div>';
+        } else if (!M.db.cards.length) {
+          h += '<div class="field"><label>الكارت</label><div class="inline-note">مفيش كروت مسجلة — ضيف كارت من صفحة الكروت الأول.</div></div>';
+        } else {
+          h += '<div class="field"><label for="f-to">الكارت</label><select id="f-to" class="select">' + M.db.cards.map(function (c) {
+            return '<option value="' + c.id + '"' + (d.to === c.id ? ' selected' : '') + '>' + U.esc(c.name) + ' — مستخدم ' + U.money(M.cardUsed(c.id)) + ' · أقل سداد ' + U.money(M.cardMinPayment(c.id)) + '</option>';
+          }).join('') + '</select></div>';
+        }
       }
       h += '<div class="field"><label for="f-amount">المبلغ</label><input id="f-amount" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
       h += '<div class="field"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
@@ -106,7 +128,9 @@
           return '<option value="' + U.esc(r.items[0].id) + '"' + (d.collectRef === r.items[0].id ? ' selected' : '') + '>' + U.esc(r.name) + ' — باقي ' + U.money(r.remaining) + '</option>';
         }).join('') : '<option value="">مفيش مستحقات مسجلة</option>') + '</select></div>';
       h += '<div class="field"><label for="f-amount">المبلغ المحصّل</label><input id="f-amount" class="input" type="number" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
-      h += '<div class="field"><label for="f-pay">يتحط في</label><select id="f-pay" class="select">' + VH.payOptions(d.pay) + '</select></div>';
+      h += noPay
+        ? '<div class="field span2">' + VH.noTargetsBox({ title: 'مفيش حساب تحط فيه التحصيل', sub: 'ضيف خزنة الكاش الأول وبعدها تسجل التحصيل.' }) + '</div>'
+        : '<div class="field"><label for="f-pay">يتحط في</label><select id="f-pay" class="select">' + VH.payOptions(d.pay) + '</select></div>';
       h += '<div class="field span2"><label for="f-date">التاريخ</label><input id="f-date" class="input" type="date" value="' + U.esc(d.date) + '"></div>';
       h += '<div class="field span2"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
     }
@@ -292,6 +316,19 @@
     var date = d.date || U.todayISO();
     var amount = U.num(d.amount);
     var t = null;
+    var nAcc = (M.db.accounts || []).length, nCards = (M.db.cards || []).length;
+
+    /* لو مفيش حساب/كارت: نقول السبب بوضوح بدل ما الحفظ يفشل من غير سبب مفهوم */
+    if (d.type === 'expense' || d.type === 'income' || d.type === 'collect') {
+      if (!nAcc && !nCards) { U.toast('مفيش حسابات لسه — اضغط «ضيف خزنة الكاش» فوق وتقدر تسجل على طول.', 'err'); return; }
+    } else if (d.type === 'loan') {
+      if (!nAcc) { U.toast('مفيش حسابات لسه — اضغط «ضيف خزنة الكاش» فوق.', 'err'); return; }
+    } else if (d.type === 'transfer') {
+      if (nAcc < 2) { U.toast('التحويل محتاج حسابين على الأقل — ضيف حساب تاني من صفحة الحسابات.', 'err'); return; }
+    } else if (d.type === 'cardpay') {
+      if (!nAcc) { U.toast('مفيش حسابات لسه — اضغط «ضيف خزنة الكاش» فوق.', 'err'); return; }
+      if (!nCards) { U.toast('مفيش كروت مسجلة — ضيف كارت من صفحة الكروت الأول.', 'err'); return; }
+    }
 
     if (d.type === 'expense' || d.type === 'income') {
       if (amount <= 0) { U.toast('اكتب مبلغ أكبر من صفر', 'err'); return; }

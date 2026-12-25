@@ -577,3 +577,12 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
 .badge.info{background:var(--info-soft);color:var(--info)}
 html{background:var(--bg)}
 html[data-theme="dark"] img{filter:none}
+
+/* ---------- تنبيه جوه الصفحة (بدل أي قائمة فاضية) ---------- */
+.nudge{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:13px 14px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line)}
+.nudge-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-ink);flex:0 0 36px}
+.nudge-main{flex:1;min-width:190px}
+.nudge-t{font-size:13.5px;font-weight:700;line-height:1.5}
+.nudge-s{font-size:11.5px;color:var(--ink-2);line-height:1.65;margin-top:2px}
+.nudge-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:520px){.nudge-actions{width:100%}.nudge-actions .btn{flex:1}}

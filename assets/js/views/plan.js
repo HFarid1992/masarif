@@ -151,6 +151,7 @@
   function collectModal(txnId) {
     var t = M.txn(txnId);
     if (!t || !t.thirdParty) return;
+    if (!VH.hasAccounts()) { U.toast('مفيش حسابات لسه — ضيف خزنة الكاش من صفحة الحسابات الأول.', 'err'); return; }
     var remaining = M.remainingOf(t);
     U.modal({
       title: 'تحصيل من ' + t.thirdParty.name,
@@ -270,7 +271,7 @@
         }
         body += appearanceCard();
         body += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-          '<div class="kv"><span class="k">الإصدار</span><span class="v">1.2</span></div>' +
+          '<div class="kv"><span class="k">الإصدار</span><span class="v">1.3</span></div>' +
           '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
           '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">Supabase (سحابي)</span></div>' +
           '<div class="help" style="margin-top:10px">الصلاحيات بتتغير من صاحب الحساب، والبيانات بتوصلك مفلترة من السيرفر.</div>' +
@@ -320,7 +321,7 @@
 
       /* ---------- عن التطبيق ---------- */
       html += '<div class="card">' + VH.cardHead('عن التطبيق', '') + '<div class="card-pad">' +
-        '<div class="kv"><span class="k">الإصدار</span><span class="v">1.2</span></div>' +
+        '<div class="kv"><span class="k">الإصدار</span><span class="v">1.3</span></div>' +
         '<div class="kv"><span class="k">العملة</span><span class="v">الجنيه المصري (ج.م)</span></div>' +
         '<div class="kv"><span class="k">طريقة الحفظ</span><span class="v">' + (isSync ? 'Supabase (سحابي)' : 'المتصفح (محلي)') + '</span></div>' +
         '<div class="help" style="margin-top:10px">التطبيق بيشتغل من الموبايل والكمبيوتر. لو عايز تنزّله على الاستضافة، الملفات كلها جاهزة في مجلد المشروع ومعاها خطوات النشر.</div>' +
@@ -585,6 +586,11 @@
         if (added.acc) bits.push('خزنة الكاش');
         U.toast('رجّعنا ' + bits.join(' و'), 'ok');
         App.render();
+        /* الخزنة بترجع برصيد صفر — بنسأله عن الرصيد الافتتاحي على طول */
+        if (added.acc) {
+          var ca = M.cashAccount();
+          if (ca && VH.askOpening) setTimeout(function () { VH.askOpening(ca.id); }, 220);
+        }
       };
 
       var catForm = root.querySelector('#cat-form');

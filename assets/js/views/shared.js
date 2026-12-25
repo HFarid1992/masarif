@@ -100,6 +100,54 @@
     },
 
     /* قائمة طرق الدفع: خزنة / حسابات / كروت */
+    /* هل فيه أي حساب أو كارت نقدر نسجل عليه؟ */
+    hasAccounts: function () { return !!((M.db.accounts && M.db.accounts.length)); },
+    hasCards: function () { return !!((M.db.cards && M.db.cards.length)); },
+    hasPayTargets: function () { return VH.hasAccounts() || VH.hasCards(); },
+
+    /* بلوك بديل لأي قائمة فاضية: بيقول المشكلة وبيحلها بزرار واحد */
+    noTargetsBox: function (opts) {
+      opts = opts || {};
+      return '<div class="nudge">' +
+        '<span class="nudge-ico">' + U.icon(opts.icon || 'wallet', 18) + '</span>' +
+        '<div class="nudge-main">' +
+        '<div class="nudge-t">' + U.esc(opts.title || 'مفيش حسابات لسه — ضيف حساب الأول') + '</div>' +
+        '<div class="nudge-s">' + U.esc(opts.sub || 'زرار واحد يضيف «خزنة الكاش» وتقدر تسجل على طول، أو ترجّع الأصناف الافتراضية من الإعدادات.') + '</div>' +
+        '</div>' +
+        '<div class="nudge-actions">' +
+        '<button type="button" class="btn btn-sm btn-primary" data-add-cash>' + U.icon('plus', 15) + ' ضيف خزنة الكاش</button>' +
+        '<button type="button" class="btn btn-sm" data-restore-defaults-now>رجّع الافتراضيات</button>' +
+        '</div></div>';
+    },
+
+    /* نافذة الرصيد الافتتاحي — بتتفتح لوحدها بعد رجوع الافتراضيات، أو من كارت الخزنة */
+    askOpening: function (accId) {
+      var a = M.account(accId);
+      if (!a) return;
+      if (!M.canWrite()) { U.toast('حسابك للاطلاع فقط — مفيش تعديل.', 'err'); return; }
+      U.modal({
+        title: 'الرصيد الافتتاحي — ' + a.name,
+        body: '<form id="op-form" class="form-grid">' +
+          '<div class="field span2"><label for="op-amount">الفلوس اللي فيها دلوقتي</label>' +
+          '<input id="op-amount" class="input input-lg" type="number" inputmode="decimal" step="any" placeholder="0" value="' + (U.num(a.opening) || '') + '">' +
+          '<div class="hint">ده الرصيد قبل أي حركة. لو الخزنة فيها 3000 جنيه دلوقتي، اكتب 3000 — وكل حركة بعد كده بتتخصم منه. سيبها فاضية لو مش عايز تحددها دلوقتي.</div></div>' +
+          '</form>',
+        footer: '<button class="btn btn-ghost" data-close>بعدين</button><button class="btn btn-primary" type="submit" form="op-form">حفظ الرصيد</button>',
+        onMount: function (m, close) {
+          var input = m.querySelector('#op-amount');
+          setTimeout(function () { if (input) { input.focus(); input.select(); } }, 80);
+          m.querySelector('#op-form').onsubmit = function (e) {
+            e.preventDefault();
+            var v = U.num(input.value);
+            M.setAccountOpening(accId, v);
+            close();
+            U.toast('تم حفظ الرصيد الافتتاحي — ' + U.money(v), 'ok');
+            App.render();
+          };
+        }
+      });
+    },
+
     payOptions: function (selected) {
       var out = '', cash = M.db.accounts.filter(function (a) { return a.kind === 'cash'; });
       var banks = M.db.accounts.filter(function (a) { return a.kind !== 'cash'; });

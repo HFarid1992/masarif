@@ -41,6 +41,9 @@
           '<button class="icon-btn" data-del-acc="' + a.id + '" title="حذف">' + U.icon('trash', 16) + '</button></div>') + '</div>' +
           '<div><div class="tile-bal" style="' + (bal < 0 ? 'color:var(--expense)' : '') + '">' + U.money(bal) + '</div>' +
           '<div class="tile-sub">رصيد افتتاحي ' + U.money(a.opening) + ' · ' + txns + ' حركة</div></div>' +
+          (a.kind === 'cash' && !U.num(a.opening) && !txns && !ro
+            ? '<button class="btn btn-sm btn-ghost" data-opening="' + a.id + '" style="align-self:flex-start">' + U.icon('edit', 14) + ' حدد الرصيد الافتتاحي</button>'
+            : '') +
           (a.note ? '<div class="tile-sub" style="border-top:1px dashed var(--line-2);padding-top:8px">' + U.esc(a.note) + '</div>' : '') +
           '</div>';
       });
@@ -246,6 +249,7 @@
 
   function payCardModal(card) {
     if (!card) return;
+    if (!VH.hasAccounts()) { U.toast('مفيش حسابات لسه — ضيف خزنة الكاش من صفحة الحسابات الأول.', 'err'); return; }
     var used = M.cardUsed(card.id);
     var min = M.cardMinPayment(card.id);
     var defaultAcc = M.db.accounts.filter(function (a) { return a.kind === 'bank'; })[0] || M.db.accounts[0];
@@ -325,9 +329,13 @@
           '</div></div>';
       }
 
+      var noAcc = !VH.hasAccounts();
       return '<div class="grid g-2-1">' +
         '<div class="card">' + VH.cardHead('تحويل جديد', 'الفلوس بتتنقل من حساب لحساب من غير ما تتحسب مصروف') +
-        '<div class="card-pad"><form id="tr-form" class="form-grid">' +
+        '<div class="card-pad">' +
+        (noAcc
+          ? VH.noTargetsBox({ icon: 'transfer', title: 'مفيش حسابات تعمل منها تحويل', sub: 'التحويل محتاج حسابين على الأقل — اضغط «ضيف خزنة الكاش» وابدأ، أو ضيف حساباتك من صفحة الحسابات.' })
+          : '<form id="tr-form" class="form-grid">' +
         '<div class="field span2"><div class="segmented">' +
         '<button type="button" class="seg active" data-tr="transfer">تحويل بين حسابين</button>' +
         '<button type="button" class="seg" data-tr="cardpay">سداد كارت</button>' +
@@ -338,7 +346,7 @@
         '<div class="field"><label>التاريخ</label><input class="input" name="date" type="date" value="' + U.todayISO() + '"></div>' +
         '<div class="field span2"><label>ملاحظة</label><input class="input" name="note" placeholder="اختياري"></div>' +
         '<div class="field span2"><button class="btn btn-primary btn-block" type="submit">' + U.icon('transfer', 17) + ' تسجيل التحويل</button></div>' +
-        '</form></div></div>' +
+        '</form>') + '</div></div>' +
 
         '<div class="card">' + VH.cardHead('آخر التحويلات', 'بين الحسابات وسداد الكروت') +
         '<div class="list">' +
@@ -356,6 +364,8 @@
       function renderTo() {
         if (mode === 'transfer') {
           toWrap.innerHTML = '<label>إلى حساب</label><select class="select" name="to" id="tr-to">' + VH.accountOptions(M.db.accounts[1] ? M.db.accounts[1].id : '') + '</select>';
+        } else if (!M.db.cards.length) {
+          toWrap.innerHTML = '<label>الكارت</label><div class="inline-note">مفيش كروت مسجلة — ضيف كارت من صفحة الكروت الأول.</div>';
         } else {
           toWrap.innerHTML = '<label>الكارت</label><select class="select" name="to" id="tr-to">' + M.db.cards.map(function (c) {
             return '<option value="' + c.id + '">' + U.esc(c.name) + ' — مستخدم ' + U.money(M.cardUsed(c.id)) + '</option>';

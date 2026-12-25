@@ -667,6 +667,25 @@
       return out;
     },
     DEFAULT_CATS: DEFAULT_CATS,
+    /* إضافة خزنة الكاش (بيستخدمها زرار «ضيف خزنة الكاش» اللي بيظهر لما مفيش حسابات) */
+    addCashAccount: function (opening) {
+      if (M.isMember() || !M.canWrite()) { M.denied('ده للمالك بس.'); return null; }
+      var a = defaultCashAccount();
+      if (opening !== undefined && opening !== null && opening !== '') a.opening = U.num(opening);
+      M.db.accounts.push(a);
+      M.log('setup', 'ضاف', 'خزنة الكاش');
+      M.persist();
+      return a;
+    },
+    setAccountOpening: function (id, amount) {
+      if (M.isMember() || !M.canWrite()) { M.denied('ده للمالك بس.'); return null; }
+      var a = M.account(id);
+      if (!a) return null;
+      a.opening = U.num(amount);
+      M.log('setup', 'عدّل', 'الرصيد الافتتاحي — ' + a.name + ' ' + U.money(a.opening));
+      M.persist();
+      return a;
+    },
     importDb: function (obj) { if (M.isMember() || !M.canWrite()) return M.denied('ده للمالك بس.'); var l = (M.db && M.db.log) || []; M.db = normalize(obj); M.db.log = l; M.log('data', 'استورد', 'نسخة احتياطية'); M.persist(); }
   };
 
