@@ -96,14 +96,31 @@
         '<div class="field"><label>النوع</label><select class="select" name="kind">' +
         ['bank', 'cash', 'wallet'].map(function (k) { return '<option value="' + k + '"' + (a.kind === k ? ' selected' : '') + '>' + KIND_LABEL[k] + '</option>'; }).join('') +
         '</select></div>' +
-        '<div class="field"><label>آخر ٤ أرقام <span class="muted" style="font-weight:400">(اختياري)</span></label><input class="input" name="last4" inputmode="numeric" maxlength="4" value="' + U.esc(a.last4 || '') + '" placeholder="1234" dir="ltr"><div class="hint">لو عندك أكتر من حساب في نفس الجهة.</div></div>' +
+        '<div class="field" data-last4-field' + (a.kind === 'cash' ? ' hidden' : '') + '><label>آخر ٤ أرقام <span class="muted" style="font-weight:400">(اختياري)</span></label><input class="input" name="last4" inputmode="numeric" maxlength="4" value="' + U.esc(a.last4 || '') + '" placeholder="1234" dir="ltr"><div class="hint">لو عندك أكتر من حساب في نفس الجهة.</div></div>' +
         '<div class="field"><label>الرصيد الافتتاحي</label><input class="input" name="opening" type="number" step="any" value="' + U.num(a.opening) + '"><div class="hint">الفلوس اللي في الحساب قبل ما تبدأ تسجل هنا.</div></div>' +
         '<div class="field"><label>ملاحظة</label><input class="input" name="note" value="' + U.esc(a.note || '') + '" placeholder="اختياري"></div>' +
+        '<div class="span2">' + Denom.toggleHtml() + Denom.html() + '</div>' +
         VH.colorField('acc-colors', a.color || '', 'لون الحساب', 'اللون ده بيظهر في الحساب وفي الرئيسية.') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="acc-form">حفظ</button>',
       onMount: function (m, close) {
         var getAccColor = VH.colorWire(m, 'acc-colors', a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]);
+        /* عدّاد الفئات جنب الرصيد الافتتاحي */
+        if (window.Denom) Denom.wire(m, { input: '[name=opening]' });
+        /* آخر ٤ أرقام للكروت والحسابات بس — الخزنة الكاش ملهاش آخر ٤ أرقام */
+        var kindSel = m.querySelector('[name=kind]');
+        var last4Field = m.querySelector('[data-last4-field]');
+        function syncKind() {
+          if (!kindSel || !last4Field) return;
+          var cash = kindSel.value === 'cash';
+          last4Field.hidden = cash;
+          if (cash) {
+            var l4 = last4Field.querySelector('[name=last4]');
+            if (l4) l4.value = '';
+          }
+        }
+        if (kindSel) kindSel.addEventListener('change', syncKind);
+        syncKind();
         m.querySelector('#acc-form').onsubmit = function (e) {
           e.preventDefault();
           var fd = new FormData(e.target);
@@ -119,7 +136,7 @@
             color: getAccColor() || a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]
           };
           var last4 = String(fd.get('last4') || '').replace(/\D/g, '').slice(-4);
-          if (last4) data.last4 = last4;
+          if (last4 && kind !== 'cash') data.last4 = last4;
           var nf = e.target.querySelector('[name=bank]');
           if (!data.name) { U.toast('اكتب اسم البنك أو الجهة', 'err'); if (nf) nf.focus(); return; }
           if (M.dupIn(M.db.accounts, data.name, isNew ? null : a.id)) { VH.nameErr(nf, true); if (nf) nf.focus(); return; }
