@@ -110,7 +110,7 @@
         '<div class="field"><label>الرصيد الافتتاحي</label><input class="input" name="opening" type="number" step="any" value="' + U.num(a.opening) + '"><div class="hint">الفلوس اللي كانت في الحساب قبل أي حركة — مش الكاش اللي معاك دلوقتي. لو بتعدّ الكاش استخدم «جرد الكاش».</div></div>' +
         '<div class="field"><label>ملاحظة</label><input class="input" name="note" value="' + U.esc(a.note || '') + '" placeholder="اختياري"></div>' +
         /* عدّاد الفئات للخزنة الكاش بس — البنوك والكروت ملهاش عدّاد ورق */
-        '<div class="span2" data-denom-wrap' + (a.kind === 'cash' ? '' : ' hidden') + '>' + Denom.toggleHtml() + Denom.html() + '</div>' +
+        '<div class="span2" data-denom-wrap' + (a.kind === 'cash' ? '' : ' hidden') + '>' + Denom.toggleHtml() + Denom.html(a.denoms) + '</div>' +
         VH.colorField('acc-colors', a.color || '', 'لون الحساب', 'اللون ده بيظهر في الحساب وفي الرئيسية.') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="acc-form">حفظ</button>',
@@ -119,6 +119,7 @@
         /* عدّاد الفئات جنب الرصيد الافتتاحي */
         if (window.Denom) Denom.wire(m, {
           input: '[name=opening]',
+          onChange: function (c) { if (acc) M.setAccountDenoms(acc.id, c); },
           beforeFill: function (total) {
             var field = m.querySelector('[name=opening]');
             var cur = U.amount(field.value);
@@ -220,13 +221,24 @@
         '<div class="field span2"><label for="cnt-amount">الكاش اللي معاك دلوقتي</label>' +
         '<input id="cnt-amount" class="input input-lg" type="number" inputmode="decimal" step="any" placeholder="0">' +
         '<div class="hint">عدّ الفلوس اللي في إيدك وحطها هنا — البرنامج بيسجّل «تسوية جرد» بالفرق لوحده، والرصيد الافتتاحي والحركات القديمة مش بيتغيّروا.</div></div>' +
-        (window.Denom ? '<div class="span2">' + Denom.toggleHtml() + Denom.html() + '</div>' : '') +
+        (window.Denom ? '<div class="span2">' + Denom.toggleHtml() + Denom.html(a.denoms) + '</div>' : '') +
+        '<div class="span2 denom-vs" id="cnt-vs"></div>' +
         '<div class="span2" id="cnt-diff"></div>' +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="count-form">احفظ الجرد</button>',
       onMount: function (m, close) {
         var input = m.querySelector('#cnt-amount');
-        if (window.Denom) Denom.wire(m, { input: '#cnt-amount' });
+        var vs = m.querySelector('#cnt-vs');
+        function paintVs(total) {
+          if (!vs) return;
+          vs.innerHTML = 'الإجمالي <b>' + U.money(total) + '</b> · الرصيد الحالي <b>' + U.money(bal) + '</b>';
+        }
+        paintVs(0);
+        if (window.Denom) Denom.wire(m, {
+          input: '#cnt-amount',
+          onChange: function (c) { M.setAccountDenoms(a.id, c); },
+          onTotals: paintVs
+        });
         function paint() {
           var box = m.querySelector('#cnt-diff');
           if (!input.value) { box.innerHTML = ''; return; }
