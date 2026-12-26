@@ -863,7 +863,7 @@
         '<div class="setting-row"><div><div class="s-t">استيراد نسخة</div><div class="s-s">هيستبدل البيانات الحالية بالملف اللي تختاره.</div></div>' +
         '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="imp-file" accept="application/json,.json" hidden></label></div>' +
         '<div class="setting-row"><div><div class="s-t">مسح البيانات</div><div class="s-s">اختار هتمسح إيه بالظبط، ولو عايز حدّد فترة للحركات. مفيش رجوع، خد نسخة الأول.</div></div>' +
-        '<button class="btn btn-sm btn-danger" data-empty>امسح…</button></div>' +
+        (M.canWipe() ? '<button class="btn btn-sm btn-danger" data-empty>امسح…</button>' : '<span class="small muted">للمالك بس</span>') + '</div>' +
         '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">' +
         (backup
           ? 'آخر حالة للبيانات قبل ما تفتح التطبيق (' + backup.transactions.length + ' حركة). لو حصل أي مشكلة تقدر ترجّعها.'

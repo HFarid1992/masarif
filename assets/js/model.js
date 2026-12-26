@@ -1047,9 +1047,15 @@
       return true;
     },
     /* مسح اختياري: بيحدد المستخدم هيمسح إيه، وممكن فترة للحركات (من/إلى) */
+    /* المسح للمالك بس — مش لأي عضو، ولو حاول من الكونسول السيرفر بيرفض */
+    canWipe: function () {
+      if (window.Auth && Auth.configured && Auth.configured() && Auth.isOwner && !Auth.isOwner()) return false;
+      return M.canWrite();
+    },
+
     /* مسح كل حاجة والبداية من الصفر: حركات وحسابات وكروت وأصناف وأطراف وميزانيات وسجل */
     wipeAll: function () {
-      if (M.isMember() || !M.canWrite()) { M.denied('ده للمالك بس.'); return null; }
+      if (!M.canWipe()) { M.denied(M.isMember() ? 'المسح للمالك بس.' : 'ده للمالك بس.'); return null; }
       var before = {
         transactions: (M.db.transactions || []).length,
         accounts: (M.db.accounts || []).length,
@@ -1071,7 +1077,7 @@
     },
 
     wipeParts: function (opts) {
-      if (M.isMember() || !M.canWrite()) { M.denied('ده للمالك بس.'); return null; }
+      if (!M.canWipe()) { M.denied(M.isMember() ? 'المسح للمالك بس.' : 'ده للمالك بس.'); return null; }
       opts = opts || {};
       var from = opts.from || '', to = opts.to || '';
       var inRange = function (t) {
@@ -1086,7 +1092,8 @@
         cards: (M.db.cards || []).length,
         parties: (M.db.parties || []).length,
         budgets: (M.db.budgets || []).length,
-        categories: (M.db.categories || []).length
+        categories: (M.db.categories || []).length,
+        log: (M.db.log || []).length
       };
       var removed = { transactions: 0, accounts: 0, cards: 0, parties: 0, budgets: 0, categories: 0 };
 
