@@ -6,26 +6,11 @@
   var KIND_LABEL = { bank: 'حسابات بنكية', cash: 'الخزنة', wallet: 'محافظ إلكترونية' };
   var KIND_ICON = { bank: 'bank', cash: 'cash', wallet: 'phone' };
 
-  /* بلوك فرق العدّاد على كارت خزنة الكاش — عرض بس: مش بيغيّر رصيد ولا بيعمل حركة.
-     نسخة مضغوطة من بلوك شيت العدّاد: عدّيت · الخزنة · الفرق + شريط أحمر «مش مسجّل».
-     بيظهر لما يكون في عدّاد محفوظ على الخزنة بس. */
-  function cashDiffHtml(a, bal) {
-    var counted = 0, d = a.denoms || {};
-    Object.keys(d).forEach(function (k) { counted += U.num(k) * U.num(d[k]); });
-    if (!(counted > 0)) return '';
-    var diff = Math.round((counted - bal) * 100) / 100;
-    var cls = diff < 0 ? ' neg' : (diff > 0 ? ' pos' : ' ok');
-    var lbl = diff < 0 ? 'الفرق ناقص' : (diff > 0 ? 'الفرق زايد' : 'الفرق');
-    var strip = diff < 0
-      ? '<div class="cash-diff-strip neg"><span>مش مسجّل</span><span>' + U.money(Math.abs(diff)) + '</span></div>'
-      : diff > 0
-        ? '<div class="cash-diff-strip pos"><span>زيادة مش مسجّلة</span><span>' + U.money(diff) + '</span></div>'
-        : '<div class="cash-diff-strip ok"><span>مطابق — مفيش فرق</span><span>' + U.money(0) + '</span></div>';
-    return '<div class="cash-diff" data-cash-diff>' +
-        '<div class="cd-cell"><div class="cd-l">عدّيت</div><div class="cd-v">' + U.money(counted, { bare: true }) + '</div></div>' +
-        '<div class="cd-cell"><div class="cd-l">الخزنة</div><div class="cd-v">' + U.money(bal, { bare: true }) + '</div></div>' +
-        '<div class="cd-cell cd-diff' + cls + '"><div class="cd-l">' + lbl + '</div><div class="cd-v">' + U.money(Math.abs(diff), { bare: true }) + '</div></div>' +
-      '</div>' + strip;
+  /* مجموع عدّاد الفئات المحفوظ على الحساب — عرض بس، مش بيغيّر أي رصيد */
+  function counterTotal(a) {
+    var n = 0, d = (a && a.denoms) || {};
+    Object.keys(d).forEach(function (k) { n += U.num(k) * U.num(d[k]); });
+    return Math.round(n * 100) / 100;
   }
 
   /* ============================ الحسابات ============================ */
@@ -69,11 +54,14 @@
           '<div><div class="tile-name">' + U.esc(a.name) + '</div><div class="tile-sub">' + KIND_LABEL[a.kind] + (a.last4 ? ' · ••' + U.esc(a.last4) : '') + '</div></div></div>' +
           (ro ? '<div></div>' : '<div class="row" style="gap:2px"><button class="icon-btn" data-edit-acc="' + a.id + '" title="تعديل">' + U.icon('edit', 16) + '</button>' +
           '<button class="icon-btn" data-del-acc="' + a.id + '" title="حذف">' + U.icon('trash', 16) + '</button></div>') + '</div>' +
-          (a.kind === 'cash' ? cashDiffHtml(a, bal) : '') +
           '<div><div class="tile-bal" style="' + (bal < 0 ? 'color:var(--expense)' : '') + '">' + U.money(bal) + '</div>' +
           '<div class="tile-sub">رصيد افتتاحي ' + U.money(a.opening) + ' · ' + txns + ' حركة</div></div>' +
           (a.kind === 'cash' && !U.num(a.opening) && !txns && !ro
             ? '<button class="btn btn-sm btn-ghost" data-opening="' + a.id + '" style="align-self:flex-start">' + U.icon('edit', 14) + ' حدد الرصيد الافتتاحي</button>'
+            : '') +
+          /* زرار عدّاد الفئات — نفس شكل ومكان زرار «جرد الكاش» القديم (1.26.35) */
+          (a.kind === 'cash' && !ro
+            ? '<button class="btn btn-sm btn-ghost" data-counter-open="' + a.id + '" style="align-self:flex-start">' + U.icon('cash', 14) + ' عدّاد الفئات' + (counterTotal(a) > 0 ? ' · ' + U.money(counterTotal(a), { bare: true }) : '') + '</button>'
             : '') +
           (a.note ? '<div class="tile-sub" style="border-top:1px dashed var(--line-2);padding-top:8px">' + U.esc(a.note) + '</div>' : '') +
           '</div>';
@@ -95,6 +83,15 @@
       }
 
       U.on(root, 'click', '[data-add-acc]', function () { accountModal(null); });
+      /* البلوك على كارت الخزنة بيفتح عدّاد الفئات مباشرة */
+      U.on(root, 'click', '[data-counter-open]', function (e, el) {
+        e.preventDefault();
+        e.stopPropagation();
+        counterModal(M.account(el.getAttribute('data-counter-open')));
+      });
+      U.on(root, 'keydown', '[data-counter-open]', function (e, el) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); el.click(); }
+      });
       U.on(root, 'click', '[data-edit-acc]', function (e, el) { accountModal(M.account(el.getAttribute('data-edit-acc'))); });
       U.on(root, 'click', '[data-del-acc]', function (e, el) {
         var a = M.account(el.getAttribute('data-del-acc'));
@@ -112,6 +109,65 @@
     }
   };
 
+  /* بلوك الفرق جوه عدّاد الفئات — بيترسم بس والعدّاد مفتوح، ومش بيغيّر أي رصيد */
+  function diffPainter(m, bal) {
+    var sumBox = m.querySelector('[data-denom-sum]');
+    var panel = m.querySelector('.denom');
+    var last = 0;
+    function paint(total) {
+      if (!sumBox) return;
+      last = total;
+      if (panel && panel.hidden) { sumBox.innerHTML = ''; sumBox.hidden = true; return; }
+      sumBox.hidden = false;
+      sumBox.classList.add('denom-sum-v2');
+      var b = (typeof bal === 'function') ? bal() : bal;
+      var diff = Math.round((total - b) * 100) / 100;
+      var dTxt = !diff ? '0' : (diff < 0 ? 'ناقص ' + U.money(Math.abs(diff), { bare: true }) : 'زايد ' + U.money(Math.abs(diff), { bare: true }));
+      var cls = diff < 0 ? ' neg' : (diff > 0 ? ' pos' : '');
+      var strip = !diff
+        ? '<div class="dd-strip ok"><span>مطابق — مفيش فرق</span><span>0 ج.م</span></div>'
+        : '<div class="dd-strip' + (diff > 0 ? ' pos' : '') + '"><span>' +
+          (diff < 0 ? 'مش مسجّل في المصاريف' : 'زيادة في العدّ — مش مسجّلة في المصاريف') +
+          '</span><span>' + U.money(Math.abs(diff), { bare: true }) + ' ج.م</span></div>';
+      sumBox.innerHTML =
+        '<div class="denom-diff">' +
+          '<div class="dd-cell"><div class="dd-l">اللي عدّيته</div><div class="dd-v">' + U.money(total, { bare: true }) + '</div></div>' +
+          '<div class="dd-cell"><div class="dd-l">رصيد الخزنة</div><div class="dd-v">' + U.money(b, { bare: true }) + '</div></div>' +
+          '<div class="dd-cell dd-diff' + cls + '"><div class="dd-l">الفرق</div><div class="dd-v">' + dTxt + '</div></div>' +
+        '</div>' + strip;
+    }
+    var t = m.querySelector('[data-denom-toggle]');
+    if (t) t.addEventListener('click', function () { setTimeout(function () { paint(last); }, 40); });
+    return paint;
+  }
+
+  /* شيت عدّاد الفئات من كارت الخزنة مباشرة — نفس العدّاد بالظبط، مدخل تاني */
+  function counterModal(acc) {
+    if (!acc || !window.Denom) return;
+    U.modal({
+      title: 'عداد الفئات',
+      body: '<form class="form-grid" novalidate>' +
+        '<input type="hidden" name="opening" value="' + U.num(acc.opening) + '">' +
+        '<div class="span2" data-denom-wrap>' + Denom.toggleHtml() +
+          Denom.html(acc.denoms, { hideApply: true, note: 'العدّاد بيتحفظ مع الخزنة على طول. مجموع الفئات هو اللي بيتقارن برصيد الخزنة — والفرق انت اللي بتسجله مصروف عادي.' }) +
+          '<div class="denom-sum" data-denom-sum></div></div>' +
+        '</form>',
+      footer: '<button class="btn btn-primary" data-close>تم</button>',
+      onMount: function (m) {
+        var paint = diffPainter(m, function () { return M.accountBalance(acc.id); });
+        Denom.wire(m, {
+          input: '[name=opening]',
+          onChange: function (c) { M.setAccountDenoms(acc.id, c); },
+          onTotals: paint
+        });
+        /* اللوحة مفتوحة على طول — هو فاتح الشيت عشان يعدّ */
+        var t = m.querySelector('[data-denom-toggle]');
+        if (t && t.getAttribute('aria-expanded') !== 'true') t.click();
+      },
+      onClose: function () { App.render(); }
+    });
+  }
+
   function accountModal(acc) {
     var isNew = !acc;
     var a = acc || { name: '', bank: '', kind: 'bank', opening: 0, note: '' };
@@ -125,55 +181,14 @@
         '<div class="field" data-last4-field' + (a.kind === 'cash' ? ' hidden' : '') + '><label>آخر ٤ أرقام <span class="muted" style="font-weight:400">(اختياري)</span></label><input class="input" name="last4" inputmode="numeric" maxlength="4" value="' + U.esc(a.last4 || '') + '" placeholder="1234" dir="ltr"><div class="hint">لو عندك أكتر من حساب في نفس الجهة.</div></div>' +
         '<div class="field"><label>الرصيد الافتتاحي</label><input class="input" name="opening" type="number" step="any" value="' + U.num(a.opening) + '"><div class="hint">الفلوس اللي في الحساب قبل ما تبدأ تسجل هنا.</div></div>' +
         '<div class="field"><label>ملاحظة</label><input class="input" name="note" value="' + U.esc(a.note || '') + '" placeholder="اختياري"></div>' +
-        /* عدّاد الفئات للخزنة الكاش بس — البنوك والكروت ملهاش عدّاد ورق */
-        '<div class="span2" data-denom-wrap' + (a.kind === 'cash' ? '' : ' hidden') + '>' + Denom.toggleHtml() + Denom.html(a.denoms, { hideApply: true, note: 'العدّاد بيتحفظ مع الخزنة. مجموع الفئات هو اللي بيتقارن برصيد الخزنة — والفرق انت اللي بتسجله مصروف عادي.' }) + '<div class="denom-sum" data-denom-sum></div></div>' +
         VH.colorField('acc-colors', a.color || '', 'لون الحساب', 'اللون ده بيظهر في الحساب وفي الرئيسية.') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="acc-form">حفظ</button>',
       onMount: function (m, close) {
         var getAccColor = VH.colorWire(m, 'acc-colors', a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]);
-        /* سطر مجموع الفئات · رصيد الخزنة · الفرق — مفيش أي تطبيق تلقائي على الرصيد */
-        var sumBox = m.querySelector('[data-denom-sum]');
-        var denomPanel = m.querySelector('.denom');
-        var lastTotal = 0;
-        function paintSum(total) {
-          if (!sumBox) return;
-          lastTotal = total;
-          /* بلوك الفرق جوه العدّاد بس — لو العدّاد مقفول مفيش أي حاجة في شاشة التعديل */
-          if (denomPanel && denomPanel.hidden) { sumBox.innerHTML = ''; sumBox.hidden = true; return; }
-          sumBox.hidden = false;
-          sumBox.classList.add('denom-sum-v2');
-          var bal = acc ? M.accountBalance(acc.id) : U.num(a.opening);
-          var diff = Math.round((total - bal) * 100) / 100;
-          var dTxt = !diff ? '0' : (diff < 0 ? 'ناقص ' + U.money(Math.abs(diff), { bare: true }) : 'زايد ' + U.money(Math.abs(diff), { bare: true }));
-          var cls = diff < 0 ? ' neg' : (diff > 0 ? ' pos' : '');
-          var strip = !diff
-            ? '<div class="dd-strip ok"><span>مطابق — مفيش فرق</span><span>0 ج.م</span></div>'
-            : '<div class="dd-strip' + (diff > 0 ? ' pos' : '') + '"><span>' +
-              (diff < 0 ? 'مش مسجّل في المصاريف' : 'زيادة في العدّ — مش مسجّلة في المصاريف') +
-              '</span><span>' + U.money(Math.abs(diff), { bare: true }) + ' ج.م</span></div>';
-          sumBox.innerHTML =
-            '<div class="denom-diff">' +
-              '<div class="dd-cell"><div class="dd-l">اللي عدّيته</div><div class="dd-v">' + U.money(total, { bare: true }) + '</div></div>' +
-              '<div class="dd-cell"><div class="dd-l">رصيد الخزنة</div><div class="dd-v">' + U.money(bal, { bare: true }) + '</div></div>' +
-              '<div class="dd-cell dd-diff' + cls + '"><div class="dd-l">الفرق</div><div class="dd-v">' + dTxt + '</div></div>' +
-            '</div>' + strip;
-        }
-        /* فتح/قفل العدّاد بيعيد رسم بلوك الفرق (ظاهر بس وهو مفتوح) */
-        var denomToggle = m.querySelector('[data-denom-toggle]');
-        if (denomToggle) denomToggle.addEventListener('click', function () {
-          setTimeout(function () { paintSum(lastTotal); }, 40);
-        });
-        /* عدّاد الفئات جنب الرصيد الافتتاحي */
-        if (window.Denom) Denom.wire(m, {
-          input: '[name=opening]',
-          onChange: function (c) { if (acc) M.setAccountDenoms(acc.id, c); },
-          onTotals: paintSum
-        });
         /* آخر ٤ أرقام للكروت والحسابات بس — الخزنة الكاش ملهاش آخر ٤ أرقام */
         var kindSel = m.querySelector('[name=kind]');
         var last4Field = m.querySelector('[data-last4-field]');
-        var denomWrap = m.querySelector('[data-denom-wrap]');
         function syncKind() {
           if (!kindSel) return;
           var cash = kindSel.value === 'cash';
@@ -182,16 +197,6 @@
             if (cash) {
               var l4 = last4Field.querySelector('[name=last4]');
               if (l4) l4.value = '';
-            }
-          }
-          /* العدّاد بيظهر في الخزنة الكاش بس */
-          if (denomWrap) {
-            denomWrap.hidden = !cash;
-            if (!cash) {
-              var p = denomWrap.querySelector('.denom');
-              var t = denomWrap.querySelector('[data-denom-toggle]');
-              if (p) p.hidden = true;
-              if (t) { t.classList.remove('on'); t.setAttribute('aria-expanded', 'false'); }
             }
           }
         }

@@ -300,22 +300,6 @@ input,select,textarea{font-family:inherit}
 .cash-chev:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .cash-chev.open{transform:rotate(180deg)}
 .kpi.cash .cash-sub2{font-size:11px;color:rgba(255,255,255,.85);margin-top:5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* بلوك فرق العدّاد على كارت خزنة الكاش في «أرصدتك» — عرض بس (نسخة مضغوطة من بلوك الشيت) */
-.cash-diff{display:flex;gap:4px}
-.cash-diff .cd-cell{flex:1 1 0;min-width:0;border-radius:10px;padding:5px 3px;text-align:center;border:1px solid var(--line);background:var(--surface)}
-.cash-diff .cd-l{font-size:9px;font-weight:600;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
-.cash-diff .cd-v{font-size:11.5px;font-weight:800;margin-top:1px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink);line-height:1.4}
-.cash-diff .cd-diff.neg{border-color:#e6b8b8;background:#fdf4f4}
-.cash-diff .cd-diff.neg .cd-l{color:#8a4a4a}
-.cash-diff .cd-diff.neg .cd-v{color:var(--expense)}
-.cash-diff .cd-diff.pos{border-color:#b9dcc9;background:#f1faf5}
-.cash-diff .cd-diff.pos .cd-l{color:#2f6b4f}
-.cash-diff .cd-diff.pos .cd-v{color:var(--brand-ink)}
-.cash-diff-strip{margin-top:5px;border-radius:8px;padding:0 8px;min-height:18px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:9.5px;font-weight:800;color:#fff;background:#d64545;line-height:18px}
-.cash-diff-strip span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
-.cash-diff-strip.pos{background:var(--brand-ink)}
-.cash-diff-strip.ok{background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
-@media (max-width:520px){.cash-diff .cd-v{font-size:11px}.cash-diff-strip{font-size:9px;padding:0 6px}}
 .kpi.cash .cash-owe{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.88);margin-top:3px;text-align:center}
 .cash-total-sm{font-size:19px;font-weight:700;letter-spacing:-.4px;margin-top:2px;font-variant-numeric:tabular-nums}
 .cash-pop-bg{position:fixed;inset:0;z-index:120;background:transparent}
