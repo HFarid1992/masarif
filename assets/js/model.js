@@ -582,7 +582,7 @@
       });
       var cats = Object.keys(byCat).map(function (id) {
         var c = M.category(id);
-        return { id: id, name: c ? c.name : 'أخرى', color: c ? M.catColor(c) : '#9aa8a3', amount: byCat[id] };
+        return { id: id, name: c ? c.name : 'بدون صنف', color: c ? M.catColor(c) : '#9aa8a3', amount: byCat[id] };
       }).filter(function (c) { return c.amount > 0; }).sort(function (a, b) { return b.amount - a.amount; });
       return { income: income, expense: expense, net: income - expense, byCat: cats, count: count, list: list };
     },
@@ -1128,7 +1128,7 @@
         categories: (M.db.categories || []).length,
         log: (M.db.log || []).length
       };
-      var fresh = emptyDb();
+      var fresh = bareDb();   /* فاضي بجد: مفيش أصناف افتراضية ولا خزنة */
       fresh.log = [];
       M.db = normalize(fresh);
       M.state.month = U.thisMonth();
@@ -1241,6 +1241,29 @@
     },
     /* استيراد سجل تاريخي: بيضيف حركات قديمة كـ«سجل» — بتظهر في التقارير والفلترة
        بالشهر، بس مش بتلمس الأرصدة الحالية ولا المستحق على الأطراف */
+    /* استيراد بنود الأطراف: بيضيف بنود لأطراف موجودة بالاسم بس — مش بيعمل أطراف جديدة،
+       ومش بيلمس أي حركة أو رصيد أو تصنيف. البند وصف بس (مالوش مبلغ). */
+    importPartyItems: function (obj) {
+      if (M.isMember() || !M.canWrite()) return { added: 0, skipped: 0, missing: [], error: 'ده للمالك بس.' };
+      var list = obj && obj.parties;
+      if (!Array.isArray(list)) return { added: 0, skipped: 0, missing: [], error: 'مفيش أطراف في الملف' };
+      var added = 0, skipped = 0, missing = [];
+      list.forEach(function (row) {
+        if (!row || !row.name) return;
+        var p = M.partyByName(row.name);
+        if (!p) { missing.push(row.name); return; }
+        (row.items || []).forEach(function (it) {
+          var nm = cleanName(typeof it === 'string' ? it : (it && it.name) || '');
+          if (!nm) return;
+          if (M.dupIn(p.items || [], nm)) { skipped++; return; }
+          var made = M.addPartyItem(p.name, nm);
+          if (made) added++; else skipped++;
+        });
+      });
+      M.log('data', 'استورد', 'بنود أطراف — ' + added + ' بند');
+      return { added: added, skipped: skipped, missing: missing };
+    },
+
     importHistory: function (obj) {
       if (M.isMember() || !M.canWrite()) return { added: 0, skipped: 0, error: 'ده للمالك بس.' };
       if (!obj || !Array.isArray(obj.transactions)) return { added: 0, skipped: 0, error: 'مفيش حركات في الملف' };

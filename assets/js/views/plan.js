@@ -835,6 +835,8 @@
         '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="imp-file" accept="application/json,.json" hidden></label></div>' +
         '<div class="setting-row"><div><div class="s-t">استيراد سجل قديم</div><div class="s-s">حركات الشهور اللي فاتت (مصروفات أو تحصيلات قديمة) — بتتضاف للتقارير والشهور، <b>ومش بتغيّر أرصدتك الحالية</b>.</div></div>' +
         '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="hist-file" accept="application/json,.json" hidden></label></div>' +
+        '<div class="setting-row"><div><div class="s-t">استيراد بنود الأطراف</div><div class="s-s">بيضيف بنود (أسماء السلف) لسلف موجودين عندك بالاسم — <b>مش بيعمل أطراف جديدة ولا بيسجل أي حركة ولا بيغيّر رصيد</b>.</div></div>' +
+        '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="pitems-file" accept="application/json,.json" hidden></label></div>' +
         '<div class="setting-row"><div><div class="s-t">مسح البيانات</div><div class="s-s">اختار هتمسح إيه بالظبط، ولو عايز حدّد فترة للحركات. مفيش رجوع، خد نسخة الأول.</div></div>' +
         (M.canWipe() ? '<button class="btn btn-sm btn-danger" data-empty>امسح…</button>' : '<span class="small muted">للمالك بس</span>') + '</div>' +
         '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">' +
@@ -1230,6 +1232,25 @@
         fr.readAsText(f);
       };
 
+      var pitems = root.querySelector('#pitems-file');
+      if (pitems) pitems.onchange = function () {
+        var f = pitems.files[0];
+        if (!f) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var obj;
+          try { obj = JSON.parse(fr.result); } catch (e) { U.toast('الملف مش صالح: مش JSON', 'err'); return; }
+          var r = M.importPartyItems(obj);
+          pitems.value = '';
+          if (r.error) { U.toast(r.error, 'err'); return; }
+          var msg = 'اتضاف ' + r.added + ' بند' + (r.skipped ? ' · اتخطى ' + r.skipped : '');
+          if (r.missing && r.missing.length) msg += ' · مفيش طرف اسمه: ' + r.missing.join('، ');
+          U.toast(msg, r.missing && r.missing.length ? 'err' : 'ok');
+          App.render();
+        };
+        fr.readAsText(f);
+      };
+
       var imp = root.querySelector('#imp-file');
       if (imp) imp.onchange = function () {
         var f = imp.files[0];
@@ -1311,7 +1332,7 @@
                 title: 'متأكد؟ مسح كل حاجة',
                 body: '<div class="form-grid"><div class="field span2">' +
                   '<div class="help" style="line-height:1.9">هيمسح <b>كل حاجة</b>: الحركات، الأرصدة، الكروت، الأطراف، الميزانيات، الأصناف، وكمان <b>السجل</b> كله.<br>' +
-                  'التطبيق هيرجع زي أول مرة: خزنة كاش واحدة برصيد ٠ والأصناف الافتراضية بس.<br>' +
+                  'التطبيق هيبقى <b>فاضي تمام</b>: مفيش أصناف، ولا خزنة، ولا حسابات، ولا كروت — هتبدأ من الصفر بإيدك.<br>' +
                   '<b>مفيش رجوع بعد الخطوة دي.</b> خد نسخة احتياطية الأول لو مش متأكد.</div></div></div>',
                 footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-danger" type="button" data-wipe-all-go>أيوه، امسح كل حاجة</button>',
                 onMount: function (m2, close2) {

@@ -87,7 +87,7 @@
       return Store.create().then(function (ad) {
         return ad.load().then(function (db) { return { ad: ad, db: db }; });
       }).then(function (r) {
-        var fresh = !(r.db && r.db.transactions);
+        var fresh = !r.db;   /* أول تشغيل بجد بس — لو فيه صف محفوظ (حتى لو فاضي) منزرعش افتراضي */
         var db = fresh ? M.empty() : r.db;
         M.init(r.ad, db);
         /* تغييرات من آخر مرة ما اتزامنتش مع السيرفر: بنعرضها ونحاول نبعتها،

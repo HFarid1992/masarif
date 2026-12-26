@@ -21,7 +21,9 @@
     M.mainCats(kind).forEach(function (m) {
       out += '<option value="' + m.id + '"' + (selected === m.id ? ' selected' : '') + '>' + U.esc(m.name) + '</option>';
     });
-    return out + '<option value="__new"' + (selected === '__new' ? ' selected' : '') + '>＋ صنف جديد…</option>';
+    out += '<option value="__new"' + (selected === '__new' ? ' selected' : '') + '>＋ صنف جديد…</option>';
+    /* الصنف اختياري — «بدون صنف» آخر اختيار عشان اللي عنده أصناف يفضل زي ما هو */
+    return out + '<option value=""' + (selected === '' ? ' selected' : '') + '>بدون صنف (اختياري)</option>';
   }
   /* بنود الصنف المختار — فاضية لو مفيش بنود (ساعتها الخانة بتختفي والحركة بتتسجل على الرئيسي) */
   function itemOptions(mainId, selected) {
@@ -122,16 +124,16 @@
 
     if (d.type === 'expense' || d.type === 'income') {
       var noCats = !M.categories(d.type).length;
-      h += '<div class="field"><label for="f-cat">' + (d.type === 'income' ? 'مصدر الدخل' : 'الصنف') + '</label><select id="f-cat" class="select">' + mainOptions(d.type, noCats ? '__new' : d.catMain) + '</select></div>';
+      h += '<div class="field"><label for="f-cat">' + (d.type === 'income' ? 'مصدر الدخل' : 'الصنف') + ' <span class="small muted">(اختياري)</span></label><select id="f-cat" class="select">' + mainOptions(d.type, noCats ? '' : d.catMain) + '</select></div>';
       h += catItemField(noCats ? '__new' : d.catMain, d.catItem);
-      h += '<div class="field span2" id="newcat-wrap"' + (noCats || d.catId === '__new' ? '' : ' hidden') + '><label for="f-newcat">اسم الصنف الجديد</label><input id="f-newcat" class="input" placeholder="مثال: صيانة عربية" value="' + U.esc(d.newCat) + '">' +
+      h += '<div class="field span2" id="newcat-wrap"' + (d.catId === '__new' || d.catMain === '__new' ? '' : ' hidden') + '><label for="f-newcat">اسم الصنف الجديد</label><input id="f-newcat" class="input" placeholder="مثال: صيانة عربية" value="' + U.esc(d.newCat) + '">' +
         '<div class="field" style="margin-top:8px"><label for="f-newcat-parent">يتضاف تحت</label><select id="f-newcat-parent" class="select">' +
         '<option value="">صنف رئيسي جديد</option>' +
         M.mainCats(d.type).map(function (m) {
           return '<option value="' + m.id + '"' + (d.newCatParent === m.id ? ' selected' : '') + '>' + U.esc(m.name) + ' — بند جواه</option>';
         }).join('') + '</select></div>' +
         (noCats
-          ? '<div class="hint">مفيش أصناف ' + (d.type === 'income' ? 'دخل' : 'مصروف') + ' لسه — اكتب اسم أول صنف هنا وهيتحفظ في «تصنيفات الحركات».</div>'
+          ? '<div class="hint">مفيش أصناف ' + (d.type === 'income' ? 'دخل' : 'مصروف') + ' لسه — تقدر تسجّل الحركة من غير صنف، أو تكتب اسم صنف هنا (اختياري) وهيتحفظ في «تصنيفات الحركات».</div>'
           : '<div class="hint">هيتضاف للقائمة على طول ويبقى تختاره بعد كده.</div>') +
         '</div>';
       h += '<div class="field span2"><label for="f-note">البيان / الوصف</label><input id="f-note" class="input" placeholder="مثال: سوبر ماركت" value="' + U.esc(d.note) + '"></div>';
@@ -514,15 +516,18 @@
 
     if (d.type === 'expense' || d.type === 'income') {
       if (amount <= 0) { U.toast('اكتب مبلغ أكبر من صفر', 'err'); return; }
-      var catId = d.catId;
-      if (catId === '__new' || !catId) {
+      /* الصنف اختياري: لو مفيش صنف ومفيش اسم جديد، الحركة بتتحفظ بدون صنف */
+      var catId = d.catId || null;
+      if (catId === '__new') {
         var nm = (d.newCat || '').trim();
-        if (!nm) { U.toast('اكتب اسم الصنف الجديد', 'err'); return; }
-        var parentId = d.newCatParent || null;
-        var existing = M.dupIn(M.categories(d.type).filter(function (c) {
-          return parentId ? c.parentId === parentId : !c.parentId;
-        }), nm);
-        catId = existing ? existing.id : (M.addCategory(nm, d.type, parentId) || {}).id;
+        if (!nm) { catId = null; }
+        else {
+          var parentId = d.newCatParent || null;
+          var existing = M.dupIn(M.categories(d.type).filter(function (c) {
+            return parentId ? c.parentId === parentId : !c.parentId;
+          }), nm);
+          catId = existing ? existing.id : (M.addCategory(nm, d.type, parentId) || {}).id;
+        }
       }
       var pay = (d.pay || '').split(':');
       if (!pay[1]) { U.toast('اختار طريقة الدفع', 'err'); return; }
