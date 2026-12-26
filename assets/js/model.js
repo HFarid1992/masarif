@@ -1633,6 +1633,143 @@
       return out;
     },
 
+    /* ===== معاينة أقسام ملف نسخة (للاستعادة الانتقائية) =====
+       بيرجّع لكل قسم: كام في الملف وكام عندك دلوقتي. مفيش أي تغيير هنا. */
+    restorePreview: function (obj) {
+      obj = obj || {};
+      var n = function (a) { return Array.isArray(a) ? a.length : 0; };
+      var items = 0, myItems = 0;
+      (obj.parties || []).forEach(function (p) { items += ((p && p.items) || []).length; });
+      (M.db.parties || []).forEach(function (p) { myItems += ((p && p.items) || []).length; });
+      var fs = obj.settings || {}, cs = M.db.settings || {};
+      return {
+        accounts: { file: n(obj.accounts), mine: n(M.db.accounts) },
+        cards: { file: n(obj.cards), mine: n(M.db.cards) },
+        categories: { file: n(obj.categories), mine: n(M.db.categories) },
+        parties: { file: n(obj.parties), mine: n(M.db.parties), items: items, myItems: myItems },
+        transactions: { file: n(obj.transactions), mine: n(M.db.transactions) },
+        budgets: { file: n(obj.budgets), mine: n(M.db.budgets) },
+        settings: { file: (fs.currency || fs.locale) ? 1 : 0, mine: (cs.currency || cs.locale) ? 1 : 0, currency: fs.currency || '', locale: fs.locale || '' },
+        log: { file: n(obj.log), mine: n(M.db.log) }
+      };
+    },
+
+    /* ===== الاستعادة الانتقائية: كل قسم معلّم بيتمسح ويترجع من الملف، والباقي ما يتلمسش ===== */
+    restoreSections: function (obj, opts) {
+      if (M.isMember() || !M.canWrite()) return { error: 'ده للمالك بس.' };
+      if (!obj || typeof obj !== 'object') return { error: 'الملف مش صالح' };
+      var sec = (opts && opts.sections) || {};
+      var want = function (k) { return sec[k] !== false; };
+      var copy = function (x) { return JSON.parse(JSON.stringify(x == null ? null : x)); };
+      var out = { accounts: 0, cards: 0, categories: 0, parties: 0, items: 0, txns: 0, budgets: 0,
+        settings: 0, log: 0, skipped: 0, orphans: 0, sections: [] };
+
+      /* أسماء العناصر قبل التغيير — بنستخدمها لو رقم الحساب في الملف مختلف عن اللي عندك */
+      var oldName = { accounts: {}, cards: {}, categories: {} };
+      (M.db.accounts || []).forEach(function (a) { oldName.accounts[a.id] = normName(a.name); });
+      (M.db.cards || []).forEach(function (c) { oldName.cards[c.id] = normName(c.name); });
+      (M.db.categories || []).forEach(function (c) { oldName.categories[c.id] = normName(c.name); });
+      var fileName = { accounts: {}, cards: {}, categories: {} };
+      (obj.accounts || []).forEach(function (a) { if (a && a.id) fileName.accounts[a.id] = normName(a.name); });
+      (obj.cards || []).forEach(function (c) { if (c && c.id) fileName.cards[c.id] = normName(c.name); });
+      (obj.categories || []).forEach(function (c) { if (c && c.id) fileName.categories[c.id] = normName(c.name); });
+
+      /* الاستبدال: القسم المختار بيتمسح كله ويترجع من الملف بنفس أرقامه */
+      if (want('accounts') && Array.isArray(obj.accounts)) {
+        M.db.accounts = copy(obj.accounts); out.accounts = M.db.accounts.length; out.sections.push('الأرصدة');
+      }
+      if (want('cards') && Array.isArray(obj.cards)) {
+        M.db.cards = copy(obj.cards); out.cards = M.db.cards.length; out.sections.push('الكروت');
+      }
+      if (want('categories') && Array.isArray(obj.categories)) {
+        M.db.categories = copy(obj.categories); out.categories = M.db.categories.length; out.sections.push('التصنيفات');
+      }
+      if (want('parties') && Array.isArray(obj.parties)) {
+        M.db.parties = copy(obj.parties); out.parties = M.db.parties.length;
+        M.db.parties.forEach(function (p) { out.items += ((p && p.items) || []).length; });
+        out.sections.push('الأطراف');
+      }
+      if (want('budgets') && Array.isArray(obj.budgets)) {
+        M.db.budgets = copy(obj.budgets); out.budgets = M.db.budgets.length; out.sections.push('الميزانيات');
+      }
+      var txnsRestored = !!(want('transactions') && Array.isArray(obj.transactions));
+      if (txnsRestored) {
+        M.db.transactions = copy(obj.transactions); out.txns = M.db.transactions.length; out.sections.push('الحركات');
+      }
+      if (want('settings') && obj.settings && typeof obj.settings === 'object') {
+        var keepFlag = (M.db.settings && M.db.settings.cardDaysMigrated) || obj.settings.cardDaysMigrated;
+        M.db.settings = copy(obj.settings);
+        if (keepFlag) M.db.settings.cardDaysMigrated = true;
+        out.settings = 1; out.sections.push('الإعدادات');
+      }
+      if (want('log') && Array.isArray(obj.log)) {
+        M.db.log = copy(obj.log); out.log = M.db.log.length; out.sections.push('السجل');
+      }
+      if (!out.sections.length) return { error: 'ما اخترتش أي قسم ترجعه.' };
+
+      /* ربط الحركات والميزانيات بالحسابات/الكروت/التصنيفات اللي عندك دلوقتي */
+      var byName = { accounts: {}, cards: {}, categories: {} };
+      (M.db.accounts || []).forEach(function (a) { byName.accounts[normName(a.name)] = a.id; });
+      (M.db.cards || []).forEach(function (c) { byName.cards[normName(c.name)] = c.id; });
+      (M.db.categories || []).forEach(function (c) { byName.categories[normName(c.name)] = c.id; });
+      var lists = { accounts: M.db.accounts || [], cards: M.db.cards || [], categories: M.db.categories || [] };
+      function fix(id, kind) {
+        if (!id) return id;
+        var has = lists[kind].some(function (x) { return x.id === id; });
+        if (has) return id;
+        var nm = oldName[kind][id] || fileName[kind][id];
+        if (nm && byName[kind][nm]) return byName[kind][nm];
+        return null;
+      }
+      var kept = [];
+      (M.db.transactions || []).forEach(function (t) {
+        var needsAcc = (t.type === 'income' || t.type === 'loan' || t.type === 'collect' || t.type === 'cardpay' ||
+          t.type === 'transfer' || (t.type === 'expense' && t.payKind !== 'card'));
+        var bad = false;
+        if (t.accountId) { var a2 = fix(t.accountId, 'accounts'); if (a2) t.accountId = a2; else if (needsAcc) bad = true; }
+        else if (needsAcc) bad = true;
+        if (t.toAccountId) { var a3 = fix(t.toAccountId, 'accounts'); if (a3) t.toAccountId = a3; else bad = true; }
+        if (t.cardId) { var c2 = fix(t.cardId, 'cards'); if (c2) t.cardId = c2; else if (t.payKind === 'card') bad = true; }
+        if (t.toCardId) { var c3 = fix(t.toCardId, 'cards'); if (c3) t.toCardId = c3; else bad = true; }
+        if (t.categoryId) { var g2 = fix(t.categoryId, 'categories'); if (g2) t.categoryId = g2; }
+        if (bad) kept.push(t);
+      });
+      if (kept.length) {
+        if (txnsRestored) {
+          /* الحركات اللي جاية من الملف ومش لاقية حسابها/كارتـها: مش بنحطها عشان ما تبقاش معلّقة */
+          var drop = {};
+          kept.forEach(function (t) { drop[t.id] = 1; });
+          M.db.transactions = M.db.transactions.filter(function (t) { return !drop[t.id]; });
+          out.skipped = kept.length; out.txns = M.db.transactions.length;
+        } else {
+          out.orphans = kept.length;
+        }
+      }
+      var budgetsRestored = !!(want('budgets') && Array.isArray(obj.budgets));
+      if (Array.isArray(M.db.budgets)) {
+        var bdrop = 0, borphan = 0;
+        M.db.budgets = M.db.budgets.filter(function (b) {
+          if (!b || !b.categoryId) { if (budgetsRestored) { bdrop++; return false; } borphan++; return true; }
+          var g = fix(b.categoryId, 'categories');
+          if (!g) { if (budgetsRestored) { bdrop++; return false; } borphan++; return true; }
+          b.categoryId = g; return true;
+        });
+        if (bdrop) { out.skipped += bdrop; out.budgets = M.db.budgets.length; }
+        if (borphan) out.orphans += borphan;
+      }
+      /* الترتيب اليدوي بيتظبط للأقسام اللي رجعت بس — الأقسام التانية ما تتلمسش */
+      if (want('accounts') && Array.isArray(obj.accounts)) {
+        M.db.accounts.forEach(function (a, i) { if (!isFinite(Number(a.order))) a.order = i; });
+      }
+      if (want('cards') && Array.isArray(obj.cards)) {
+        M.db.cards.forEach(function (c, i) { if (!isFinite(Number(c.order))) c.order = i; });
+      }
+      sortTxns();
+      M.log('data', 'استرجع', 'من ملف — ' + out.sections.join(' · '));
+      M.persist();
+      return out;
+    },
+
     /* استيراد بنود الأطراف: بيضيف بنود لأطراف موجودة بالاسم بس — مش بيعمل أطراف جديدة،
        ومش بيلمس أي حركة أو رصيد أو تصنيف. البند وصف بس (مالوش مبلغ). */
     importPartyItems: function (obj) {

@@ -711,7 +711,7 @@
         /* تلاتة بس — مفيش زراير استيراد تانية على الشاشة */
         '<div class="setting-row"><div><div class="s-t">تصدير نسخة</div><div class="s-s">بتنزّل ملف فيه كل حاجة: حساباتك وكروتك وأطرافك وتصنيفاتك وحركاتك وميزانياتك — تقدر تحميه بباسورد.</div></div>' +
         '<button class="btn btn-sm" data-export>' + U.icon('download', 15) + ' تصدير</button></div>' +
-        '<div class="setting-row"><div><div class="s-t">استعادة إعداد كامل</div><div class="s-s">بترجّع حساباتك وكروتك وأصنافك وأطرافك من ملف — بتضيف اللي ناقص بس، والموجود ما يتكررش.</div></div>' +
+        '<div class="setting-row"><div><div class="s-t">استعادة إعداد كامل</div><div class="s-s">بترجّع الأقسام اللي تختارها من ملف — والباقي بيفضل زي ما هو.</div></div>' +
         '<label class="btn btn-sm btn-primary" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="setup-file" accept=".json,application/json,text/plain,*/*" hidden></label></div>' +
         '<div class="setting-row"><div><div class="s-t">مسح البيانات</div><div class="s-s">بتمسح اللي تختاره (حركات، أرصدة، كروت، أطراف، أصناف، سجل). مفيش رجوع — صدّر نسخة الأول.</div></div>' +
         (M.canWipe() ? '<button class="btn btn-sm btn-danger" data-empty>امسح…</button>' : '<span class="small muted">للمالك بس</span>') + '</div>' +
@@ -1115,8 +1115,9 @@
           footer: '<button class="btn btn-ghost" data-close>تمام</button>'
         });
       }
-      function setupDone(r) {
-        if (!r || typeof r !== 'object') { setupFail('الاستيراد رجع من غير نتيجة — جرّب تاني، ولو كرر نفسه قوللي.'); return; }
+      /* الاستعادة الانتقائية: كل قسم معلّم بيتمسح ويترجع من الملف، والباقي ما يتلمسش */
+      function restoreDone(r) {
+        if (!r || typeof r !== 'object') { setupFail('الاستعادة رجعت من غير نتيجة — جرّب تاني.'); return; }
         if (r.error) { setupFail(r.error); return; }
         var bits = [];
         if (r.accounts) bits.push(r.accounts + ' حساب');
@@ -1126,71 +1127,130 @@
         if (r.items) bits.push(r.items + ' بند');
         if (r.txns) bits.push(r.txns + ' حركة');
         if (r.budgets) bits.push(r.budgets + ' ميزانية');
-        var skippedNote = r.skipped ? '<div class="help" style="margin-top:8px">اتخطى ' + r.skipped + ' بند لأن حسابه أو كوكبه مش موجود ومش مختار.</div>' : '';
-        var kept = (r.kept && r.kept.length) ? '<div class="help" style="margin-top:8px">كانوا موجودين فما اتلمسوش: ' + U.esc(r.kept.join(' · ')) + '</div>' : '';
+        if (r.settings) bits.push('الإعدادات');
+        if (r.log) bits.push(r.log + ' سطر سجل');
+        var notes = '';
+        if (r.skipped) notes += '<div class="help" style="margin-top:8px">اتخطى ' + r.skipped + ' بند لأن حسابه أو صنفه مش موجود في الملف اللي رجعته.</div>';
+        if (r.orphans) notes += '<div class="help" style="margin-top:8px">' + r.orphans + ' حركة أو ميزانية بقيت مربوطة بحساب أو صنف مش موجود — راجعها.</div>';
         U.modal({
-          title: bits.length ? 'تمت الاستعادة' : 'كل حاجة موجودة خلاص',
+          title: 'تمت الاستعادة',
           body: '<div class="form-grid"><div class="field span2"><div class="help" style="line-height:1.9">' +
-            (bits.length ? 'اتضاف: <b>' + bits.join(' · ') + '</b>' : 'مفيش حاجة اتضافت — كل اللي في الملف موجود عندك بالفعل.') +
-            '</div>' + kept + skippedNote + '</div></div>',
+            'اللي رجع من الملف: <b>' + bits.join(' · ') + '</b><br>الباقي زي ما هو.' +
+            '</div>' + notes + '</div></div>',
           footer: '<button class="btn btn-primary" data-close>تمام</button>'
         });
         App.render();
       }
-      function setupRun(text) {
-        var obj;
-        try { obj = JSON.parse(text); } catch (e) {
-          setupFail('الكود مش JSON صالح. اتأكد إنك اخترت ملف الاستعادة نفسه (مش صورة ولا ملف تاني).');
-          return;
-        }
-        var pv;
-        try { pv = M.setupPreview(obj); } catch (e) { setupFail('مش قادر أقرا محتوى الملف: ' + ((e && e.message) || e)); return; }
-        if (!pv) { setupFail('الملف مش صالح.'); return; }
-        var rows = [
-          ['accounts', 'الحسابات (الخزنة والبنوك والمحافظ)', pv.accounts],
-          ['cards', 'الكروت', pv.cards],
-          ['categories', 'التصنيفات ومصادر الدخل', pv.categories],
-          ['parties', 'الأطراف وبنودهم', { total: pv.parties.total, fresh: pv.parties.fresh, extra: pv.parties.items + ' بند' }],
-          ['transactions', 'الحركات (أرصدة افتتاحية وسلف)', pv.transactions],
-          ['budgets', 'الميزانيات', pv.budgets]
-        ].filter(function (r) { return r[2] && r[2].total > 0; });
-        if (!rows.length) { setupFail('الملف مفيهوش حاجة تستعيدها.'); return; }
-        var list = rows.map(function (r) {
-          var d = r[2];
-          var sub = d.fresh ? ('هيتضاف ' + d.fresh + ' من ' + d.total) : 'كله موجود عندك بالفعل';
-          if (d.extra) sub += ' · ' + d.extra;
-          return '<label class="row" style="gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)">' +
-            '<input type="checkbox" data-sec="' + r[0] + '" checked style="margin-top:3px">' +
-            '<span style="flex:1"><b style="font-size:13px">' + U.esc(r[1]) + '</b>' +
-            '<span class="small muted" style="display:block">' + U.esc(sub) + '</span></span></label>';
-        }).join('');
+
+      /* الملف ممكن يكون مشفّر: بنطلب الباسورد الأول */
+      function setupAskPass(obj, fileName) {
         U.modal({
-          title: 'الملف فيه إيه؟',
-          body: '<div class="form-grid"><div class="field span2"><div class="help" style="margin-bottom:6px">شيل علامة أي قسم مش عايزه — الباقي بيتاستعيد عادي.</div>' + list + '</div></div>',
-          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="button" data-setup-go>استعيد المختار</button>',
+          title: 'الملف مشفّر',
+          body: '<form id="setup-pass-form" class="form-grid">' +
+            '<div class="field span2"><label for="setup-pass">باسورد الملف</label>' +
+            '<input class="input" id="setup-pass" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••">' +
+            '<div class="hint">الملف ده مشفّر — لازم الباسورد اللي حطيته وقت التصدير.</div></div>' +
+            '<div class="auth-err" id="setup-pass-err" hidden></div></form>',
+          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="setup-pass-form">افتح الملف</button>',
+          onMount: function (m, close) {
+            var inp = m.querySelector('#setup-pass'), err = m.querySelector('#setup-pass-err'), btn = m.querySelector('[type="submit"]');
+            setTimeout(function () { if (inp) inp.focus(); }, 60);
+            m.querySelector('#setup-pass-form').onsubmit = function (ev) {
+              ev.preventDefault();
+              var pass = (inp.value || '');
+              if (!pass) { err.textContent = 'اكتب الباسورد.'; err.hidden = false; return; }
+              btn.disabled = true; btn.innerHTML = '<span class="spin"></span> بنفتح…';
+              Backup.unpack(obj, pass).then(function (db) {
+                close(); setupChoose(db, fileName || '');
+              }).catch(function (e2) {
+                btn.disabled = false; btn.textContent = 'افتح الملف';
+                err.textContent = e2 && e2.wrongPassword ? 'الباسورد غلط — جرّب تاني.' : ('مش قادر أفتح الملف: ' + ((e2 && e2.message) || e2));
+                err.hidden = false; inp.value = ''; inp.focus();
+              });
+            };
+          }
+        });
+      }
+
+      function setupChoose(db, fileName) {
+        var pv;
+        try { pv = M.restorePreview(db); } catch (e) { setupFail('مش قادر أقرا محتوى الملف: ' + ((e && e.message) || e)); return; }
+        var total = pv.accounts.file + pv.cards.file + pv.categories.file + pv.parties.file + pv.transactions.file + pv.budgets.file;
+        if (!total && !pv.settings.file && !pv.log.file) { setupFail('الملف مفيهوش أقسام تستعيدها.'); return; }
+        var made = '';
+        try {
+          var d = db && db.createdAt ? new Date(db.createdAt) : null;
+          if (d && !isNaN(d.getTime())) made = ' · اتصدّر ' + ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+        } catch (e) {}
+        var rows = [
+          ['accounts', 'الأرصدة', 'الحسابات والرصيد الافتتاحي وعدّاد الفئات — في الملف: ' + pv.accounts.file + ' · عندك: ' + pv.accounts.mine, true],
+          ['cards', 'الكروت', 'في الملف: ' + pv.cards.file + ' · عندك: ' + pv.cards.mine + ' — الحدود وأيام الكشف والاستحقاق', true],
+          ['categories', 'التصنيفات ومصادر الدخل', 'في الملف: ' + pv.categories.file + ' · عندك: ' + pv.categories.mine, true],
+          ['parties', 'الأطراف والسُلف', 'في الملف: ' + pv.parties.file + ' طرف و' + pv.parties.items + ' بند · عندك: ' + pv.parties.mine + ' طرف و' + pv.parties.myItems + ' بند', true],
+          ['transactions', 'الحركات', 'في الملف: ' + pv.transactions.file + ' · عندك: ' + pv.transactions.mine, true],
+          ['budgets', 'الميزانيات', 'في الملف: ' + pv.budgets.file + ' · عندك: ' + pv.budgets.mine, true],
+          ['settings', 'الإعدادات', pv.settings.file ? ('العملة ' + (pv.settings.currency || '—') + ' · اللغة ' + (pv.settings.locale || '—')) : 'مفيش إعدادات في الملف', false],
+          ['log', 'السجل', 'في الملف: ' + pv.log.file + ' · عندك: ' + pv.log.mine, false]
+        ];
+        var list = rows.map(function (r) {
+          return '<label class="row" style="gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)">' +
+            '<input type="checkbox" data-sec="' + r[0] + '"' + (r[3] ? ' checked' : '') + ' style="margin-top:3px">' +
+            '<span style="flex:1"><b style="font-size:13px">' + U.esc(r[1]) + '</b>' +
+            '<span class="small muted" style="display:block">' + U.esc(r[2]) + '</span></span></label>';
+        }).join('');
+        var fileBox = (fileName || made)
+          ? '<div class="field span2" style="padding:9px 11px;border:1px solid var(--line);border-radius:10px;margin-bottom:2px">' +
+            '<div style="font-size:12.5px;font-weight:700">' + U.esc(fileName || 'الملف اللي اخترته') + '</div>' +
+            '<div class="small" style="color:var(--ink-2)">' + U.esc(made.replace(/^ · /, '')) + '</div></div>'
+          : '';
+        U.modal({
+          title: 'استعادة إعداد كامل',
+          wide: true,
+          body: '<div class="form-grid">' + fileBox +
+            '<div class="field span2" style="padding:9px 11px;border:1px solid #e6b8b8;background:#fdf4f4;border-radius:10px;margin:2px 0 4px">' +
+              '<div style="font-size:12.5px;font-weight:700;color:#a32a2a">الأقسام المعلّمة هتتمسح من البرنامج وتترجع من الملف.</div>' +
+              '<div class="small" style="color:#8a4a4a;margin-top:3px">الأقسام اللي مش هتعلّم عليها مش هتتغيّر خالص.</div></div>' +
+            '<div class="field span2">' + list + '</div></div>',
+          footer: '<button class="btn btn-ghost" data-close>إلغاء</button>' +
+            '<button class="btn btn-primary" type="button" data-setup-go>رجّع المعلّم</button>',
           onMount: function (m, close) {
             m.querySelector('[data-setup-go]').onclick = function () {
-              var sections = {};
-              m.querySelectorAll('[data-sec]').forEach(function (cb) { sections[cb.getAttribute('data-sec')] = !!cb.checked; });
+              var sections = {}, any = false;
+              m.querySelectorAll('[data-sec]').forEach(function (cb) {
+                sections[cb.getAttribute('data-sec')] = !!cb.checked;
+                if (cb.checked) any = true;
+              });
+              if (!any) { U.toast('علّم على قسم واحد على الأقل', 'err'); return; }
               close();
-              try { setupDone(M.importSetup(obj, { sections: sections })); } catch (e) {
+              try { restoreDone(M.restoreSections(db, { sections: sections })); } catch (e) {
                 setupFail('حصل خطأ وأنا بحفظ: ' + ((e && e.message) || e));
               }
             };
           }
         });
       }
+
+      function setupRun(text, fileName) {
+        var obj;
+        try { obj = JSON.parse(text); } catch (e) {
+          setupFail('الكود مش JSON صالح. اتأكد إنك اخترت ملف النسخة نفسه (مش صورة ولا ملف تاني).');
+          return;
+        }
+        if (window.Backup && Backup.isEncrypted(obj)) { setupAskPass(obj, fileName || ''); return; }
+        setupChoose(obj, fileName || '');
+      }
       var setupF = root.querySelector('#setup-file');
       if (setupF) setupF.onchange = function () {
         var f = setupF.files[0];
-        if (!f) { setupFail('ما اخترتش ملف. اضغط «اختار ملف» تاني واختار restore-haitham.json.'); return; }
+        if (!f) { setupFail('ما اخترتش ملف. اضغط «اختار ملف» تاني واختار ملف النسخة.'); return; }
         var fr = new FileReader();
         fr.onerror = function () { setupFail('مش قادر أقرا الملف اللي اخترته. جرّب تختاره تاني.'); };
         fr.onload = function () {
           var txt = String(fr.result || '');
+          var nm = f.name || '';
           setupF.value = '';
           if (!txt.trim()) { setupFail('الملف فاضي.'); return; }
-          setupRun(txt);
+          setupRun(txt, nm);
         };
         fr.readAsText(f);
       };
