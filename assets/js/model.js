@@ -423,7 +423,7 @@
     /* ---------- ألوان البراند الرسمية (المصادر في تقرير التسليم) ---------- */
     BRANDS: [
       { re: /fawry|فوري/i, hex: '#FFD300', name: 'Fawry' },
-      { re: /etisalat|اتصالات/i, hex: '#CC4C4C', name: 'Etisalat Money', solid: true },
+      { re: /etisalat|اتصالات/i, hex: '#E5090B', name: 'Etisalat Money', solid: true },
       { re: /suez|سويس|قناة السويس/i, hex: '#1F4CB4', name: 'Suez Canal Bank' },
       { re: /\bcib\b/i, hex: '#F58420', name: 'CIB' },
       { re: /\bfab\b|first abu dhabi/i, hex: '#0B233F', name: 'FAB' },
@@ -446,6 +446,10 @@
         if (M.BRANDS[i].re.test(n)) { hex = M.BRANDS[i].hex; break; }
       }
       if (!hex) return '';
+      /* العلامات اللي لونها صريح بتفضل بنفس الدرجة في الفاتح والدارك */
+      for (var j = 0; j < M.BRANDS.length; j++) {
+        if (M.BRANDS[j].hex === hex && M.BRANDS[j].solid === true) return hex;
+      }
       if (document.documentElement.getAttribute('data-theme') !== 'dark') return hex;
       var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
       var lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
