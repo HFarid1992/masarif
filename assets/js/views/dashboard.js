@@ -71,38 +71,6 @@
       if (oweToMe > 0) oweBits.push('ليك ' + U.money(oweToMe));
       var oweLine = oweBits.length ? '<div class="cash-owe">' + oweBits.join(' · ') + '</div>' : '';
 
-      /* بلوك فرق العدّاد على كارت الخزنة — عرض بس: مش بيغيّر رصيد ولا بيعمل حركة.
-         بيظهر لما يكون في عدّاد محفوظ على خزنة كاش، وبالنسخة المضغوطة من بلوك الشيت. */
-      var diffBlock = '';
-      if (pAcc) {
-        var vaults = accs.filter(function (a) { return a.kind === 'cash'; });
-        var countedOf = function (a) {
-          var n = 0, d = a.denoms || {};
-          Object.keys(d).forEach(function (k) { n += U.num(k) * U.num(d[k]); });
-          return n;
-        };
-        var vAcc = null;
-        vaults.forEach(function (a) { if (!vAcc && countedOf(a) > 0) vAcc = a; });
-        var dCounted = vAcc ? countedOf(vAcc) : 0;
-        if (vAcc && dCounted > 0) {
-          var dBal = M.accountBalance(vAcc.id);
-          var dDiff = Math.round((dCounted - dBal) * 100) / 100;
-          var dCls = dDiff < 0 ? ' neg' : (dDiff > 0 ? ' pos' : ' ok');
-          var dLbl = dDiff < 0 ? 'الفرق ناقص' : (dDiff > 0 ? 'الفرق زايد' : 'الفرق');
-          var dStrip = dDiff < 0
-            ? '<div class="cash-diff-strip neg"><span>مش مسجّل</span><span>' + U.money(Math.abs(dDiff)) + '</span></div>'
-            : dDiff > 0
-              ? '<div class="cash-diff-strip pos"><span>زيادة مش مسجّلة</span><span>' + U.money(dDiff) + '</span></div>'
-              : '<div class="cash-diff-strip ok"><span>مطابق — مفيش فرق</span><span>' + U.money(0) + '</span></div>';
-          diffBlock =
-            '<div class="cash-diff" data-cash-diff>' +
-              '<div class="cd-cell"><div class="cd-l">عدّيت</div><div class="cd-v">' + U.money(dCounted, { bare: true }) + '</div></div>' +
-              '<div class="cd-cell"><div class="cd-l">الخزنة</div><div class="cd-v">' + U.money(dBal, { bare: true }) + '</div></div>' +
-              '<div class="cd-cell cd-diff' + dCls + '"><div class="cd-l">' + dLbl + '</div><div class="cd-v">' + U.money(Math.abs(dDiff), { bare: true }) + '</div></div>' +
-            '</div>' + dStrip;
-        }
-      }
-
       /* كارت الكاش: صغير زي الباقي، والسهم بيفتح التفصيل في بوب-أوفر (مش جوه الكارت) */
       if (pAcc && accs.length) kpis +=
         '<div class="kpi cash kpi-cash">' +
@@ -114,7 +82,6 @@
           '</div>' +
           '<div class="kpi-val' + (totalCash < 0 ? ' neg' : '') + '">' + U.money(totalCash) + '</div>' +
           '<div class="cash-sub2">منهم ' + U.money(handCash, { bare: true }) + ' كاش في إيدك</div>' +
-          diffBlock +
           oweLine +
         '</div>';
       if (kpis) html += '<div class="grid kpis" style="margin-bottom:16px">' + kpis + '</div>';

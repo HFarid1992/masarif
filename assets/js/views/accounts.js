@@ -6,6 +6,28 @@
   var KIND_LABEL = { bank: 'حسابات بنكية', cash: 'الخزنة', wallet: 'محافظ إلكترونية' };
   var KIND_ICON = { bank: 'bank', cash: 'cash', wallet: 'phone' };
 
+  /* بلوك فرق العدّاد على كارت خزنة الكاش — عرض بس: مش بيغيّر رصيد ولا بيعمل حركة.
+     نسخة مضغوطة من بلوك شيت العدّاد: عدّيت · الخزنة · الفرق + شريط أحمر «مش مسجّل».
+     بيظهر لما يكون في عدّاد محفوظ على الخزنة بس. */
+  function cashDiffHtml(a, bal) {
+    var counted = 0, d = a.denoms || {};
+    Object.keys(d).forEach(function (k) { counted += U.num(k) * U.num(d[k]); });
+    if (!(counted > 0)) return '';
+    var diff = Math.round((counted - bal) * 100) / 100;
+    var cls = diff < 0 ? ' neg' : (diff > 0 ? ' pos' : ' ok');
+    var lbl = diff < 0 ? 'الفرق ناقص' : (diff > 0 ? 'الفرق زايد' : 'الفرق');
+    var strip = diff < 0
+      ? '<div class="cash-diff-strip neg"><span>مش مسجّل</span><span>' + U.money(Math.abs(diff)) + '</span></div>'
+      : diff > 0
+        ? '<div class="cash-diff-strip pos"><span>زيادة مش مسجّلة</span><span>' + U.money(diff) + '</span></div>'
+        : '<div class="cash-diff-strip ok"><span>مطابق — مفيش فرق</span><span>' + U.money(0) + '</span></div>';
+    return '<div class="cash-diff" data-cash-diff>' +
+        '<div class="cd-cell"><div class="cd-l">عدّيت</div><div class="cd-v">' + U.money(counted, { bare: true }) + '</div></div>' +
+        '<div class="cd-cell"><div class="cd-l">الخزنة</div><div class="cd-v">' + U.money(bal, { bare: true }) + '</div></div>' +
+        '<div class="cd-cell cd-diff' + cls + '"><div class="cd-l">' + lbl + '</div><div class="cd-v">' + U.money(Math.abs(diff), { bare: true }) + '</div></div>' +
+      '</div>' + strip;
+  }
+
   /* ============================ الحسابات ============================ */
   Views.accounts = {
     title: 'الأرصدة',
@@ -48,7 +70,8 @@
           (ro ? '<div></div>' : '<div class="row" style="gap:2px"><button class="icon-btn" data-edit-acc="' + a.id + '" title="تعديل">' + U.icon('edit', 16) + '</button>' +
           '<button class="icon-btn" data-del-acc="' + a.id + '" title="حذف">' + U.icon('trash', 16) + '</button></div>') + '</div>' +
           '<div><div class="tile-bal" style="' + (bal < 0 ? 'color:var(--expense)' : '') + '">' + U.money(bal) + '</div>' +
-          '<div class="tile-sub">رصيد افتتاحي ' + U.money(a.opening) + ' · ' + txns + ' حركة</div></div>' +
+          '<div class="tile-sub">رصيد افتتاحي ' + U.money(a.opening) + ' · ' + txns + ' حركة</div>' +
+          (a.kind === 'cash' ? cashDiffHtml(a, bal) : '') + '</div>' +
           (a.kind === 'cash' && !U.num(a.opening) && !txns && !ro
             ? '<button class="btn btn-sm btn-ghost" data-opening="' + a.id + '" style="align-self:flex-start">' + U.icon('edit', 14) + ' حدد الرصيد الافتتاحي</button>'
             : '') +
