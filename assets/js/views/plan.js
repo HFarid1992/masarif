@@ -1309,8 +1309,35 @@
             '<div class="field"><label for="wipe-to">إلى يوم</label><input class="input" id="wipe-to" type="date"></div>' +
             '<div class="field span2"><div class="help">لو سيبت التاريخين فاضيين، كل الحركات هتتشال. ولو مسحت الحسابات أو الكروت أو الأصناف، الحركات اللي عليها بتتشال معاها عشان مفيش صفوف معلّقة.</div></div>' +
             '<div class="auth-err" id="wipe-err" hidden></div></div>',
-          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-danger" type="button" data-wipe-go>امسح المحدد</button>',
+          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-danger" type="button" data-wipe-all>مسح الكل</button><button class="btn btn-danger" type="button" data-wipe-go>امسح المحدد</button>',
           onMount: function (m, close) {
+            m.querySelector('[data-wipe-all]').onclick = function () {
+              U.modal({
+                title: 'متأكد؟ مسح كل حاجة',
+                body: '<div class="form-grid"><div class="field span2">' +
+                  '<div class="help" style="line-height:1.9">هيمسح <b>كل حاجة</b>: الحركات، الأرصدة، الكروت، الأطراف، الميزانيات، الأصناف، وكمان <b>السجل</b> كله.<br>' +
+                  'التطبيق هيرجع زي أول مرة: خزنة كاش واحدة برصيد ٠ والأصناف الافتراضية بس.<br>' +
+                  '<b>مفيش رجوع بعد الخطوة دي.</b> خد نسخة احتياطية الأول لو مش متأكد.</div></div></div>',
+                footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-danger" type="button" data-wipe-all-go>أيوه، امسح كل حاجة</button>',
+                onMount: function (m2, close2) {
+                  m2.querySelector('[data-wipe-all-go]').onclick = function () {
+                    close2();
+                    var res = M.wipeAll();
+                    if (res === null) return;
+                    var finish = function (saved) {
+                      if (saved === false) U.toast('اتمسح على الجهاز — الحفظ على السيرفر فشل', 'err');
+                      else U.toast('التطبيق رجع زي أول مرة — كل حاجة اتمسحت', 'ok');
+                      App.go('dashboard');
+                      App.render();
+                    };
+                    var p = M.saveNow ? M.saveNow() : null;
+                    if (p && typeof p.then === 'function') p.then(finish, function () { finish(false); });
+                    else finish();
+                  };
+                }
+              });
+              close();
+            };
             m.querySelector('[data-wipe-go]').onclick = function () {
               var sel = {};
               var any = false;

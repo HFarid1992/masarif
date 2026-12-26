@@ -1047,6 +1047,29 @@
       return true;
     },
     /* مسح اختياري: بيحدد المستخدم هيمسح إيه، وممكن فترة للحركات (من/إلى) */
+    /* مسح كل حاجة والبداية من الصفر: حركات وحسابات وكروت وأصناف وأطراف وميزانيات وسجل */
+    wipeAll: function () {
+      if (M.isMember() || !M.canWrite()) { M.denied('ده للمالك بس.'); return null; }
+      var before = {
+        transactions: (M.db.transactions || []).length,
+        accounts: (M.db.accounts || []).length,
+        cards: (M.db.cards || []).length,
+        parties: (M.db.parties || []).length,
+        budgets: (M.db.budgets || []).length,
+        categories: (M.db.categories || []).length,
+        log: (M.db.log || []).length
+      };
+      var fresh = emptyDb();
+      fresh.log = [];
+      M.db = normalize(fresh);
+      M.state.month = U.thisMonth();
+      M.state.day = null;
+      M.state.txFilter = { type: 'all', src: 'all', srcType: 'all', q: '' };
+      M.state.editingId = null;
+      M.persist();
+      return { before: before };
+    },
+
     wipeParts: function (opts) {
       if (M.isMember() || !M.canWrite()) { M.denied('ده للمالك بس.'); return null; }
       opts = opts || {};
