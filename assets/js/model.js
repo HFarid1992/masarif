@@ -1313,7 +1313,7 @@
         var have = M.db.cards.filter(function (x) { return normName(x.name) === normName(c.name); })[0];
         if (have) { out.kept.push('كارت: ' + have.name); return; }
         if (M.addCard({ name: c.name, bank: c.bank || c.name, limit: U.num(c.limit),
-          statementDay: U.num(c.statementDay) || 25, dueDay: U.num(c.dueDay) || 10,
+          statementDay: U.num(c.statementDay) || 1, dueDay: U.num(c.dueDay) || 25,
           minPercent: U.num(c.minPercent) || 5, color: c.color })) out.cards++;
       });
 
@@ -1577,6 +1577,14 @@
     });
     db.budgets = db.budgets || [];
     db.transactions = db.transactions || [];
+    /* مرة واحدة: الكروت اللي على افتراضي التطبيق القديم (كشف 25 / سداد 10) تبقى 1 / 25 */
+    db.settings = db.settings || {};
+    if (!db.settings.cardDaysMigrated) {
+      (db.cards || []).forEach(function (c) {
+        if (U.num(c.statementDay) === 25 && U.num(c.dueDay) === 10) { c.statementDay = 1; c.dueDay = 25; }
+      });
+      db.settings.cardDaysMigrated = true;
+    }
     db.settings = db.settings || { currency: 'EGP' };
     db.log = db.log || [];
     db.cards.forEach(function (c) { c.installments = c.installments || []; });

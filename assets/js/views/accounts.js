@@ -220,7 +220,7 @@
 
   function cardModal(card) {
     var isNew = !card;
-    var c = card || { name: '', bank: '', limit: '', statementDay: 25, dueDay: 10, minPercent: 5 };
+    var c = card || { name: '', bank: '', limit: '', statementDay: 1, dueDay: 25, minPercent: 5 };
     U.modal({
       title: isNew ? 'كريدت كارد جديد' : 'تعديل الكارت',
       body: '<form id="card-form" class="form-grid" novalidate>' +
@@ -243,8 +243,8 @@
             name: cent,
             bank: cent,
             limit: U.num(fd.get('limit')),
-            statementDay: Math.min(28, Math.max(1, U.num(fd.get('statementDay')) || 25)),
-            dueDay: Math.min(28, Math.max(1, U.num(fd.get('dueDay')) || 10)),
+            statementDay: Math.min(28, Math.max(1, U.num(fd.get('statementDay')) || 1)),
+            dueDay: Math.min(28, Math.max(1, U.num(fd.get('dueDay')) || 25)),
             minPercent: U.num(fd.get('minPercent')) || 5,
             color: getCardColor() || c.color || M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length]
           };
