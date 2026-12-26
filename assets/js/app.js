@@ -90,6 +90,15 @@
         var fresh = !(r.db && r.db.transactions);
         var db = fresh ? M.empty() : r.db;
         M.init(r.ad, db);
+        /* تغييرات من آخر مرة ما اتزامنتش مع السيرفر: بنعرضها ونحاول نبعتها،
+           ولو فشلت بتفضل على الجهاز وبشريط «مش متزامن» */
+        var pend = (r.ad.kind === 'supabase' && M.readPending) ? M.readPending() : null;
+        if (pend) {
+          M.db = pend.db;
+          setTimeout(function () {
+            M.retrySave().then(function (ok) { if (!ok) App.markUnsynced(); });
+          }, 600);
+        }
         if (fresh && r.ad.kind === 'local') M.saveNow();
         App.ready = true;
         if (window.Idle && Idle.start) Idle.start();
@@ -535,6 +544,24 @@
       var isSync = M.adapter && M.adapter.kind === 'supabase';
       var d = new Date();
       el.textContent = (isSync ? 'متزامن · ' : 'محفوظ · ') + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      el.style.color = '';
+      var badge = el.closest('.sync-badge');
+      if (badge) { badge.classList.remove('bad'); badge.onclick = null; badge.removeAttribute('title'); badge.removeAttribute('role'); }
+    },
+
+    /* الحفظ على السيرفر فشل: بنقولها صريحة في الشريط، والتغيير محفوظ على الجهاز */
+    markUnsynced: function () {
+      var el = document.getElementById('sync-text');
+      if (!el) return;
+      el.textContent = 'مش متزامن — دوس تحاول تاني';
+      el.style.color = 'var(--danger)';
+      var badge = el.closest('.sync-badge');
+      if (badge) {
+        badge.classList.add('bad');
+        badge.setAttribute('role', 'button');
+        badge.setAttribute('title', 'التغييرات محفوظة على جهازك — دوس تبعتهم للسيرفر');
+        badge.onclick = function () { M.retrySave(); };
+      }
     }
   };
 

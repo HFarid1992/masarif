@@ -281,10 +281,46 @@
       if (!M.canWrite()) return Promise.resolve(false);
       var payload = JSON.parse(JSON.stringify(M.db));
       return M.adapter.save(payload).then(function () {
+        M.pendingSave(null);
         document.dispatchEvent(new CustomEvent('db:saved', { detail: { at: new Date() } }));
         return true;
       }).catch(function (e) {
-        U.toast('مشكلة في الحفظ: ' + (e.message || e), 'err');
+        /* الحفظ على السيرفر فشل: التغيير بيفضل على الجهاز بعلامة «مش متزامن»،
+           ومش بنقول للمستخدم إنه نجح وهو مش متزامن */
+        M.pendingSave(payload);
+        if (window.App && App.markUnsynced) App.markUnsynced();
+        U.toast('التغيير اتحفظ على جهازك بس — مش متزامن مع السيرفر. ' + (e.message || ''), 'err');
+        return false;
+      });
+    },
+
+    /* نسخة محلية للتغييرات اللي السيرفر رفضها أو الشبكة قطعت قبلها */
+    pendingSave: function (db) {
+      try {
+        if (db) localStorage.setItem('masarif.pending.v1', JSON.stringify({ at: new Date().toISOString(), db: db }));
+        else localStorage.removeItem('masarif.pending.v1');
+      } catch (e) {}
+    },
+    readPending: function () {
+      try {
+        var raw = localStorage.getItem('masarif.pending.v1');
+        if (!raw) return null;
+        var p = JSON.parse(raw);
+        return (p && p.db && p.db.transactions) ? p : null;
+      } catch (e) { return null; }
+    },
+    retrySave: function () {
+      if (!M.adapter) return Promise.resolve(false);
+      var p = M.readPending();
+      var payload = JSON.parse(JSON.stringify(p ? p.db : M.db));
+      return M.adapter.save(payload).then(function () {
+        M.pendingSave(null);
+        if (p) { M.db = normalize(payload); if (window.App && App.render) App.render(); }
+        document.dispatchEvent(new CustomEvent('db:saved', { detail: { at: new Date() } }));
+        U.toast('اتزامن مع السيرفر', 'ok');
+        return true;
+      }).catch(function (e) {
+        U.toast('لسه مش متزامن: ' + (e.message || e), 'err');
         return false;
       });
     },

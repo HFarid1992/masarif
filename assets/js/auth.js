@@ -241,40 +241,91 @@
 
   function isOwnerNow() { return !configured() || !!(member && member.role === 'owner'); }
 
+  /* التوكن بيعيش ساعة — لو انتهى والسنة مفتوحة، أي كتابة بترجع 401 ورسالتها
+     بتقول «حسابك للاطلاع فقط» وده غلط. بنجدّد قبل أي طلب وبنعيد المحاولة مرة. */
+  function ensureFresh() {
+    if (!configured()) return Promise.resolve(false);
+    if (!session || !session.access_token) {
+      var e = new Error('الجلسة انتهت — سجّل دخول تاني.');
+      e.code = 'auth';
+      return Promise.reject(e);
+    }
+    if (session.expires_at && session.expires_at < Date.now()) {
+      return refresh().then(function () { return true; }).catch(function () {
+        clearSession();
+        var err = new Error('الجلسة انتهت — سجّل دخول تاني.');
+        err.code = 'auth';
+        throw err;
+      });
+    }
+    return Promise.resolve(false);
+  }
+
+  /* بننفّذ الطلب بتوكن سليم، ولو السيرفر رفضه بـ401/403 بنجدّد ونحاول تاني مرة واحدة */
+  function withAuthRetry(fn) {
+    return ensureFresh()
+      .then(fn, function (e) { if (e && e.code === 'auth') throw e; return fn(); })
+      .catch(function (e) {
+        if (!e || (e.status !== 401 && e.status !== 403)) throw e;
+        return refresh().then(fn).catch(function (e2) {
+          if (e2 && e2.code === 'auth') throw e2;
+          if (e2 && (e2.status === 401 || e2.status === 403)) {
+            var err = new Error('مش مسموح بالحفظ — الحساب ده مش مالك على السيرفر.');
+            err.code = 'denied';
+            throw err;
+          }
+          if (e2 && !e2.status) {
+            clearSession();
+            var err2 = new Error('الجلسة انتهت — سجّل دخول تاني.');
+            err2.code = 'auth';
+            throw err2;
+          }
+          throw e2;
+        });
+      });
+  }
+
   /* ---------- قراءة وكتابة البيانات ---------- */
   function loadState(rowId) {
     var b = base();
     if (isOwnerNow()) {
-      return jfetch(b.url + '/rest/v1/app_state?id=eq.' + encodeURIComponent(rowId) + '&select=data,updated_at', { headers: headers() })
-        .then(function (rows) {
-          if (!rows || !rows.length) return null;
-          var d = rows[0].data;
-          if (d && typeof d === 'object' && d.__json) return parse(d.__json);
-          return d || null;
-        });
+      return withAuthRetry(function () {
+        return jfetch(b.url + '/rest/v1/app_state?id=eq.' + encodeURIComponent(rowId) + '&select=data,updated_at', { headers: headers() });
+      }).then(function (rows) {
+        if (!rows || !rows.length) return null;
+        var d = rows[0].data;
+        if (d && typeof d === 'object' && d.__json) return parse(d.__json);
+        return d || null;
+      });
     }
-    return jfetch(b.url + '/rest/v1/rpc/app_state_for_me', {
-      method: 'POST', headers: headers(), body: JSON.stringify({ p_row: rowId })
+    return withAuthRetry(function () {
+      return jfetch(b.url + '/rest/v1/rpc/app_state_for_me', {
+        method: 'POST', headers: headers(), body: JSON.stringify({ p_row: rowId })
+      });
     }).then(function (d) { return d || null; });
   }
 
-  function saveState(rowId, db) {
+  function saveStateOnce(rowId, db) {
     var b = base();
-    if (isOwnerNow()) {
-      var row = { id: rowId, data: db, updated_at: new Date().toISOString(), owner_email: myEmail() };
-      return fetch(b.url + '/rest/v1/app_state', {
-        method: 'POST',
-        headers: headers({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
-        body: JSON.stringify([row])
-      }).then(function (r) {
-        if (r.ok) return true;
-        return r.text().then(function (t) {
-          if (r.status === 401 || r.status === 403) throw new Error('مش مسموح بالحفظ — حسابك للاطلاع فقط.');
-          throw new Error('Supabase: ' + r.status + ' ' + t.slice(0, 160));
-        });
+    if (!isOwnerNow()) return Promise.reject(new Error('العضو مش بيكتب المستند كله — الكتابة بعمليات.'));
+    var row = { id: rowId, data: db, updated_at: new Date().toISOString(), owner_email: myEmail() };
+    return fetch(b.url + '/rest/v1/app_state', {
+      method: 'POST',
+      headers: headers({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify([row])
+    }).then(function (r) {
+      if (r.ok) return true;
+      return r.text().then(function (t) {
+        var e = new Error('Supabase: ' + r.status + ' ' + t.slice(0, 160));
+        e.status = r.status;
+        e.body = parse(t);
+        throw e;
       });
-    }
-    return Promise.reject(new Error('العضو مش بيكتب المستند كله — الكتابة بعمليات.'));
+    });
+  }
+
+  function saveState(rowId, db) {
+    return withAuthRetry(function () { return saveStateOnce(rowId, db); });
   }
 
   /* كل عملية بترجع النسخة المفلترة الجديدة، أو خطأ مترجم */
@@ -297,8 +348,10 @@
 
   function applyOps(rowId, ops) {
     var b = base();
-    return jfetch(b.url + '/rest/v1/rpc/apply_ops', {
-      method: 'POST', headers: headers(), body: JSON.stringify({ p_row: rowId, p_ops: ops })
+    return withAuthRetry(function () {
+      return jfetch(b.url + '/rest/v1/rpc/apply_ops', {
+        method: 'POST', headers: headers(), body: JSON.stringify({ p_row: rowId, p_ops: ops })
+      });
     }).then(function (res) {
       if (!res || !res.ok) {
         var code = (res && res.error) || 'unknown_op';
@@ -400,6 +453,7 @@
     whoami: whoami,
     signOut: signOut,
     refresh: refresh,
+    ensureFresh: ensureFresh,
     email: myEmail,
     role: function () { return member ? member.role : null; },
     member: function () { return member; },
