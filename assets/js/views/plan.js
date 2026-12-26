@@ -522,7 +522,7 @@
     }
 
     /* --- ماوس (native drag) --- */
-    var dragId = null, dragGroup = '', dragEl = null, lastX = 0, lastY = 0;
+    var dragId = null, dragGroup = '', dragEl = null, lastX = 0, lastY = 0, didReorder = false;
     function sibsOf(el) {
       if (!el || !el.parentNode) return [];
       return Array.prototype.filter.call(el.parentNode.children, function (x) { return groupOf(x) === dragGroup; });
@@ -584,16 +584,18 @@
       var moved = commitGroup(group, idsOf(group));
       if (!moved && row && el) moved = commitMove(group, idOf(el), idOf(row), isAfter(row, e));
       clearHints();
-      if (moved) { U.toast('اتغيّر الترتيب', 'ok'); App.render(); }
+      if (moved) { didReorder = true; App.render(); }
     });
     /* نهاية السحب: نثبّت اللي على الشاشة في الداتا (حتى لو الإفلات بره أي صف) */
     root.addEventListener('dragend', function () {
       var group = dragGroup, el = dragEl;
       dragId = null; dragGroup = ''; dragEl = null;
       clearHints();
-      if (!group || !el) return;
-      /* لو الإفلات نفسه حفظ خلاص مش بنكرر الرسالة */
-      if (commitGroup(group, idsOf(group))) App.render();
+      if (!group || !el) { didReorder = false; return; }
+      if (commitGroup(group, idsOf(group))) { didReorder = true; App.render(); }
+      /* رسالة واحدة بس في الآخر */
+      if (didReorder) U.toast('اتغيّر الترتيب', 'ok');
+      didReorder = false;
     });
 
     /* --- لمس: نفس المنطق (native drag مش شغال بالإيد) --- */
