@@ -30,13 +30,17 @@
       '</button>';
   }
 
-  /* كتلة العدّاد نفسها */
-  function html() {
+  /* كتلة العدّاد نفسها — initial = الأرقام المحفوظة مع الحساب
+     opts.hideApply: تشيل زرار «حطّ الإجمالي في الخانة»
+     opts.note: جملة توضيحية بدل الافتراضية */
+  function html(initial, opts) {
+    opts = opts || {};
     seq += 1;
     var rows = DENOMS.map(function (d) {
+      var v = initial && initial[String(d.v)] ? initial[String(d.v)] : '';
       return '<div class="denom-row">' +
         '<span class="denom-face">' + d.face + '<i>ج.م</i></span>' +
-        '<input class="input denom-qty" type="number" inputmode="numeric" min="0" step="1" ' +
+        '<input class="input denom-qty" type="number" inputmode="numeric" min="0" step="1" value="' + (v || '') + '" ' +
           'data-denom="' + d.v + '" aria-label="عدد فئة ' + d.face + '">' +
         '<span class="denom-line" data-denom-line>—</span>' +
         '</div>';
@@ -45,10 +49,10 @@
       '<div class="denom-grid">' + rows + '</div>' +
       '<div class="total-box denom-total"><span class="lbl">الإجمالي</span>' +
       '<span class="val" data-denom-total>0</span></div>' +
-      '<div class="denom-note">العدّاد مستقل — بيبدأ من صفر كل مرة، ومش بياخد الرصيد اللي فوق. الإجمالي هو اللي بيتحط في الخانة بس.</div>' +
+      '<div class="denom-note">' + (opts.note || 'العدّاد مستقل — بيبدأ من صفر كل مرة، ومش بياخد الرصيد اللي فوق. الإجمالي هو اللي بيتحط في الخانة بس.') + '</div>' +
       '<div class="denom-foot">' +
       '<button type="button" class="btn btn-sm btn-ghost" data-denom-reset>امسح</button>' +
-      '<button type="button" class="btn btn-sm btn-primary" data-denom-apply>حطّ الإجمالي في الخانة</button>' +
+      (opts.hideApply ? '' : '<button type="button" class="btn btn-sm btn-primary" data-denom-apply>حطّ الإجمالي في الخانة</button>') +
       '</div></div>';
   }
 
@@ -82,8 +86,22 @@
       total = Math.round(total * 100) / 100;
       var out = panel.querySelector('[data-denom-total]');
       if (out) out.innerHTML = U.money(total);
+      if (typeof opts.onTotals === 'function') opts.onTotals(total);
       return total;
     }
+
+    /* الأرقام اللي في الخانات دلوقتي — بتتحفظ مع الحساب */
+    function counts() {
+      var out = {};
+      qtys.forEach(function (el) {
+        var n = amountOf(el);
+        if (n > 0) out[el.getAttribute('data-denom')] = n;
+      });
+      return out;
+    }
+    var push = U.debounce(function () {
+      if (typeof opts.onChange === 'function') opts.onChange(counts());
+    }, 400);
 
     function open(on) {
       panel.hidden = !on;
@@ -99,29 +117,36 @@
 
     toggle.onclick = function () { open(panel.hidden); };
 
+    /* أول ما الشاشة تفتح: الإجمالي يتحسب من الأرقام المحفوظة على طول */
+    recalc();
+
     qtys.forEach(function (el) {
       el.addEventListener('input', function () {
         /* أرقام ونقطة بس — مفيش سالب يدخل العدّاد */
         var clean = String(el.value || '').replace(/[^\d.]/g, '');
         if (clean !== el.value) el.value = clean;
         recalc();
+        push();
       });
       el.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter') return;
         /* Enter جوه العدّاد بيحط الإجمالي — مش بيحفظ النموذج اللي وراه */
         e.preventDefault();
         e.stopPropagation();
-        panel.querySelector('[data-denom-apply]').click();
+        var _ap = panel.querySelector('[data-denom-apply]'); if (_ap) _ap.click();
       });
     });
 
     panel.querySelector('[data-denom-reset]').onclick = function () {
       qtys.forEach(function (el) { el.value = ''; });
       recalc();
+      /* «امسح» بيمسح المحفوظ كمان */
+      if (typeof opts.onChange === 'function') opts.onChange({});
       try { qtys[0].focus(); } catch (e) {}
     };
 
-    panel.querySelector('[data-denom-apply]').onclick = function () {
+    var applyBtn = panel.querySelector('[data-denom-apply]');
+    if (applyBtn) applyBtn.onclick = function () {
       var total = recalc();
       /* العدّاد فاضي = مش بنلمس الخانة خالص */
       if (!(total > 0)) { U.toast('العدّاد فاضي — اكتب كام ورقة الأول', 'err'); return; }

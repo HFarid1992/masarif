@@ -223,16 +223,20 @@
 
         '<div class="stack">' +
         '<div class="card">' + VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها — مستحقات وسلف') +
+        (recv.length ? '<div class="duo-total">' +
+          '<div class="dt"><span class="dt-lbl">مستحق عند آخرين</span><b>' + U.money(recv.reduce(function (s2, r2) { return s2 + U.num(r2.remaining); }, 0)) + '</b></div>' +
+          '<div class="dt pay"><span class="dt-lbl">مستحق عليّا</span><b>' + U.money(recv.reduce(function (s2, r2) { return s2 + U.num(r2.credit); }, 0)) + '</b></div>' +
+          '</div>' : '') +
         '<div class="list">' + (recv.length ? recv.map(function (r) {
           return '<div class="list-row" style="padding:11px 20px"><div class="list-ico info">' + VH.initial(r.name) + '</div>' +
             '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
             '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) + '</div></div>' +
-            '<div style="text-align:left"><div class="list-amt t-info">' + U.money(r.remaining) + '</div>' +
+            '<div style="text-align:left"><div class="list-amt t-info"' + (r.credit > 0 ? ' style="color:var(--expense)"' : '') + '>' + U.money(r.credit > 0 ? r.credit : r.remaining) + '</div>' +
             (r.remaining > 0
               ? (VH.can('add_txn') && VH.can('edit_txn')
                   ? '<button class="btn btn-sm btn-ghost" data-collect="' + U.esc(r.name) + '">تحصيل</button>'
                   : '<span class="badge info">باقي</span>')
-              : '<span class="badge inc">خلص</span>') +
+              : (r.credit > 0 ? '<span class="badge exp">ليه عندك</span>' : '<span class="badge inc">خلص</span>')) +
             '</div></div>';
         }).join('') : VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>' +
 
@@ -555,6 +559,7 @@
       U.icon('user', 14) +
       '<b style="font-size:13.5px">' + U.esc(p.name) + '</b>' +
       (remaining > 0 ? '<span class="badge soft">مستحق ' + U.money(remaining) + '</span>' : '') +
+      (rec && rec.credit > 0 ? '<span class="badge exp">ليه عندك ' + U.money(rec.credit) + '</span>' : '') +
       (items.length ? '<span class="badge soft">' + items.length + ' بند</span>' : '') + '</div>' +
       (canEdit ? '<div class="row" style="gap:2px">' +
         '<button type="button" class="btn btn-sm btn-ghost" data-add-party-item="' + U.esc(p.name) + '">＋ بند</button>' +

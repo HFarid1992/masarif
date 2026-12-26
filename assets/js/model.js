@@ -834,6 +834,8 @@
       });
       return Object.keys(map).map(function (k) {
         map[k].remaining = Math.max(0, map[k].owed - map[k].collected);
+        /* الرصيد الدائن: لو اتحصّل أكتر من المديونية، الباقي بقى ليه عندك */
+        map[k].credit = Math.max(0, Math.round((map[k].collected - map[k].owed) * 100) / 100);
         /* تفصيل بالبند: كل بند بالباقي عليه + سطر «بدون بند» للحركات القديمة */
         var byItem = {};
         map[k].items.forEach(function (t) {
@@ -937,17 +939,22 @@
       M.op({ op: 'txn_bulk_delete', ids: uniq, kind: 'txn', action: 'حذف', summary: gone.length + ' حركة (بالاختيار)' });
       return { count: gone.length, summary: gone.length + ' حركة' };
     },
-    collect: function (refTxnId, amount, accountId, date) {
+    collect: function (refTxnId, amount, accountId, date, opts) {
       if (!M.can('add_txn') || !M.can('edit_txn')) return M.denied('التحصيل محتاج صلاحية إضافة وتعديل حركة.');
+      opts = opts || {};
       var ref = M.txn(refTxnId);
       if (!ref || !ref.thirdParty) return null;
       var remaining = M.remainingOf(ref);
-      var amt = Math.min(U.num(amount), remaining);
+      var amt = Math.round(U.num(amount) * 100) / 100;
       if (amt <= 0) return null;
-      ref.thirdParty.collected = U.num(ref.thirdParty.collected) + amt;
+      /* لو المبلغ أكبر من الباقي: بناخده كله، والزيادة بتقلب رصيد الطرف لصالحه (بقى ليه عندك) */
+      if (remaining <= 0 && !opts.allowOver) return null;
+      var extra = Math.round((amt - Math.max(0, remaining)) * 100) / 100;
+      ref.thirdParty.collected = Math.round((U.num(ref.thirdParty.collected) + amt) * 100) / 100;
       var t = M.addTxn({
         type: 'collect', date: date || U.todayISO(), amount: amt,
-        accountId: accountId, note: 'تحصيل من ' + ref.thirdParty.name,
+        accountId: accountId,
+        note: opts.note || ('تحصيل من ' + ref.thirdParty.name + (extra > 0 ? ' — ' + U.money(extra) + ' زيادة بقت ليه عندك' : '')),
         thirdParty: { name: ref.thirdParty.name, owed: 0, collected: 0 },
         refTxnId: ref.id
       }, { silent: true });
@@ -963,23 +970,31 @@
     /* ---------- حسابات ---------- */
     /* تحصيل من طرف: على بند معيّن، أو على الطرف كله من الأقدم للأحدث */
     collectFrom: function (partyName, amount, accountId, date, itemName) {
-      var amt = U.num(amount);
-      if (amt <= 0) return { collected: 0, count: 0 };
+      var amt = Math.round(U.num(amount) * 100) / 100;
+      if (amt <= 0) return { collected: 0, count: 0, over: 0, applied: 0 };
       var list = M.db.transactions.filter(function (t) {
         if (!t.thirdParty || t.thirdParty.name !== partyName) return false;
         if (itemName && t.partyItem !== itemName) return false;
         return M.remainingOf(t) > 0;
       }).sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : 1; });
-      var left = amt, count = 0;
+      var left = amt, count = 0, applied = 0, last = null;
       list.forEach(function (t) {
         if (left <= 0) return;
         var take = Math.min(M.remainingOf(t), left);
         if (take <= 0) return;
         M.collect(t.id, take, accountId, date);
-        left -= take;
+        left = Math.round((left - take) * 100) / 100;
+        applied = Math.round((applied + take) * 100) / 100;
         count++;
+        last = t;
       });
-      return { collected: amt - left, count: count };
+      /* الزيادة عن المديونية: بتدخل الحساب كمان، وبتقلب رصيد الطرف لصالحه */
+      var over = 0;
+      if (left > 0 && last) {
+        var t2 = M.collect(last.id, left, accountId, date, { allowOver: true, note: 'زيادة تحصيل من ' + partyName + ' — بقت ليه عندك' });
+        if (t2) { over = left; count++; }
+      }
+      return { collected: Math.round((applied + over) * 100) / 100, count: count, over: over, applied: applied };
     },
     addAccount: function (a) {
       if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
@@ -995,6 +1010,16 @@
       M.log('setup', 'أضاف حساب', sum);
       M.op({ op: 'account_add', account: a, kind: 'setup', action: 'أضاف حساب', summary: sum });
       return a;
+    },
+    /* فئات العدّاد بتتحفظ مع الحساب نفسه (كام 200 وكام 100…) */
+    setAccountDenoms: function (accId, denoms) {
+      var a = M.account(accId);
+      if (!a) return false;
+      if (!M.canWrite()) return false;
+      a.denoms = denoms || {};
+      M.persist();
+      M.op({ op: 'account_update', id: accId, patch: { denoms: a.denoms }, kind: 'setup', action: 'عدّل حساب', summary: a.name });
+      return true;
     },
     updateAccount: function (id, patch) {
       if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');

@@ -103,14 +103,29 @@
         '<div class="field"><label>الرصيد الافتتاحي</label><input class="input" name="opening" type="number" step="any" value="' + U.num(a.opening) + '"><div class="hint">الفلوس اللي في الحساب قبل ما تبدأ تسجل هنا.</div></div>' +
         '<div class="field"><label>ملاحظة</label><input class="input" name="note" value="' + U.esc(a.note || '') + '" placeholder="اختياري"></div>' +
         /* عدّاد الفئات للخزنة الكاش بس — البنوك والكروت ملهاش عدّاد ورق */
-        '<div class="span2" data-denom-wrap' + (a.kind === 'cash' ? '' : ' hidden') + '>' + Denom.toggleHtml() + Denom.html() + '</div>' +
+        '<div class="span2" data-denom-wrap' + (a.kind === 'cash' ? '' : ' hidden') + '>' + Denom.toggleHtml() + Denom.html(a.denoms, { hideApply: true, note: 'العدّاد بيتحفظ مع الخزنة. مجموع الفئات هو اللي بيتقارن برصيد الخزنة — والفرق انت اللي بتسجله مصروف عادي.' }) + '<div class="denom-sum" data-denom-sum></div></div>' +
         VH.colorField('acc-colors', a.color || '', 'لون الحساب', 'اللون ده بيظهر في الحساب وفي الرئيسية.') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="acc-form">حفظ</button>',
       onMount: function (m, close) {
         var getAccColor = VH.colorWire(m, 'acc-colors', a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]);
+        /* سطر مجموع الفئات · رصيد الخزنة · الفرق — مفيش أي تطبيق تلقائي على الرصيد */
+        var sumBox = m.querySelector('[data-denom-sum]');
+        function paintSum(total) {
+          if (!sumBox) return;
+          var bal = acc ? M.accountBalance(acc.id) : U.num(a.opening);
+          var diff = Math.round((total - bal) * 100) / 100;
+          var dTxt = !diff ? '0' : (diff < 0 ? 'ناقص ' + U.money(Math.abs(diff), { bare: true }) : 'زايد ' + U.money(diff, { bare: true }));
+          sumBox.innerHTML = '<span>مجموع الفئات <b>' + U.money(total, { bare: true }) + '</b></span>' +
+            '<span class="dot-sep">·</span><span>رصيد الخزنة <b>' + U.money(bal, { bare: true }) + '</b></span>' +
+            '<span class="dot-sep">·</span><span>الفرق <b>' + dTxt + '</b></span>';
+        }
         /* عدّاد الفئات جنب الرصيد الافتتاحي */
-        if (window.Denom) Denom.wire(m, { input: '[name=opening]' });
+        if (window.Denom) Denom.wire(m, {
+          input: '[name=opening]',
+          onChange: function (c) { if (acc) M.setAccountDenoms(acc.id, c); },
+          onTotals: paintSum
+        });
         /* آخر ٤ أرقام للكروت والحسابات بس — الخزنة الكاش ملهاش آخر ٤ أرقام */
         var kindSel = m.querySelector('[name=kind]');
         var last4Field = m.querySelector('[data-last4-field]');

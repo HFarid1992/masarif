@@ -165,16 +165,41 @@
             e.preventDefault();
             var v = U.num(amt.value);
             if (v <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
-            var r = M.collectFrom(partyName, v, m.querySelector('#pc-acc').value, m.querySelector('#pc-date').value, itemSel ? itemSel.value : '');
-            close();
-            U.toast(r.collected ? 'اتحصّل ' + U.money(r.collected) : 'مفيش حاجة اتحصّلت', r.collected ? 'ok' : 'err');
-            App.render();
+            var selItem = itemSel ? itemSel.value : '';
+            var base = selItem ? (((rec.byItem || []).filter(function (x) { return x.name === selItem; })[0] || rec).remaining) : rec.remaining;
+            var extra = Math.round((v - base) * 100) / 100;
+            function go() {
+              var r = M.collectFrom(partyName, v, m.querySelector('#pc-acc').value, m.querySelector('#pc-date').value, selItem);
+              close();
+              U.toast(VH.collectMsg(r), r && r.collected ? 'ok' : 'err');
+              App.render();
+            }
+            if (extra > 0) {
+              U.confirm({
+                title: 'المبلغ أكبر من المديونية',
+                message: 'المبلغ أكبر من المديونية بـ' + U.money(extra) + ' — الـ' + U.money(extra) + ' هيبقوا ليه عندك.',
+                okText: 'تمام، كمّل',
+                cancelText: 'أعدّل الرقم'
+              }).then(function (ok) {
+                if (ok) { go(); return; }
+                try { amt.focus(); amt.select(); } catch (e2) {}
+              });
+              return;
+            }
+            go();
           };
         }
       });
     },
 
     /* نافذة الرصيد الافتتاحي — بتتفتح لوحدها بعد رجوع الافتراضيات، أو من كارت الخزنة */
+    /* رسالة التحصيل: بتقول الأرقام بوضوح — قد إيه قفل المديونية وقد إيه بقى ليه عندك */
+    collectMsg: function (r) {
+      if (!r || !r.collected) return 'مفيش حاجة اتحصّلت';
+      if (r.over > 0) return 'اتحصّل ' + U.money(r.collected) + ' — ' + U.money(r.applied) + ' قفلوا المديونية و' + U.money(r.over) + ' بقوا ليه عندك';
+      return 'اتحصّل ' + U.money(r.collected);
+    },
+
     askOpening: function (accId) {
       var a = M.account(accId);
       if (!a) return;

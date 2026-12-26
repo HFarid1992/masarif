@@ -583,29 +583,71 @@
       if (amount <= 0) { U.toast('اكتب المبلغ المحصّل', 'err'); return; }
       var acc = (d.pay || '').split(':')[1];
       if (!acc) { U.toast('اختار الفلوس تتحط فين', 'err'); return; }
-      var res = M.collectFrom(d.collectRef, amount, acc, date, '');
-      if (!res || !res.collected) { U.toast('مفيش حاجة اتحصّلت — مفيش باقي على ' + d.collectRef + '.', 'err'); return; }
-      var cmsg = 'اتحصّل ' + U.money(res.collected);
-      if (res.collected < amount) cmsg += ' — الباقي عليه كان أقل';
-      afterSave(cmsg, { type: 'collect', date: date }, d);
+      var rec0 = (M.receivables() || []).filter(function (x) { return x.name === d.collectRef; })[0];
+      var base0 = rec0 ? rec0.remaining : 0;
+      var extra0 = Math.round((amount - base0) * 100) / 100;
+      var doCollect = function () {
+        var res = M.collectFrom(d.collectRef, amount, acc, date, '');
+        if (!res || !res.collected) { U.toast('مفيش حاجة اتحصّلت — مفيش باقي على ' + d.collectRef + '.', 'err'); return; }
+        afterSave(VH.collectMsg(res), { type: 'collect', date: date }, d);
+      };
+      if (extra0 > 0) {
+        U.confirm({
+          title: 'المبلغ أكبر من المديونية',
+          message: 'المبلغ أكبر من المديونية بـ' + U.money(extra0) + ' — الـ' + U.money(extra0) + ' هيبقوا ليه عندك.',
+          okText: 'تمام، كمّل',
+          cancelText: 'أعدّل الرقم'
+        }).then(function (ok) { if (ok) doCollect(); });
+        return;
+      }
+      doCollect();
       return;
     }
 
     if (!t) return;
-    t.historical = !!d.historical;
-    if (M.state.editingId) {
-      var old = M.txn(M.state.editingId);
-      if (t.type !== 'expense' && t.type !== 'loan') t.thirdParty = null;
-      /* نحافظ على المبالغ اللي اتحصّلت قبل كده */
-      if (old && old.thirdParty && t.thirdParty) t.thirdParty.collected = U.num(old.thirdParty.collected);
-      M.updateTxn(M.state.editingId, t);
-      M.state.editingId = null;
-      afterSave('تم حفظ التعديل', t, d);
-    } else {
-      M.addTxn(t);
-      afterSave('تم تسجيل ' + VH.TYPE_LABEL[t.type] + ' — ' + U.money(t.amount), t, d);
+
+    /* تحذير قبل الحفظ: الصرف أكبر من المتاح — بننبّه مش بنمنع */
+    function commit() {
+      t.historical = !!d.historical;
+      if (M.state.editingId) {
+        var old = M.txn(M.state.editingId);
+        if (t.type !== 'expense' && t.type !== 'loan') t.thirdParty = null;
+        /* نحافظ على المبالغ اللي اتحصّلت قبل كده */
+        if (old && old.thirdParty && t.thirdParty) t.thirdParty.collected = U.num(old.thirdParty.collected);
+        M.updateTxn(M.state.editingId, t);
+        M.state.editingId = null;
+        afterSave('تم حفظ التعديل', t, d);
+      } else {
+        M.addTxn(t);
+        afterSave('تم تسجيل ' + VH.TYPE_LABEL[t.type] + ' — ' + U.money(t.amount), t, d);
+      }
+      M.state.month = U.monthOf(date);
     }
-    M.state.month = U.monthOf(date);
+
+    if (t.type === 'expense' || t.type === 'loan') {
+      var onCard = t.payKind === 'card';
+      var srcId = onCard ? t.cardId : t.accountId;
+      var src = onCard ? M.card(srcId) : M.account(srcId);
+      if (src) {
+        var avail = onCard ? M.cardAvailable(srcId) : M.accountBalance(srcId);
+        /* لو بنعدّل حركة قديمة، بنرجّع مبلغها للمتاح عشان ما ننبّهش غلط */
+        var prev = M.state.editingId ? M.txn(M.state.editingId) : null;
+        if (prev && prev.type === t.type && (onCard ? prev.cardId === srcId : prev.accountId === srcId)) avail = Math.round((avail + U.num(prev.amount)) * 100) / 100;
+        var overAvail = Math.round((amount - avail) * 100) / 100;
+        if (overAvail > 0) {
+          U.confirm({
+            title: 'المبلغ أكبر من المتاح',
+            message: onCard
+              ? 'المتاح في ' + src.name + ' ' + U.money(avail) + ' والمبلغ ' + U.money(amount) + ' — هتعدّي المتاح بـ' + U.money(overAvail) + '. متأكد؟'
+              : 'رصيد ' + src.name + ' ' + U.money(avail) + ' والمبلغ ' + U.money(amount) + ' — ' + src.name + ' هتبقى سالب ' + U.money(overAvail) + '. متأكد؟',
+            okText: 'تمام، كمّل',
+            cancelText: 'أعدّل الرقم'
+          }).then(function (ok) { if (ok) commit(); });
+          return;
+        }
+      }
+    }
+    commit();
   }
 
   /* بعد الحفظ: المبالغ والكمية والوصف بس هما اللي بيتفضّوا.

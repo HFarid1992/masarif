@@ -182,6 +182,10 @@
       if (pLoan && !pAcc) {
         var recv = M.receivables();
         side += '<div class="card">' + VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها') +
+          (recv.length ? '<div class="duo-total">' +
+            '<div class="dt"><span class="dt-lbl">مستحق عند آخرين</span><b>' + U.money(recv.reduce(function (s2, r2) { return s2 + U.num(r2.remaining); }, 0)) + '</b></div>' +
+            '<div class="dt pay"><span class="dt-lbl">مستحق عليّا</span><b>' + U.money(recv.reduce(function (s2, r2) { return s2 + U.num(r2.credit); }, 0)) + '</b></div>' +
+            '</div>' : '') +
           '<div class="list">' + (recv.length ? recv.map(function (r) {
             var open = !!(window.__openParty && window.__openParty[r.name]);
             var rows = (r.byItem || []);
@@ -189,7 +193,7 @@
               '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
               '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) + '</div></div>' +
               '<div class="row" style="gap:6px;align-items:center">' +
-              '<div class="list-amt t-info">' + U.money(r.remaining) + '</div>' +
+              '<div class="list-amt t-info"' + (r.credit > 0 ? ' style="color:var(--expense)"' : '') + '>' + U.money(r.credit > 0 ? r.credit : r.remaining) + (r.credit > 0 ? ' <span class="small muted">ليه عندك</span>' : '') + '</div>' +
               (rows.length ? '<button type="button" class="chev' + (open ? ' open' : '') + '" data-toggle-party="' + U.esc(r.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="بنود ' + U.esc(r.name) + '">' + U.icon('down', 14) + '</button>' : '') +
               '</div></div>' +
               (open ? '<div style="padding:0 20px 10px 20px">' + rows.map(function (it) {

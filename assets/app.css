@@ -818,3 +818,17 @@ html[data-theme="light"] .brand-mark img.ico-dark{display:none}
 
 /* شبح السحب: معتم بالكامل وبيبان زي الكارت الحقيقي */
 .drag-ghost,.drag-ghost *{opacity:1 !important;visibility:visible !important;filter:none !important}
+
+/* ---------- سطر مجموع الفئات تحت العدّاد ---------- */
+.denom-sum{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px;font-size:12.5px;color:var(--ink-2);display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:center}
+.denom-sum b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:800}
+.denom-sum .dot-sep{color:var(--ink-3)}
+.denom-foot .btn{flex:0 0 auto;padding-inline:18px}
+/* ---------- شريطي المستحق (أطراف): ليّا / عليّا ---------- */
+.duo-total{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:12px 20px;border-bottom:1px solid var(--line-2);background:var(--surface-2)}
+.duo-total .dt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.duo-total .dt.pay{align-items:flex-start;text-align:left}
+.duo-total .dt-lbl{font-size:12px;color:var(--ink-3);font-weight:600}
+.duo-total .dt b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
+.duo-total .dt.pay b{color:var(--expense)}
+@media (max-width:520px){.duo-total{padding:10px 14px;gap:8px}.duo-total .dt b{font-size:14px}}
