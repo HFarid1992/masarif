@@ -25,7 +25,7 @@
         '<div class="row-between" style="gap:8px">' +
         '<div class="row" style="gap:8px;min-width:0">' +
         (canEdit ? '<span class="drag-handle" aria-label="اسحب لتغيير الترتيب">' + U.icon('more', 14) + '</span>' : '') +
-        '<span class="cat-dot" style="background:' + m.color + '"></span>' +
+        '<span class="cat-dot" style="background:' + M.catColor(m) + '"></span>' +
         '<b style="font-size:13.5px">' + U.esc(m.name) + '</b>' +
         (kids.length ? '<span class="badge soft">' + kids.length + ' بند</span>' : '') + '</div>' +
         (canEdit ? '<div class="row" style="gap:2px">' +

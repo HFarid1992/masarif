@@ -36,8 +36,10 @@
         html += '<div class="tile ' + (a.kind === 'cash' ? 'cash' : '') + '" data-acc-row="' + a.id + '"' + (ro ? '' : ' data-drag-item="' + a.id + '" data-drag-list="acc" draggable="true"') + '>' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
           (function () {
-            var bc = M.brandColor(a.bank || a.name) || a.color || '';
-            return '<span class="kind-ico ' + a.kind + '" style="' + (bc ? 'background:' + bc + '1a;color:' + bc : '') + '">' + U.icon(KIND_ICON[a.kind] || 'bank', 18) + '</span>';
+            var bc = a.color || M.brandColor(a.bank || a.name) || '';
+            var solid = !a.color && M.brandSolid(a.bank || a.name);
+            var icoStyle = !bc ? '' : (solid ? 'background:' + bc + ';color:#fff' : 'background:' + bc + '1a;color:' + bc);
+            return '<span class="kind-ico ' + a.kind + '" style="' + icoStyle + '">' + U.icon(KIND_ICON[a.kind] || 'bank', 18) + '</span>';
           })() +
           '<div><div class="tile-name">' + U.esc(a.name) + '</div><div class="tile-sub">' + KIND_LABEL[a.kind] + (a.last4 ? ' · ••' + U.esc(a.last4) : '') + '</div></div></div>' +
           (ro ? '<div></div>' : '<div class="row" style="gap:2px"><button class="icon-btn" data-edit-acc="' + a.id + '" title="تعديل">' + U.icon('edit', 16) + '</button>' +
@@ -175,7 +177,7 @@
         html += '<div class="tile" data-card-row="' + c.id + '"' + (ro ? '' : ' data-drag-item="' + c.id + '" data-drag-list="card" draggable="true"') + '>' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
           (function () {
-            var bc = M.brandColor(c.bank || c.name) || c.color || '#5b45a8';
+            var bc = c.color || M.brandColor(c.bank || c.name) || '#5b45a8';
             return '<span class="kind-ico card" style="background:' + bc + '1a;color:' + bc + '">' + U.icon('card', 18) + '</span>';
           })() +
           '<div><div class="tile-name">' + U.esc(c.name) + '</div><div class="tile-sub">' + U.esc(c.bank || '') + '</div></div></div>' +

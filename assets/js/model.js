@@ -423,7 +423,7 @@
     /* ---------- ألوان البراند الرسمية (المصادر في تقرير التسليم) ---------- */
     BRANDS: [
       { re: /fawry|فوري/i, hex: '#FFD300', name: 'Fawry' },
-      { re: /etisalat|اتصالات/i, hex: '#E00800', name: 'e& (Etisalat)' },
+      { re: /etisalat|اتصالات/i, hex: '#CC4C4C', name: 'Etisalat Money', solid: true },
       { re: /suez|سويس|قناة السويس/i, hex: '#1F4CB4', name: 'Suez Canal Bank' },
       { re: /\bcib\b/i, hex: '#F58420', name: 'CIB' },
       { re: /\bfab\b|first abu dhabi/i, hex: '#0B233F', name: 'FAB' },
@@ -431,6 +431,14 @@
       { re: /masr/i, hex: '#00B0A8', name: 'Banque Misr' }
     ],
     /* نفس لون البراند، ولو غامق أوي على الوضع الغامق بنفتّحه بنفس درجة اللون */
+    /* العلامات اللي أيقونتها بتترسم بلون صريح كامل (مش تدرّج شفاف) */
+    brandSolid: function (name) {
+      var n = String(name || '');
+      for (var i = 0; i < M.BRANDS.length; i++) {
+        if (M.BRANDS[i].re.test(n)) return M.BRANDS[i].solid === true;
+      }
+      return false;
+    },
     brandColor: function (name) {
       var n = String(name || '');
       var hex = '';
