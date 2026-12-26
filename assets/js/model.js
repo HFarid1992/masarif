@@ -1119,7 +1119,7 @@
         categories: (M.db.categories || []).length,
         log: (M.db.log || []).length
       };
-      var removed = { transactions: 0, accounts: 0, cards: 0, parties: 0, budgets: 0, categories: 0 };
+      var removed = { transactions: 0, accounts: 0, cards: 0, parties: 0, budgets: 0, categories: 0, log: 0 };
 
       /* الحسابات والكروت: بنشيل معاهم الحركات اللي بتشاور عليهم عشان مفيش صفوف معلّقة */
       var deadAcc = {}, deadCard = {}, deadCat = {}, deadParty = {};
@@ -1145,6 +1145,8 @@
       if (opts.parties) { removed.parties = (M.db.parties || []).length; M.db.parties = []; }
       if (opts.budgets) { removed.budgets = (M.db.budgets || []).length; M.db.budgets = []; }
       if (opts.categories) { removed.categories = (M.db.categories || []).length; M.db.categories = []; }
+      /* السجل لوحده — من غير ما نلمس أي حاجة تانية */
+      if (opts.log) { removed.log = (M.db.log || []).length; M.db.log = []; }
 
       var bits = [];
       if (removed.transactions) bits.push(removed.transactions + ' حركة');
@@ -1153,7 +1155,9 @@
       if (removed.parties) bits.push(removed.parties + ' طرف');
       if (removed.budgets) bits.push(removed.budgets + ' ميزانية');
       if (removed.categories) bits.push(removed.categories + ' صنف');
-      M.log('data', 'مسح', bits.length ? bits.join(' · ') : 'مفيش حاجة اتحددت');
+      if (removed.log) bits.push(removed.log + ' مدخل سجل');
+      /* لو السجل نفسه هو اللي بيتمسح، مش بنكتب فيه سطر بعدها — كان هيرجع فاضي مش فاضي */
+      if (!opts.log) M.log('data', 'مسح', bits.length ? bits.join(' · ') : 'مفيش حاجة اتحددت');
       M.persist();
       return { before: before, removed: removed, summary: bits.join(' · ') };
     },

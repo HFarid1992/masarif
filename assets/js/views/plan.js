@@ -1295,7 +1295,8 @@
           ['cards', 'الكروت', (M.db.cards || []).length],
           ['parties', 'الأطراف', (M.db.parties || []).length],
           ['budgets', 'الميزانيات', (M.db.budgets || []).length],
-          ['categories', 'الأصناف', (M.db.categories || []).length]
+          ['categories', 'الأصناف', (M.db.categories || []).length],
+          ['log', 'السجل', (M.db.log || []).length]
         ];
         U.modal({
           title: 'مسح البيانات',
@@ -1351,7 +1352,7 @@
               if (from && to && from > to) { err.textContent = '«من» بعد «إلى» — ظبط التاريخ.'; err.hidden = false; return; }
               close();
               var res = M.wipeParts({ transactions: !!sel.transactions, accounts: !!sel.accounts, cards: !!sel.cards,
-                parties: !!sel.parties, budgets: !!sel.budgets, categories: !!sel.categories, from: from, to: to });
+                parties: !!sel.parties, budgets: !!sel.budgets, categories: !!sel.categories, log: !!sel.log, from: from, to: to });
               if (res === null) return;
               var finish = function (saved) {
                 if (saved === false) U.toast('اتمسح على الجهاز — الحفظ على السيرفر فشل', 'err');
