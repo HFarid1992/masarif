@@ -537,6 +537,7 @@
       if (done) { U.toast('اتغيّر الترتيب', 'ok'); App.render(); }
     }
     root.addEventListener('pointerup', pEndDrag);
+    window.addEventListener('pointerup', pEndDrag);
     root.addEventListener('pointercancel', function () { pdrag = null; pClearHints(); pClearDragging(); });
 
     /* ترتيب الأصناف: فوق/تحت (بيشتغل باللمس كمان) */
@@ -680,7 +681,24 @@
       if (moved) U.toast('اتغيّر ترتيب الأصناف', 'ok');
       App.render();
     });
-    root.addEventListener('dragend', function () { dragId = null; clearHints(); });
+    /* نهاية السحب: نثبّت ترتيب اللي في الشاشة في الداتا — حتى لو الإفلات جه بره صف
+       (قبل كده كان الترتيب يتغيّر على الشاشة بس ومايتحفظش) */
+    root.addEventListener('dragend', function () {
+      var from = dragId; dragId = null;
+      clearHints();
+      if (!from) return;
+      var el = root.querySelector('[data-cat-row="' + from + '"]');
+      if (!el) return;
+      var group = el.getAttribute('data-cat-group') || '';
+      var ids = group ? Array.prototype.map.call(root.querySelectorAll('[data-cat-group="' + group + '"]'), function (x) {
+        return x.getAttribute('data-cat-row');
+      }) : [];
+      if (!ids.length) return;
+      if (M.setCategoryOrder(ids)) {
+        U.toast('اتغيّر ترتيب الأصناف', 'ok');
+        App.render();
+      }
+    });
 
     /* حذف صنف أو بند — لو رئيسي وفيه بنود بنسأل: ننقلهم ولا نمسحهم معاه */
     U.on(root, 'click', '[data-del-cat]', function (e, el2) {

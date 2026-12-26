@@ -99,6 +99,7 @@
         }
       }
       root.addEventListener('pointerup', endDrag);
+      window.addEventListener('pointerup', endDrag);
       root.addEventListener('pointercancel', function () { drag = null; clearHints(); clearDragging(); });
 
       U.on(root, 'click', '[data-add-acc]', function () { accountModal(null); });
@@ -286,6 +287,7 @@
         }
       }
       root.addEventListener('pointerup', cEndDrag);
+      window.addEventListener('pointerup', cEndDrag);
       root.addEventListener('pointercancel', function () { cdrag = null; cClearHints(); cClearDragging(); });
 
       U.on(root, 'click', '[data-add-card]', function () { cardModal(null); });
