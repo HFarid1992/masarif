@@ -145,7 +145,7 @@
             name: ent,
             bank: ent || '—',
             kind: kind,
-            opening: U.num(fd.get('opening')),
+            opening: U.amount(fd.get('opening')),
             note: (fd.get('note') || '').trim(),
             color: getAccColor() || a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]
           };

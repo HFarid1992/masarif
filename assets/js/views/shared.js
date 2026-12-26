@@ -194,7 +194,7 @@
           setTimeout(function () { if (input) { input.focus(); input.select(); } }, 80);
           m.querySelector('#op-form').onsubmit = function (e) {
             e.preventDefault();
-            var v = U.num(input.value);
+            var v = U.amount(input.value);
             M.setAccountOpening(accId, v);
             close();
             U.toast('تم حفظ الرصيد الافتتاحي — ' + U.money(v), 'ok');

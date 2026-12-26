@@ -18,6 +18,19 @@
     var n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, ''));
     return isFinite(n) ? n : 0;
   }
+  /* قراءة مبلغ مكتوب بإيده: النقطة اللي وراها ٣ أرقام بالظبط = فاصل آلاف
+     (25.345 يعني ٢٥٣٤٥)، والنقطة اللي وراها رقم أو رقمين = كسر (96244.65).
+     الفاصلة العادية والمسافات بتتشال، والأرقام العربي بتتحوّل. */
+  function amount(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : 0;
+    var s = String(v == null ? '' : v);
+    s = s.replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
+    s = s.replace(/[,\s\u066C\u00A0]/g, '').replace(/[^\d.\-]/g, '');
+    if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, '');
+    var n = parseFloat(s);
+    return isFinite(n) ? n : 0;
+  }
   function money(v, opts) {
     var n = num(v);
     var neg = n < 0;
@@ -332,7 +345,7 @@
 
   window.U = {
     MONTHS: MONTHS, MONTHS_SHORT: MONTHS_SHORT, DAYS: DAYS, CURRENCY: CURRENCY,
-    num: num, money: money, moneyShort: moneyShort, pct: pct, sum: sum, by: by,
+    num: num, amount: amount, money: money, moneyShort: moneyShort, pct: pct, sum: sum, by: by,
     todayISO: todayISO, isoOf: isoOf, parseISO: parseISO, monthOf: monthOf, thisMonth: thisMonth,
     shiftMonth: shiftMonth, monthLabel: monthLabel, fmtDate: fmtDate, fmtDateFull: fmtDateFull,
     dayOfMonth: dayOfMonth, addDays: addDays, daysBetween: daysBetween,

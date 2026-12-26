@@ -406,6 +406,7 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
 .denom-line.on{color:var(--ink);font-weight:600}
 .denom-total{margin-top:10px;background:var(--brand-soft)}
 .denom-total .val{font-size:21px}
+.denom-note{font-size:11px;color:var(--ink-3);line-height:1.7;margin-top:8px}
 .denom-foot{display:flex;gap:8px;margin-top:10px}
 .denom-foot .btn{flex:1}
 

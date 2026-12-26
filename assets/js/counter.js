@@ -45,15 +45,17 @@
       '<div class="denom-grid">' + rows + '</div>' +
       '<div class="total-box denom-total"><span class="lbl">الإجمالي</span>' +
       '<span class="val" data-denom-total>0</span></div>' +
+      '<div class="denom-note">العدّاد مستقل — بيبدأ من صفر كل مرة، ومش بياخد الرصيد اللي فوق. الإجمالي هو اللي بيتحط في الخانة بس.</div>' +
       '<div class="denom-foot">' +
       '<button type="button" class="btn btn-sm btn-ghost" data-denom-reset>امسح</button>' +
       '<button type="button" class="btn btn-sm btn-primary" data-denom-apply>حطّ الإجمالي في الخانة</button>' +
       '</div></div>';
   }
 
+  /* عدد الورق: رقم صحيح موجب بس — نفس قراءة المبالغ (1.000 = ألف) */
   function amountOf(el) {
-    var n = parseFloat(el.value);
-    return isFinite(n) && n > 0 ? n : 0;
+    var n = Math.floor(U.amount(el.value));
+    return n > 0 ? n : 0;
   }
 
   /* توصيل العدّاد بخانة مبلغ: scope = النموذج اللي فيه الخانة والعدّاد */
@@ -98,7 +100,12 @@
     toggle.onclick = function () { open(panel.hidden); };
 
     qtys.forEach(function (el) {
-      el.addEventListener('input', recalc);
+      el.addEventListener('input', function () {
+        /* أرقام ونقطة بس — مفيش سالب يدخل العدّاد */
+        var clean = String(el.value || '').replace(/[^\d.]/g, '');
+        if (clean !== el.value) el.value = clean;
+        recalc();
+      });
       el.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter') return;
         /* Enter جوه العدّاد بيحط الإجمالي — مش بيحفظ النموذج اللي وراه */
@@ -116,11 +123,13 @@
 
     panel.querySelector('[data-denom-apply]').onclick = function () {
       var total = recalc();
-      input.value = total ? String(total) : '';
+      /* العدّاد فاضي = مش بنلمس الخانة خالص */
+      if (!(total > 0)) { U.toast('العدّاد فاضي — اكتب كام ورقة الأول', 'err'); return; }
+      input.value = String(total);
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
       open(false);
-      U.toast(total ? 'الإجمالي ' + U.money(total) + ' اتحط في الخانة' : 'العدّاد فاضي', total ? 'ok' : 'err');
+      U.toast('الإجمالي ' + U.money(total) + ' اتحط في الخانة', 'ok');
     };
   }
 
