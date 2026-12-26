@@ -684,8 +684,6 @@
       var ad = M.adapter || {};
       var isSync = ad.kind === 'supabase';
       var backup = (!isSync && ad.getBackup) ? ad.getBackup() : null;
-      var pre = M.preRestore ? M.preRestore() : null;
-      var orphans = (M.orphanTxns ? M.orphanTxns().length : 0);
       var email = (window.Auth && Auth.email) ? Auth.email() : '';
       var html = '';
 
@@ -720,14 +718,6 @@
         (backup
           ? '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">آخر حالة قبل ما تفتح التطبيق (' + backup.transactions.length + ' حركة) — تقدر ترجّعها.</div></div>' +
             '<button class="btn btn-sm" data-restore>استرجاع</button></div>'
-          : '') +
-        (orphans
-          ? '<div class="setting-row"><div><div class="s-t">حركات مش مربوطة بحساب</div><div class="s-s">فيه ' + orphans + ' حركة مربوطة بحساب أو كارت مش موجود — اربطها بالخزنة وأول كارت والصنف الافتراضي، من غير ما يتمسح أي حاجة.</div></div>' +
-            '<button class="btn btn-sm btn-primary" data-repair-orphans>اربطها</button></div>'
-          : '') +
-        (pre
-          ? '<div class="setting-row"><div><div class="s-t">رجّع الحالة اللي قبل آخر استعادة</div><div class="s-s">آخر حالة كانت عندك قبل ما تعمل استعادة (' + (pre.db.transactions || []).length + ' حركة · ' + (pre.db.accounts || []).length + ' حساب) — تقدر ترجّعها.</div></div>' +
-            '<button class="btn btn-sm" data-undo-restore>رجّع</button></div>'
           : '') +
         '<div class="setting-row"><div><div class="s-t">عدد الحركات المسجلة</div><div class="s-s">' + M.db.transactions.length + ' حركة · ' + M.db.accounts.length + ' حساب · ' + M.db.cards.length + ' كارت</div></div>' +
         '<span class="badge soft">' + (M.db.demo ? 'بيانات تجريبية' : 'بياناتك') + '</span></div>' +
@@ -1049,38 +1039,6 @@
             });
         });
       }
-
-      var rep = root.querySelector('[data-repair-orphans]');
-      if (rep) rep.onclick = function () {
-        var n = M.orphanTxns().length;
-        if (!n) { U.toast('مفيش حركات معلّقة', 'ok'); return; }
-        U.confirm({
-          title: 'ربط الحركات المعلّقة', okText: 'اربط',
-          message: 'هيتم ربط ' + n + ' حركة بالخزنة (أو أول حساب) وأول كارت والصنف الافتراضي. مفيش أي حركة هتتمسح. تحب أكمل؟'
-        }).then(function (ok) {
-          if (!ok) return;
-          var r = M.repairOrphans();
-          if (r && r.error) { U.toast(r.error, 'err'); return; }
-          U.toast('اتربطت ' + r.fixed + ' حركة', 'ok');
-          App.render();
-        });
-      };
-
-      var undoR = root.querySelector('[data-undo-restore]');
-      if (undoR) undoR.onclick = function () {
-        var p = M.preRestore();
-        if (!p) { U.toast('مفيش حالة محفوظة قبل الاستعادة', 'err'); return; }
-        U.confirm({
-          title: 'رجوع عن الاستعادة', danger: true, okText: 'رجّع',
-          message: 'هيتم استبدال البيانات الحالية بالحالة اللي كانت قبل آخر استعادة (' + (p.db.transactions || []).length + ' حركة · ' + (p.db.accounts || []).length + ' حساب). متأكد؟'
-        }).then(function (ok) {
-          if (!ok) return;
-          var r = M.undoPreRestore();
-          if (r && r.error) { U.toast(r.error, 'err'); return; }
-          U.toast('رجعت الحالة اللي قبل الاستعادة', 'ok');
-          App.render();
-        });
-      };
 
       var restore = root.querySelector('[data-restore]');
       if (restore) restore.onclick = function () {
