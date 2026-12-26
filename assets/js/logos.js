@@ -1,35 +1,52 @@
 /* لوجوهات البنوك والمحافظ — ملفات جوّه التطبيق، والاسم اللي كتبه هو اللي بيحددها
    ------------------------------------------------------------
    مفيش رفع صور ولا إعدادات: بنقرا اسم الحساب أو الكارت (عربي أو إنجليزي)
-   ونجيب اللوجو المطابق. لو مفيش مطابقة، بيفضل الشكل الملوّن القديم زي ما هو.
-   الخزنة الكاش ملهاش لوجو — بتفضل بلونها ورمز الكاش.
+   ونجيب اللوجو المطابق. المطابقة متسامحة: بنشيل الكلمات العامة (بنك / bank /
+   حساب / كاش…) وبنطابق الكلمة المميزة، مع مسامحة حرف أو حرفين في الغلط
+   («Bank Masr» و«Suez Cana»). لو الاسم يحتمل أكتر من بنك، منخمّنش —
+   بنرجّع الشكل الملوّن القديم. والخزنة الكاش ملهاش لوجو.
 */
 (function () {
   'use strict';
 
-  /* كل براند: ملفه في assets/logos + الأسماء اللي بتدل عليه */
+  /* f: الملف · a: أسماء كاملة بتتطابق حرفيًا · k: كلمات مميزة */
   var BRANDS = [
-    { f: 'qnb.svg', a: ['qnb', 'qnb alahli', 'qnb al ahli', 'بنك قطر الوطني', 'قطر الوطني', 'قطر الوطني الاهلي'] },
-    { f: 'cib.svg', a: ['cib', 'البنك التجاري الدولي', 'التجاري الدولي', 'commercial international bank'] },
-    { f: 'nbe.svg', a: ['nbe', 'البنك الاهلي', 'البنك الاهلي المصري', 'الاهلي المصري', 'national bank of egypt'] },
-    { f: 'banquemisr.png', a: ['بنك مصر', 'banque misr', 'banquemisr'] },
-    { f: 'banqueducaire.svg', a: ['بنك القاهرة', 'banque du caire', 'banqueducaire'] },
-    { f: 'alexbank.svg', a: ['بنك الاسكندرية', 'الاسكندرية', 'alexbank', 'alex bank'] },
-    { f: 'suezcanal.svg', a: ['بنك قناة السويس', 'قناة السويس', 'suez canal bank', 'scbank'] },
-    { f: 'hsbc.svg', a: ['hsbc'] },
-    { f: 'adib.svg', a: ['adib', 'ابو ظبي الاسلامي', 'ابوظبي الاسلامي', 'abu dhabi islamic'] },
-    { f: 'fab.svg', a: ['fab', 'بنك ابو ظبي الاول', 'ابو ظبي الاول', 'first abu dhabi'] },
-    { f: 'saib.png', a: ['saib', 'البنك العربي الدولي', 'societe arabe internationale'] },
-    { f: 'fawry.png', a: ['فوري', 'fawry'] },
-    { f: 'instapay.png', a: ['انستاباي', 'انستا باي', 'instapay', 'insta pay'] },
-    { f: 'meeza.svg', a: ['ميزة', 'meeza'] },
-    { f: 'vodafone.svg', a: ['فودافون', 'فودافون كاش', 'vodafone', 'vodafone cash'] },
-    { f: 'orange.svg', a: ['اورنج', 'اورنج كاش', 'orange', 'orange cash'] },
-    { f: 'we.svg', a: ['وي', 'وي باي', 'we', 'we pay', 'المصرية للاتصالات', 'telecom egypt'] },
-    { f: 'etisalat.svg', a: ['اتصالات', 'اتصالات كاش', 'etisalat', 'etisalat cash', 'e&', 'e& money'] }
+    { f: 'qnb.svg', a: ['qnb', 'qnb alahli', 'qnb al ahli', 'qnb الاهلي', 'بنك قطر الوطني', 'قطر الوطني', 'قطر الوطني الاهلي'],
+      k: ['qnb', 'qatar', 'قطر'] },
+    { f: 'cib.svg', a: ['cib', 'سيبتي', 'البنك التجاري الدولي', 'التجاري الدولي', 'commercial international bank'],
+      k: ['cib', 'سيبتي', 'commercial', 'التجاري', 'الدولي'] },
+    { f: 'nbe.svg', a: ['nbe', 'البنك الاهلي', 'البنك الاهلي المصري', 'الاهلي المصري', 'national bank of egypt'],
+      k: ['nbe', 'ahly', 'ahli', 'الاهلي', 'national'] },
+    { f: 'banquemisr.png', a: ['بنك مصر', 'banque misr', 'banquemisr', 'bank misr', 'bank masr'],
+      k: ['misr', 'masr', 'مصر'] },
+    { f: 'banqueducaire.svg', a: ['بنك القاهرة', 'banque du caire', 'banqueducaire'],
+      k: ['caire', 'cairo', 'القاهره', 'القاهرة'] },
+    { f: 'alexbank.svg', a: ['بنك الاسكندرية', 'الاسكندرية', 'alexbank', 'alex bank'],
+      k: ['alex', 'alexandria', 'اسكندريه', 'الاسكندريه', 'الاسكندرية'] },
+    { f: 'suezcanal.svg', a: ['بنك قناة السويس', 'قناة السويس', 'suez canal bank', 'scbank'],
+      k: ['suez', 'canal', 'السويس', 'قناه', 'قناة'] },
+    { f: 'hsbc.svg', a: ['hsbc'], k: ['hsbc'] },
+    { f: 'adib.svg', a: ['adib', 'ابو ظبي الاسلامي', 'ابوظبي الاسلامي', 'abu dhabi islamic'],
+      k: ['adib'] },
+    { f: 'fab.svg', a: ['fab', 'بنك ابو ظبي الاول', 'ابو ظبي الاول', 'first abu dhabi'],
+      k: ['fab'] },
+    { f: 'saib.png', a: ['saib', 'البنك العربي الدولي', 'societe arabe internationale'], k: ['saib'] },
+    { f: 'fawry.png', a: ['فوري', 'fawry'], k: ['fawry', 'فوري'] },
+    { f: 'instapay.png', a: ['انستاباي', 'انستا باي', 'instapay', 'insta pay'], k: ['instapay', 'انستاباي', 'انستا'] },
+    { f: 'meeza.svg', a: ['ميزة', 'meeza'], k: ['meeza', 'ميزه', 'ميزة'] },
+    { f: 'vodafone.svg', a: ['فودافون', 'فودافون كاش', 'vodafone', 'vodafone cash'], k: ['vodafone', 'فودافون'] },
+    { f: 'orange.svg', a: ['اورنج', 'اورنج كاش', 'orange', 'orange cash'], k: ['orange', 'اورنج'] },
+    { f: 'we.svg', a: ['وي', 'وي باي', 'we', 'we pay', 'المصرية للاتصالات', 'telecom egypt'], k: ['we', 'وي'] },
+    { f: 'etisalat.svg', a: ['اتصالات', 'اتصالات كاش', 'etisalat', 'etisalat cash', 'e& money', 'e&'],
+      k: ['etisalat', 'اتصالات'] }
   ];
 
-  /* توحيد الاسم: تشكيل وتطويل، همزات، ة/ه، ى/ي، حروف صغيرة، ومسافات واحدة */
+  /* كلمات مالهاش قيمة في التمييز: بنشيلها قبل المطابقة */
+  var GENERIC = ['bank', 'banks', 'banking', 'بنك', 'البنك', 'بنكي', 'account', 'acc', 'accounts', 'حساب',
+    'حسابي', 'حسابات', 'card', 'cards', 'كارت', 'كروت', 'كريدت', 'credit', 'debit', 'cash', 'كاش',
+    'wallet', 'wallets', 'محفظه', 'محفظة', 'محافظ', 'company', 'co', 'ltd', 'the', 'of', 'and', 'eg',
+    'egypt', 'main', 'فرع', 'الرئيسي', 'pay', 'payment'];
+
   function norm(s) {
     return String(s == null ? '' : s)
       .toLowerCase()
@@ -42,38 +59,76 @@
       .trim();
   }
 
-  /* الاسم لازم يحتوي الجملة ككلمة كاملة — عشان «we» ميجيبش «power» */
-  function hasPhrase(hay, needle) {
-    if (!hay || !needle) return false;
-    return (' ' + hay + ' ').indexOf(' ' + needle + ' ') >= 0;
+  function tokens(s) {
+    var n = norm(s);
+    if (!n) return [];
+    return n.split(' ').filter(function (w) { return w && GENERIC.indexOf(w) === -1; });
   }
 
-  var SORTED = null;
-  function sorted() {
-    if (SORTED) return SORTED;
-    var rows = [];
-    BRANDS.forEach(function (b) {
-      b.a.forEach(function (alias) {
-        var n = norm(alias);
-        if (n) rows.push({ f: b.f, n: n });
-      });
-    });
-    /* الأطول الأول: «بنك قطر الوطني» قبل «قطر الوطني»، و«qnb alahli» قبل «qnb» */
-    rows.sort(function (x, y) { return y.n.length - x.n.length; });
-    SORTED = rows;
-    return rows;
+  /* مسافة الحروف — عشان «masr» تلاقي «misr» و«cana» تلاقي «canal» */
+  function lev(a, b) {
+    if (a === b) return 0;
+    var m = a.length, n = b.length, prev = [], cur = [], i, j;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      }
+      prev = cur.slice();
+    }
+    return prev[n];
+  }
+
+  /* الكلمة قريبة كفاية؟ القصير لازم يتطابق تام (we مش هتلاقي Power) */
+  function near(a, b) {
+    if (a === b) return true;
+    var la = a.length, lb = b.length;
+    if (Math.min(la, lb) <= 3) return false;
+    var d = lev(a, b);
+    return d <= (Math.max(la, lb) >= 8 ? 2 : 1);
   }
 
   /* أول ملف مطابق لاسم واحد أو أكتر (بنمرّر البنك والاسم مع بعض) */
   function file() {
     var names = Array.prototype.slice.call(arguments).filter(Boolean);
-    for (var i = 0; i < names.length; i++) {
-      var h = norm(names[i]);
-      if (!h) continue;
-      var rows = sorted();
-      for (var j = 0; j < rows.length; j++) if (hasPhrase(h, rows[j].n)) return rows[j].f;
+    if (!names.length) return null;
+
+    var normed = names.map(norm).filter(Boolean);
+    var allTokens = [];
+    normed.forEach(function (n) { allTokens = allTokens.concat(n.split(' ')); });
+    var toks = tokens(names.join(' '));
+
+    /* 1) الاسم كامل = اسم براند معروف */
+    for (var i = 0; i < normed.length; i++) {
+      for (var b = 0; b < BRANDS.length; b++) {
+        for (var a = 0; a < BRANDS[b].a.length; a++) {
+          if (normed[i] === norm(BRANDS[b].a[a])) return BRANDS[b].f;
+        }
+      }
     }
-    return null;
+
+    /* 2) الكلمات المميزة: كل براند بياخد نقطة عن كل كلمة بتدل عليه */
+    var scores = {};
+    toks.forEach(function (t) {
+      BRANDS.forEach(function (brand) {
+        var hit = brand.k.some(function (kw) {
+          var k = norm(kw);
+          if (!k || k.indexOf(' ') !== -1) return false;
+          return t === k || near(t, k);
+        });
+        if (hit) scores[brand.f] = (scores[brand.f] || 0) + 1;
+      });
+    });
+
+    var best = null, bestScore = 0, tie = false;
+    Object.keys(scores).forEach(function (f) {
+      if (scores[f] > bestScore) { best = f; bestScore = scores[f]; tie = false; }
+      else if (scores[f] === bestScore) tie = true;
+    });
+    /* اسم يحتمل بنكين = منخمّنش */
+    if (!best || tie) return null;
+    return best;
   }
 
   function url(f) { return 'assets/logos/' + f; }
@@ -84,5 +139,5 @@
     return '<span class="kind-ico logo-tile"><img src="' + url(f) + '" alt="" loading="lazy" draggable="false"></span>';
   }
 
-  window.Logos = { file: file, html: html, url: url, brands: BRANDS, norm: norm };
+  window.Logos = { file: file, html: html, url: url, brands: BRANDS, norm: norm, tokens: tokens, near: near };
 })();
