@@ -1012,11 +1012,21 @@
       return a;
     },
     /* فئات العدّاد بتتحفظ مع الحساب نفسه (كام 200 وكام 100…) */
+    /* قاعدة ثابتة: عدّاد الفئات بيسجّل الأعداد بس — مفيش حركة، ومفيش أي تغيير في رصيد الخزنة أو أي حساب.
+       الجارد اللي تحت بيمنع أي كود (حالي أو مستقبلي) إنه يلمس الحركات أو الأرصدة من المسار ده. */
     setAccountDenoms: function (accId, denoms) {
       var a = M.account(accId);
       if (!a) return false;
       if (!M.canWrite()) return false;
+      var txnsBefore = (M.db.transactions || []).length;
+      var balBefore = M.accountBalance(accId);
+      var prev = a.denoms;
       a.denoms = denoms || {};
+      if ((M.db.transactions || []).length !== txnsBefore || M.accountBalance(accId) !== balBefore) {
+        a.denoms = prev;
+        try { M.log('data', 'منع', 'عدّاد الفئات حاول يحرّك رصيد — اترفض'); } catch (e) {}
+        return false;
+      }
       M.persist();
       M.op({ op: 'account_update', id: accId, patch: { denoms: a.denoms }, kind: 'setup', action: 'عدّل حساب', summary: a.name });
       return true;
