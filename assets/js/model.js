@@ -1407,6 +1407,8 @@
         });
       }
       if (out.txns) sortTxns();
+      /* ترتيب الحسابات: اللي مالوش order ياخد ترتيبه في الملف */
+      M.db.accounts.forEach(function (a, i) { if (!isFinite(Number(a.order))) a.order = i; });
       M.log('data', 'استورد', 'استعادة إعداد — ' + out.accounts + ' حساب · ' + out.cards + ' كارت · ' +
         out.categories + ' صنف · ' + out.parties + ' طرف · ' + out.items + ' بند · ' + out.txns + ' حركة');
       M.persist();
