@@ -156,6 +156,8 @@
   function toast(msg, kind) {
     var root = document.getElementById('toast-root');
     if (!root) return;
+    /* رسالة واحدة بس على الشاشة: الجديدة بتحل محل القديمة بدل ما تتراكم */
+    Array.prototype.slice.call(root.children).forEach(function (x) { x.remove(); });
     var el = document.createElement('div');
     el.className = 'toast ' + (kind || '');
     el.innerHTML = (kind === 'ok' ? icon('check', 16) : kind === 'err' ? icon('info', 16) : '') + '<span>' + esc(msg) + '</span>';
@@ -164,7 +166,7 @@
       el.style.transition = 'opacity .2s, transform .2s';
       el.style.opacity = '0'; el.style.transform = 'translateY(8px)';
       setTimeout(function () { el.remove(); }, 220);
-    }, kind === 'err' ? 4200 : 2600);
+    }, kind === 'err' ? 3000 : 1800);
   }
 
   /* ---------- modal ---------- */

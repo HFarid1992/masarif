@@ -7,6 +7,9 @@
 
   function attach(root, opts) {
     opts = opts || {};
+    var key = '__drag_' + (opts.key || 'default');
+    if (root[key]) return;            /* مفيش تسجيل مرتين على نفس الشاشة */
+    root[key] = 1;
     var st = null, moved = false, x0 = 0, y0 = 0;
 
     function items(group) {
@@ -89,10 +92,9 @@
       var ids = items(d.group).map(idOf).filter(Boolean);
       var ok = false;
       try { ok = !!(opts.commit && opts.commit(ids, d.group)); } catch (err) { ok = false; }
-      if (ok) {
-        if (window.U && opts.toastText !== false) U.toast(opts.toastText || 'اتغيّر الترتيب', 'ok');
-        if (opts.render) opts.render();
-      }
+      /* بنعيد الرسم دايمًا بعد أي سحب — الشاشة تتبني من الترتيب المحفوظ مرة واحدة */
+      if (opts.render) opts.render();
+      if (ok && window.U && opts.toastText !== false) U.toast(opts.toastText || 'اتغيّر الترتيب', 'ok');
     }
 
     root.addEventListener('pointerup', end);

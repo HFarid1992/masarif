@@ -249,6 +249,17 @@
       el.className = 'view';
       old.parentNode.replaceChild(el, old);
       el.innerHTML = v.render();
+      /* أمان: أي عنصر ترتيب متكرر بنفس الـ id في نفس القايمة بيتشال (مستحيل يظهر مرتين) */
+      (function dedupe(box) {
+        var seen = {};
+        Array.prototype.slice.call(box.querySelectorAll('[data-drag-item]')).forEach(function (x) {
+          var k = (x.getAttribute('data-drag-list') || '') + '|' + x.getAttribute('data-drag-item');
+          if (seen[k]) { x.parentNode.removeChild(x); return; }
+          seen[k] = 1;
+          x.classList.remove('dragging');
+          x.classList.remove('drop-hint');
+        });
+      })(el);
       if (v.mount) v.mount(el);
       window.scrollTo(0, 0);
     },
