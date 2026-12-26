@@ -95,15 +95,15 @@
         node = node.parentNode;
       }
       if (!over || over === src) return false;
-      var r = over.getBoundingClientRect();
       var i = grp.indexOf(over);
-      var other = grp[i > 0 ? i - 1 : i + 1];
-      var or = other ? other.getBoundingClientRect() : null;
-      var horizontal = or ? Math.abs(or.top - r.top) < Math.min(or.height, r.height) * 0.6 : false;
-      var before = horizontal ? (x > r.left + r.width / 2) : (y < r.top + r.height / 2);
+      var from = grp.indexOf(src);
+      if (i < 0 || from < 0) return false;
+      /* الترتيب بيتغيّر أول ما الكارت المسحوب يوصل مكان الكارت التاني (مش بعد ما يعدّيه):
+         لو رايح لتحت/للشمال يتحط بعده، ولو راجع لفوق/لليمين يتحط قبله */
+      var after = i > from;
       var box2 = listParent || over.parentNode;
-      if (before) box2.insertBefore(ph, over);
-      else box2.insertBefore(ph, over.nextElementSibling);
+      if (after) box2.insertBefore(ph, over.nextElementSibling);
+      else box2.insertBefore(ph, over);
       return true;
     }
     function onOver(e) {
