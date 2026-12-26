@@ -1241,6 +1241,88 @@
     },
     /* استيراد سجل تاريخي: بيضيف حركات قديمة كـ«سجل» — بتظهر في التقارير والفلترة
        بالشهر، بس مش بتلمس الأرصدة الحالية ولا المستحق على الأطراف */
+    /* استعادة الإعداد: حسابات + كروت + تصنيفات + أطراف ببنودهم + حركات الأرصدة (افتتاحي وسلف).
+       كله بالاسم: الموجود ما يتكررش، والناقص بس اللي بيتعمل — ينفع على نسخة فاضية أو ناقصة. */
+    importSetup: function (obj) {
+      if (M.isMember() || !M.canWrite()) return { error: 'ده للمالك بس.' };
+      if (!obj || typeof obj !== 'object') return { error: 'الملف مش صالح' };
+      var out = { accounts: 0, cards: 0, categories: 0, parties: 0, items: 0, txns: 0, kept: [] };
+
+      (obj.accounts || []).forEach(function (a) {
+        if (!a || !a.name) return;
+        var have = M.db.accounts.filter(function (x) { return normName(x.name) === normName(a.name); })[0];
+        if (have) {
+          out.kept.push('حساب: ' + have.name);
+          if (!U.num(have.opening) && U.num(a.opening)) {
+            have.opening = U.num(a.opening);
+            M.log('setup', 'عدّل', 'رصيد افتتاحي — ' + have.name + ' ' + U.money(have.opening));
+          }
+          return;
+        }
+        if (M.addAccount({ name: a.name, bank: a.bank || a.name, kind: a.kind || 'bank', opening: U.num(a.opening), color: a.color })) out.accounts++;
+      });
+
+      (obj.cards || []).forEach(function (c) {
+        if (!c || !c.name) return;
+        var have = M.db.cards.filter(function (x) { return normName(x.name) === normName(c.name); })[0];
+        if (have) { out.kept.push('كارت: ' + have.name); return; }
+        if (M.addCard({ name: c.name, bank: c.bank || c.name, limit: U.num(c.limit),
+          statementDay: U.num(c.statementDay) || 25, dueDay: U.num(c.dueDay) || 10,
+          minPercent: U.num(c.minPercent) || 5, color: c.color })) out.cards++;
+      });
+
+      (obj.categories || []).forEach(function (c) {
+        if (!c || !c.name) return;
+        var kind = c.kind === 'income' ? 'income' : 'expense';
+        var main = M.mainCats(kind).filter(function (x) { return normName(x.name) === normName(c.name); })[0];
+        if (!main) { main = M.addCategory(c.name, kind, null); if (main) out.categories++; }
+        if (!main) return;
+        (c.children || []).forEach(function (cn) {
+          if (!cn) return;
+          if (M.childrenOf(main.id).some(function (x) { return normName(x.name) === normName(cn); })) return;
+          if (M.addCategory(cn, kind, main.id)) out.categories++;
+        });
+      });
+
+      (obj.parties || []).forEach(function (p) {
+        if (!p || !p.name) return;
+        var have = M.partyByName(p.name);
+        if (!have) { have = M.addParty(p.name); if (have) out.parties++; }
+        if (!have) return;
+        if (out.kept.indexOf('طرف: ' + have.name) === -1 && !(p.items || []).length) out.kept.push('طرف: ' + have.name);
+        (p.items || []).forEach(function (it) {
+          var nm = cleanName(typeof it === 'string' ? it : (it && it.name) || '');
+          if (!nm) return;
+          if (M.dupIn(have.items || [], nm)) return;
+          if (M.addPartyItem(have.name, nm)) out.items++;
+        });
+      });
+
+      var accByName = {}, cardByName = {};
+      M.db.accounts.forEach(function (a) { accByName[normName(a.name)] = a.id; });
+      M.db.cards.forEach(function (c) { cardByName[normName(c.name)] = c.id; });
+      (obj.transactions || []).forEach(function (raw) {
+        if (!raw || !raw.type) return;
+        var id = raw.id || U.uid('txn');
+        if (M.db.transactions.some(function (x) { return x.id === id; })) return;
+        var t = JSON.parse(JSON.stringify(raw));
+        t.id = id;
+        if (t.accountName) t.accountId = accByName[normName(t.accountName)] || t.accountId || null;
+        if (t.cardName) t.cardId = cardByName[normName(t.cardName)] || t.cardId || null;
+        delete t.accountName; delete t.cardName; delete t.categoryName;
+        t.createdAt = t.createdAt || new Date().toISOString();
+        t.amount = U.num(t.amount); t.qty = U.num(t.qty) || 1; t.unitPrice = U.num(t.unitPrice) || t.amount;
+        if (!t.payKind) t.payKind = t.cardId ? 'card' : 'account';
+        M.db.transactions.push(t);
+        out.txns++;
+      });
+      if (out.txns) sortTxns();
+      M.log('data', 'استورد', 'استعادة إعداد — ' + out.accounts + ' حساب · ' + out.cards + ' كارت · ' +
+        out.categories + ' صنف · ' + out.parties + ' طرف · ' + out.items + ' بند · ' + out.txns + ' حركة');
+      M.persist();
+      return out;
+    },
+
     /* استيراد بنود الأطراف: بيضيف بنود لأطراف موجودة بالاسم بس — مش بيعمل أطراف جديدة،
        ومش بيلمس أي حركة أو رصيد أو تصنيف. البند وصف بس (مالوش مبلغ). */
     importPartyItems: function (obj) {

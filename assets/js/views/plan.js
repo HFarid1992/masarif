@@ -835,6 +835,8 @@
         '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="imp-file" accept="application/json,.json" hidden></label></div>' +
         '<div class="setting-row"><div><div class="s-t">استيراد سجل قديم</div><div class="s-s">حركات الشهور اللي فاتت (مصروفات أو تحصيلات قديمة) — بتتضاف للتقارير والشهور، <b>ومش بتغيّر أرصدتك الحالية</b>.</div></div>' +
         '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="hist-file" accept="application/json,.json" hidden></label></div>' +
+        '<div class="setting-row"><div><div class="s-t">استعادة إعداد كامل</div><div class="s-s">حساباتك وكروتك وأصنافك وأطرافك ببنودهم — بيتضاف <b>الناقص بس</b> بالاسم، والموجود ما يتكررش. مفيد بعد المسح أو على جهاز جديد.</div></div>' +
+        '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="setup-file" accept="application/json,.json" hidden></label></div>' +
         '<div class="setting-row"><div><div class="s-t">استيراد بنود الأطراف</div><div class="s-s">بيضيف بنود (أسماء السلف) لسلف موجودين عندك بالاسم — <b>مش بيعمل أطراف جديدة ولا بيسجل أي حركة ولا بيغيّر رصيد</b>.</div></div>' +
         '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="pitems-file" accept="application/json,.json" hidden></label></div>' +
         '<div class="setting-row"><div><div class="s-t">مسح البيانات</div><div class="s-s">اختار هتمسح إيه بالظبط، ولو عايز حدّد فترة للحركات. مفيش رجوع، خد نسخة الأول.</div></div>' +
@@ -1228,6 +1230,29 @@
           };
           if (!Backup.isEncrypted(obj)) { run(obj); return; }
           U.toast('ملف السجل لازم يكون من غير باسورد.', 'err');
+        };
+        fr.readAsText(f);
+      };
+
+      var setupF = root.querySelector('#setup-file');
+      if (setupF) setupF.onchange = function () {
+        var f = setupF.files[0];
+        if (!f) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var obj;
+          try { obj = JSON.parse(fr.result); } catch (e) { U.toast('الملف مش صالح: مش JSON', 'err'); return; }
+          var r = M.importSetup(obj);
+          setupF.value = '';
+          if (r.error) { U.toast(r.error, 'err'); return; }
+          var bits = [];
+          if (r.accounts) bits.push(r.accounts + ' حساب');
+          if (r.cards) bits.push(r.cards + ' كارت');
+          if (r.categories) bits.push(r.categories + ' صنف');
+          if (r.items) bits.push(r.items + ' بند');
+          if (r.txns) bits.push(r.txns + ' حركة');
+          U.toast(bits.length ? 'اتضاف: ' + bits.join(' · ') : 'كل حاجة موجودة خلاص — مفيش حاجة اتضافت', 'ok');
+          App.render();
         };
         fr.readAsText(f);
       };

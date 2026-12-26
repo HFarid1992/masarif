@@ -1,2 +1,2 @@
 /* مصدر واحد لرقم النسخة — بيتغيّر هنا بس، والبناء هو اللي بيكتبه */
-window.APP_VERSION = { version: '1.26.2', released: '2026-12-26' };
+window.APP_VERSION = { version: '1.26.3', released: '2026-12-26' };
