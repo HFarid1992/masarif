@@ -33,7 +33,7 @@
       M.accountsOrdered().forEach(function (a) {
         var bal = M.accountBalance(a.id);
         var txns = M.db.transactions.filter(function (x) { return x.accountId === a.id || x.toAccountId === a.id; }).length;
-        html += '<div class="tile ' + (a.kind === 'cash' ? 'cash' : '') + '" data-acc-row="' + a.id + '"' + (ro ? '' : ' title="اسحب لتغيير الترتيب"') + '>' +
+        html += '<div class="tile ' + (a.kind === 'cash' ? 'cash' : '') + '" data-acc-row="' + a.id + '"' + (ro ? '' : ' data-drag-item="' + a.id + '" data-drag-list="acc"') + '>' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
           (function () {
             var bc = M.brandColor(a.bank || a.name) || a.color || '';
@@ -56,54 +56,15 @@
     },
 
     mount: function (root) {
-      /* ترتيب الحسابات بالسحب — نسخة حرفية من سحب «مصادر الدخل» اللي شغال:
-         مفيش انتظار ولا ضغط مطوّل، السحب بيبدأ بعد 12px حركة، والكليك العادي بيفضل كليك */
-      var drag = null;
-      function clearHints() { root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); }); }
-      function clearDragging() { root.querySelectorAll('.dragging').forEach(function (x) { x.classList.remove('dragging'); }); }
-      root.addEventListener('pointerdown', function (e) {
-        if (!VH.can('edit_accounts')) return;
-        var t = e.target.closest ? e.target.closest('[data-acc-row]') : null;
-        if (!t) return;
-        if (e.target.closest('[data-edit-acc],[data-del-acc],[data-opening]')) return;
-        drag = { id: t.getAttribute('data-acc-row'), el: t, x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId };
-      });
-      root.addEventListener('pointermove', function (e) {
-        if (!drag || e.pointerId !== drag.pid) return;
-        if (!drag.moved) {
-          var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-          if ((dx * dx + dy * dy) < 36) return;         /* أقل من 6px = كليك، مش سحب */
-          drag.moved = true;
-        }
-        try { e.preventDefault(); } catch (err) {}
-        drag.el.classList.add('dragging');
-        var under = document.elementFromPoint(e.clientX, e.clientY);
-        var over = under && under.closest ? under.closest('[data-acc-row]') : null;
-        clearHints();
-        if (over && over.getAttribute('data-acc-row') !== drag.id) over.classList.add('drop-hint');
-      });
-      function endDrag(e) {
-        if (!drag) return;
-        var d = drag; drag = null;
-        clearHints(); clearDragging();
-        if (!d.moved) return;                            /* كليك عادي — مش سحب */
-        var under = document.elementFromPoint(e.clientX, e.clientY);
-        var over = under && under.closest ? under.closest('[data-acc-row]') : null;
-        if (!over) return;
-        var targetId = over.getAttribute('data-acc-row');
-        if (targetId === d.id) return;
-        var tr = over.getBoundingClientRect();
-        var sr = d.el.getBoundingClientRect();
-        var sameRow = Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height);
-        var after = sameRow ? (e.clientX < (tr.left + tr.width / 2)) : (e.clientY > (tr.top + tr.height / 2));
-        if (M.moveAccountTo(d.id, targetId, after)) {
-          U.toast('اتغيّر ترتيب الحسابات', 'ok');
-          App.render();
-        }
+      /* ترتيب الحسابات بالسحب — الموديول الموحّد */
+      if (window.Drag) {
+        Drag.attach(root, {
+          can: function () { return VH.can('edit_accounts'); },
+          commit: function (ids) { return M.setAccountOrder(ids); },
+          render: function () { App.render(); },
+          toastText: 'اتغيّر ترتيب الحسابات'
+        });
       }
-      root.addEventListener('pointerup', endDrag);
-      window.addEventListener('pointerup', endDrag);
-      root.addEventListener('pointercancel', function () { drag = null; clearHints(); clearDragging(); });
 
       U.on(root, 'click', '[data-add-acc]', function () { accountModal(null); });
       U.on(root, 'click', '[data-edit-acc]', function (e, el) { accountModal(M.account(el.getAttribute('data-edit-acc'))); });
@@ -211,7 +172,7 @@
         var insts = c.installments || [];
         var instMonthly = M.cardInstallmentsMonthly(c.id);
 
-        html += '<div class="tile" data-card-row="' + c.id + '">' +
+        html += '<div class="tile" data-card-row="' + c.id + '"' + (ro ? '' : ' data-drag-item="' + c.id + '" data-drag-list="card"') + '>' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
           (function () {
             var bc = M.brandColor(c.bank || c.name) || c.color || '#5b45a8';
@@ -247,54 +208,15 @@
     },
 
     mount: function (root) {
-      /* ترتيب الكروت بالسحب — نسخة حرفية من سحب «مصادر الدخل» اللي شغال:
-         مفيش انتظار ولا ضغط مطوّل، السحب بيبدأ بعد 12px حركة، والكليك العادي بيفضل كليك */
-      var cdrag = null;
-      function cClearHints() { root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); }); }
-      function cClearDragging() { root.querySelectorAll('.dragging').forEach(function (x) { x.classList.remove('dragging'); }); }
-      root.addEventListener('pointerdown', function (e) {
-        if (!VH.can('edit_cards')) return;
-        var t = e.target.closest ? e.target.closest('[data-card-row]') : null;
-        if (!t) return;
-        if (e.target.closest('button,input,select,textarea,[data-del-inst]')) return;
-        cdrag = { id: t.getAttribute('data-card-row'), el: t, x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId };
-      });
-      root.addEventListener('pointermove', function (e) {
-        if (!cdrag || e.pointerId !== cdrag.pid) return;
-        if (!cdrag.moved) {
-          var dx = e.clientX - cdrag.x, dy = e.clientY - cdrag.y;
-          if ((dx * dx + dy * dy) < 36) return;        /* أقل من 6px = كليك، مش سحب */
-          cdrag.moved = true;
-        }
-        try { e.preventDefault(); } catch (err) {}
-        cdrag.el.classList.add('dragging');
-        var under = document.elementFromPoint(e.clientX, e.clientY);
-        var over = under && under.closest ? under.closest('[data-card-row]') : null;
-        cClearHints();
-        if (over && over.getAttribute('data-card-row') !== cdrag.id) over.classList.add('drop-hint');
-      });
-      function cEndDrag(e) {
-        if (!cdrag) return;
-        var d = cdrag; cdrag = null;
-        cClearHints(); cClearDragging();
-        if (!d.moved) return;                           /* كليك عادي */
-        var under = document.elementFromPoint(e.clientX, e.clientY);
-        var over = under && under.closest ? under.closest('[data-card-row]') : null;
-        if (!over) return;
-        var targetId = over.getAttribute('data-card-row');
-        if (targetId === d.id) return;
-        var tr = over.getBoundingClientRect();
-        var sr = d.el.getBoundingClientRect();
-        var sameRow = Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height);
-        var after = sameRow ? (e.clientX < (tr.left + tr.width / 2)) : (e.clientY > (tr.top + tr.height / 2));
-        if (M.moveCardTo(d.id, targetId, after)) {
-          U.toast('اتغيّر ترتيب الكروت', 'ok');
-          App.render();
-        }
+      /* ترتيب الكروت بالسحب — الموديول الموحّد */
+      if (window.Drag) {
+        Drag.attach(root, {
+          can: function () { return VH.can('edit_cards'); },
+          commit: function (ids) { return M.setCardOrder(ids); },
+          render: function () { App.render(); },
+          toastText: 'اتغيّر ترتيب الكروت'
+        });
       }
-      root.addEventListener('pointerup', cEndDrag);
-      window.addEventListener('pointerup', cEndDrag);
-      root.addEventListener('pointercancel', function () { cdrag = null; cClearHints(); cClearDragging(); });
 
       U.on(root, 'click', '[data-add-card]', function () { cardModal(null); });
       U.on(root, 'click', '[data-edit-card]', function (e, el) { cardModal(M.card(el.getAttribute('data-edit-card'))); });

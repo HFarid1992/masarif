@@ -21,10 +21,10 @@
 
     function mainRow(m, sib) {
       var kids = M.childrenOf(m.id);
-      return '<div class="cat-main" data-cat-row="' + m.id + '" data-drag="' + m.id + '" data-cat-group="main|' + m.kind + '" draggable="true">' +
+      return '<div class="cat-main" data-cat-row="' + m.id + '" data-drag-item="' + m.id + '" data-drag-list="main|' + m.kind + '">' +
         '<div class="row-between" style="gap:8px">' +
         '<div class="row" style="gap:8px;min-width:0">' +
-        (canEdit ? '<span class="drag-handle" draggable="true" data-drag="' + m.id + '" title="اسحب لتغيير الترتيب" aria-label="اسحب لتغيير الترتيب">' + U.icon('more', 14) + '</span>' : '') +
+        (canEdit ? '<span class="drag-handle" aria-label="اسحب لتغيير الترتيب">' + U.icon('more', 14) + '</span>' : '') +
         '<span class="cat-dot" style="background:' + m.color + '"></span>' +
         '<b style="font-size:13.5px">' + U.esc(m.name) + '</b>' +
         (kids.length ? '<span class="badge soft">' + kids.length + ' بند</span>' : '') + '</div>' +
@@ -35,7 +35,7 @@
         '</div>' +
         (kids.length
           ? '<div class="row wrap" style="gap:6px;margin:8px 14px 0 0">' + kids.map(function (k) {
-              return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px"' + (canEdit ? ' data-edit-cat="' + k.id + '" data-cat-row="' + k.id + '" data-cat-group="item|' + k.parentId + '" data-drag="' + k.id + '" draggable="true" title="اضغط للتعديل · اسحب للترتيب"' : '') + '><span class="cat-dot" style="background:' + M.catColor(k) + '"></span>' + U.esc(k.name) +
+              return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px"' + (canEdit ? ' data-edit-cat="' + k.id + '" data-cat-row="' + k.id + '" data-drag-item="' + k.id + '" data-drag-list="item|' + k.parentId + '"' : '') + '><span class="cat-dot" style="background:' + M.catColor(k) + '"></span>' + U.esc(k.name) +
                 (canEdit ? ' ' +
                   '<button type="button" class="icon-btn" style="width:18px;height:18px" data-edit-cat="' + k.id + '" title="تعديل">' + U.icon('edit', 11) + '</button>' +
                   '<button type="button" class="icon-btn" style="width:18px;height:18px" data-del-cat="' + k.id + '" title="حذف">' + U.icon('x', 11) + '</button>' : '') +
@@ -475,170 +475,23 @@
 
     /* ترتيب الأطراف وبنودهم بقى بنفس هاندلر الأصناف تحت */
 
-    /* ===== السحب للترتيب: هاندلر واحد لكل الشاشات =====
-       مجموعة السحب بتتحدد من data-cat-group:
-         main|<kind> · item|<parentId> · party · pitem|<partyName>
-       ماوس أو لمس — نفس المنطق، والترتيب بيتثبّت في الداتا في الآخر. */
-    function groupOf(el) { return (el && el.getAttribute) ? (el.getAttribute('data-cat-group') || '') : ''; }
-    /* الهدف الصح: نطلع من العنصر اللي تحت الماوس لحد ما نلاقي نفس مجموعة السحب
-       (عشان سحب صنف رئيسي لتحت مايتلخبطش مع بنود الصنف اللي بعده) */
-    function findTarget(el, group) {
-      var n = el;
-      while (n && n !== root && n.nodeType === 1) {
-        if (groupOf(n) === group) return n;
-        n = n.parentElement;
-      }
-      return null;
-    }
-    function idOf(el) {
-      if (!el || !el.getAttribute) return '';
-      return el.getAttribute('data-drag') || el.getAttribute('data-cat-row') || el.getAttribute('data-party-row') || '';
-    }
-    function idsOf(group) {
-      return Array.prototype.map.call(root.querySelectorAll('[data-cat-group="' + group + '"]'), idOf).filter(Boolean);
-    }
-    function commitGroup(group, ids) {
-      if (!ids.length) return false;
+    /* بعد سحب فعلي مبنفتحش التعديل */
+    var suppressClickUntil = 0;
+
+    /* ترتيب الأصناف/البنود/الأطراف/بنودهم — الموديول الموحّد للسحب */
+    function commitDrag(ids, group) {
+      if (!ids || !ids.length) return false;
       if (group.indexOf('pitem|') === 0) return M.setPartyItemOrder(group.slice(6), ids);
       if (group === 'party') return M.setPartyOrder(ids);
       return M.setCategoryOrder(ids);
     }
-    function commitMove(group, fromId, targetId, after) {
-      if (group.indexOf('pitem|') === 0) return M.movePartyItemTo(group.slice(6), fromId, targetId, after);
-      if (group === 'party') return M.movePartyTo(fromId, targetId, after);
-      return M.moveCategoryTo(fromId, targetId, after);
+    if (window.Drag) {
+      Drag.attach(root, {
+        can: function () { return VH.can('add_categories') || VH.can('add_txn') || VH.can('edit_txn'); },
+        commit: commitDrag,
+        render: function () { App.render(); }
+      });
     }
-    function clearHints() {
-      root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); });
-      root.querySelectorAll('.dragging').forEach(function (x) { x.classList.remove('dragging'); });
-    }
-    function isAfter(el, e) {
-      var tr = el.getBoundingClientRect();
-      var src = root.querySelector('.dragging');
-      var sr = src ? src.getBoundingClientRect() : null;
-      var sameRow = sr ? Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height) : false;
-      /* RTL: في الصف الأفقي الشمال = ترتيب أكبر */
-      return sameRow ? (e.clientX < (tr.left + tr.width / 2)) : (e.clientY > (tr.top + tr.height / 2));
-    }
-
-    /* --- ماوس (native drag) --- */
-    var dragId = null, dragGroup = '', dragEl = null, lastX = 0, lastY = 0, didReorder = false;
-    function sibsOf(el) {
-      if (!el || !el.parentNode) return [];
-      return Array.prototype.filter.call(el.parentNode.children, function (x) { return groupOf(x) === dragGroup; });
-    }
-    /* حساسية عالية: كل ٦px حركة = خطوة ترتيب واحدة في اتجاه الحركة */
-    function nudgeStep(e) {
-      if (!dragEl || !dragEl.parentNode) return;
-      var sibs = sibsOf(dragEl);
-      if (sibs.length < 2) return;
-      var i = sibs.indexOf(dragEl);
-      if (i < 0) return;
-      var r = dragEl.getBoundingClientRect();
-      var other = sibs[i + 1] || sibs[i - 1];
-      var or = other ? other.getBoundingClientRect() : null;
-      var horizontal = or ? Math.abs(or.top - r.top) < Math.min(r.height, or.height) * 0.6 : true;
-      var d = horizontal ? (e.clientX - lastX) : (e.clientY - lastY);
-      var STEP = 6, step = 0;
-      if (horizontal) step = d < -STEP ? 1 : d > STEP ? -1 : 0;   /* RTL: شمال = ترتيب أكبر */
-      else step = d > STEP ? 1 : d < -STEP ? -1 : 0;
-      if (!step) return;
-      var j = i + step;
-      if (j < 0 || j >= sibs.length) return;
-      var ref = step > 0 ? sibs[j].nextElementSibling : sibs[j];
-      dragEl.parentNode.insertBefore(dragEl, ref);
-      lastX = e.clientX; lastY = e.clientY;
-    }
-    root.addEventListener('dragstart', function (e) {
-      var h = e.target.closest ? e.target.closest('[data-drag]') : null;
-      if (!h) return;
-      if (!VH.can('add_categories') && !VH.can('add_txn') && !VH.can('edit_txn')) return;
-      var host = (h.closest && h.closest('[data-cat-group]')) || h;
-      dragEl = host;
-      dragId = idOf(host);
-      dragGroup = groupOf(host);
-      lastX = e.clientX; lastY = e.clientY;
-      host.classList.add('dragging');
-      try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
-    });
-    root.addEventListener('dragover', function (e) {
-      if (!dragId) return;
-      var row = findTarget(e.target, dragGroup);
-      if (!row) return;
-      e.preventDefault();
-      try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
-      root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); });
-      if (idOf(row) !== dragId) row.classList.add('drop-hint');
-      nudgeStep(e);
-    });
-    root.addEventListener('dragleave', function (e) {
-      var row = findTarget(e.target, dragGroup);
-      if (row) row.classList.remove('drop-hint');
-    });
-    root.addEventListener('drop', function (e) {
-      if (!dragId) return;
-      var row = findTarget(e.target, dragGroup);
-      var group = dragGroup, el = dragEl;
-      dragId = null;
-      e.preventDefault();
-      var moved = commitGroup(group, idsOf(group));
-      if (!moved && row && el) moved = commitMove(group, idOf(el), idOf(row), isAfter(row, e));
-      clearHints();
-      if (moved) { didReorder = true; App.render(); }
-    });
-    /* نهاية السحب: نثبّت اللي على الشاشة في الداتا (حتى لو الإفلات بره أي صف) */
-    root.addEventListener('dragend', function () {
-      var group = dragGroup, el = dragEl;
-      dragId = null; dragGroup = ''; dragEl = null;
-      clearHints();
-      if (!group || !el) { didReorder = false; return; }
-      if (commitGroup(group, idsOf(group))) { didReorder = true; App.render(); }
-      /* رسالة واحدة بس في الآخر */
-      if (didReorder) U.toast('اتغيّر الترتيب', 'ok');
-      didReorder = false;
-    });
-
-    /* --- لمس: نفس المنطق (native drag مش شغال بالإيد) --- */
-    var tdrag = null;
-    root.addEventListener('pointerdown', function (e) {
-      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
-      if (e.target.closest('button,input,select,textarea')) return;
-      var h = e.target.closest('[data-drag]');
-      if (!h) return;
-      var host = (h.closest && h.closest('[data-cat-group]')) || h;
-      tdrag = { el: host, id: idOf(host), group: groupOf(host), x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId };
-    });
-    root.addEventListener('pointermove', function (e) {
-      if (!tdrag || e.pointerId !== tdrag.pid) return;
-      if (!tdrag.moved) {
-        var dx = e.clientX - tdrag.x, dy = e.clientY - tdrag.y;
-        if ((dx * dx + dy * dy) < 144) return;
-        tdrag.moved = true;
-        tdrag.el.classList.add('dragging');
-      }
-      try { e.preventDefault(); } catch (err) {}
-      dragEl = tdrag.el; dragGroup = tdrag.group;
-      nudgeStep(e);
-      dragEl = null;
-      var under = document.elementFromPoint(e.clientX, e.clientY);
-      var over = findTarget(under, tdrag.group);
-      root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); });
-      if (over && idOf(over) !== tdrag.id) over.classList.add('drop-hint');
-    });
-    function touchEnd(e) {
-      if (!tdrag) return;
-      var d = tdrag; tdrag = null;
-      if (!d.moved) { clearHints(); return; }
-      var under = document.elementFromPoint(e.clientX, e.clientY);
-      var over = findTarget(under, d.group);
-      var after = over ? isAfter(over, e) : false;
-      clearHints();
-      if (!over || idOf(over) === d.id) return;
-      if (commitMove(d.group, d.id, idOf(over), after)) { U.toast('اتغيّر الترتيب', 'ok'); App.render(); }
-    }
-    root.addEventListener('pointerup', touchEnd);
-    window.addEventListener('pointerup', touchEnd);
-    root.addEventListener('pointercancel', function () { tdrag = null; clearHints(); });
 
 
     /* حذف صنف أو بند — لو رئيسي وفيه بنود بنسأل: ننقلهم ولا نمسحهم معاه */
@@ -695,10 +548,10 @@
     var items = M.partyItems(p.name);
     var rec = (M.receivables() || []).filter(function (r) { return r.name === p.name; })[0];
     var remaining = rec ? rec.remaining : 0;
-    return '<div class="cat-main" data-party-row="' + U.esc(p.name) + '" data-drag="' + p.id + '" data-cat-group="party" draggable="true">' +
+    return '<div class="cat-main" data-party-row="' + U.esc(p.name) + '" data-drag-item="' + p.id + '" data-drag-list="party">' +
       '<div class="row-between" style="gap:8px">' +
       '<div class="row" style="gap:8px;min-width:0">' +
-      (canEdit ? '<span class="drag-handle" draggable="true" data-drag="' + p.id + '" title="اسحب لتغيير الترتيب" aria-label="اسحب لتغيير الترتيب">' + U.icon('more', 14) + '</span>' : '') +
+      (canEdit ? '<span class="drag-handle" aria-label="اسحب لتغيير الترتيب">' + U.icon('more', 14) + '</span>' : '') +
       U.icon('user', 14) +
       '<b style="font-size:13.5px">' + U.esc(p.name) + '</b>' +
       (remaining > 0 ? '<span class="badge soft">مستحق ' + U.money(remaining) + '</span>' : '') +
@@ -711,7 +564,7 @@
         ? '<div class="row wrap" style="gap:6px;margin:8px 14px 0 0">' + items.map(function (it) {
             var row = rec ? (rec.byItem || []).filter(function (x) { return x.name === it.name; })[0] : null;
             return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px" data-party-item="' + it.id + '" data-party="' + U.esc(p.name) + '"' +
-              (canEdit ? ' data-cat-group="pitem|' + U.esc(p.name) + '" data-drag="' + it.id + '" draggable="true" title="اضغط للتعديل · اسحب للترتيب"' : '') + '>' +
+              (canEdit ? ' data-drag-item="' + it.id + '" data-drag-list="pitem|' + U.esc(p.name) + '"' : '') + '>' +
               U.esc(it.name) + (row && row.remaining > 0 ? ' <b class="small">' + U.money(row.remaining) + '</b>' : '') +
               (canEdit ? ' ' +
                 '<button type="button" class="icon-btn" style="width:18px;height:18px" data-party-item-edit="' + it.id + '" data-party="' + U.esc(p.name) + '" title="تعديل">' + U.icon('edit', 11) + '</button>' +

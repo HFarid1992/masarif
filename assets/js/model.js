@@ -447,6 +447,34 @@
       function h2(v) { var t = v.toString(16); return t.length < 2 ? '0' + t : t; }
       return '#' + h2(mix(r)) + h2(mix(g)) + h2(mix(b));
     },
+    /* ترتيب الحسابات من قايمة ids (بعد السحب) */
+    setAccountOrder: function (ids) {
+      if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
+      if (!ids || !ids.length) return false;
+      var map = {};
+      (M.db.accounts || []).forEach(function (a) { map[a.id] = a; });
+      var list = ids.map(function (id) { return map[id]; }).filter(Boolean);
+      var changed = false;
+      list.forEach(function (a, i) { if (Number(a.order) !== i) { a.order = i; changed = true; } });
+      if (!changed) return false;
+      M.log('setup', 'رتّب', 'ترتيب الحسابات');
+      M.persist();
+      return true;
+    },
+    /* ترتيب الكروت من قايمة ids */
+    setCardOrder: function (ids) {
+      if (!M.can('edit_cards')) return M.denied('مش مسموح لك تعدّل الكروت.');
+      if (!ids || !ids.length) return false;
+      var map = {};
+      (M.db.cards || []).forEach(function (c) { map[c.id] = c; });
+      var list = ids.map(function (id) { return map[id]; }).filter(Boolean);
+      var changed = false;
+      list.forEach(function (c, i) { if (Number(c.order) !== i) { c.order = i; changed = true; } });
+      if (!changed) return false;
+      M.log('setup', 'رتّب', 'ترتيب الكروت');
+      M.persist();
+      return true;
+    },
     /* ترتيب الكروت بالسحب */
     cardsOrdered: function () {
       return (M.db.cards || []).slice().sort(function (a, b) {
