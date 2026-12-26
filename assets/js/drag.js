@@ -11,7 +11,7 @@
     if (root[key]) return;
     root[key] = 1;
 
-    var src = null, ph = null, group = '', listParent = null;
+    var src = null, ph = null, ghostEl = null, group = '', listParent = null;
 
     function items(g) {
       /* القايمة = أولاد نفس الأب (عشان لو نفس النوع متكرر في أكتر من مكان في الشاشة) */
@@ -50,7 +50,10 @@
     function clearAll() {
       if (ph && ph.parentNode) ph.parentNode.removeChild(ph);
       ph = null;
+      if (ghostEl && ghostEl.parentNode) ghostEl.parentNode.removeChild(ghostEl);
+      ghostEl = null;
       if (src) {
+        src.style.display = '';
         src.style.visibility = '';
         src.classList.remove('dragging');
       }
@@ -67,11 +70,36 @@
       group = groupOf(el);
       listParent = findListParent(el, group);
       var r = el.getBoundingClientRect();
+      /* شبح كامل المحتوى: نسخة من الكارت بنفس الخلفية والحدود والظل — معتم 100% ومفيش شفافية */
       var ghost = el.cloneNode(true);
-      ghost.style.cssText += ';position:fixed;left:-9999px;top:0;width:' + r.width + 'px;height:' + r.height + 'px;opacity:1;pointer-events:none;z-index:9999;';
+      var cs = window.getComputedStyle(el);
+      ghost.classList.remove('dragging');
+      ghost.removeAttribute('id');
+      Array.prototype.forEach.call(ghost.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+      /* الشبح مش جزء من القايمة: بنشيل منه أي علامات تعريف عشان ميتحسبش كعنصر */
+      [ghost].concat(Array.prototype.slice.call(ghost.querySelectorAll('*'))).forEach(function (n) {
+        ['data-drag-item', 'data-drag-list', 'data-acc-row', 'data-card-row', 'data-party-row', 'data-cat-row', 'data-edit-acc', 'data-edit-card', 'data-edit-cat'].forEach(function (a) { n.removeAttribute(a); });
+      });
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.className = (ghost.className || '') + ' drag-ghost';
+      ghost.style.cssText = [
+        'position:fixed', 'left:-10000px', 'top:0',
+        'width:' + r.width + 'px', 'height:' + r.height + 'px',
+        'margin:0', 'box-sizing:border-box',
+        'opacity:1', 'filter:none', 'mix-blend-mode:normal',
+        'pointer-events:none', 'z-index:2147483647',
+        'background-color:' + (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : getComputedStyle(document.body).backgroundColor),
+        'border:' + cs.borderTopWidth + ' ' + cs.borderTopStyle + ' ' + cs.borderTopColor,
+        'border-radius:' + cs.borderTopLeftRadius,
+        'box-shadow:' + (cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : '0 10px 28px rgba(0,0,0,.28)'),
+        'transform:none', 'visibility:visible', 'overflow:hidden'
+      ].join(';') + ';';
       document.body.appendChild(ghost);
-      try { e.dataTransfer.setDragImage(ghost, r.width / 2, r.height / 2); } catch (err) {}
-      setTimeout(function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); }, 0);
+      ghostEl = ghost;
+      /* نقطة الإمساك: الشبح بيتعلّق من نفس المكان اللي إيده مسكت فيه */
+      var gx = Math.max(0, Math.min(r.width, e.clientX - r.left));
+      var gy = Math.max(0, Math.min(r.height, e.clientY - r.top));
+      try { e.dataTransfer.setDragImage(ghost, gx, gy); } catch (err) {}
       try { e.dataTransfer.setData('text/plain', idOf(el)); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
 
       ph = document.createElement('div');
@@ -79,8 +107,10 @@
       ph.style.width = r.width + 'px';
       ph.style.height = r.height + 'px';
       el.parentNode.insertBefore(ph, el.nextElementSibling);
-      el.style.visibility = 'hidden';
+      /* العنصر الأصلي بيخرج من التخطيط خالص — الفجوة الوحيدة اللي بتفضل هي الـ Placeholder،
+         فالترتيب اللي قدامه بيبان فورًا من غير فجوة زيادة في مكانه القديم */
       el.classList.add('dragging');
+      el.style.display = 'none';
     });
 
     /* أثناء السحب: الـ Placeholder بيتحرك مع المؤشر — مفيش أي إعادة رسم */

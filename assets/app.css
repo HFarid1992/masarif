@@ -333,15 +333,14 @@ table.tb tbody tr:last-child td{border-bottom:0}
 table.tb tbody tr:hover{background:var(--card-hover)}
 .num{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .t-right{text-align:left}
-.dragging{visibility:hidden}
+.dragging{display:none !important}
 .ord-btns{position:absolute;top:6px;left:6px;display:inline-flex;gap:2px;opacity:0;pointer-events:none;transition:opacity .12s;z-index:4}
 [data-drag-item]:hover > .ord-btns,.ord-btns:focus-within{opacity:1;pointer-events:auto}
 @media (hover:none){.ord-btns{opacity:1;pointer-events:auto}}
 .ord-btn{width:22px;height:22px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font-size:9px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0}
 .ord-btn:hover{background:var(--surface-2);color:var(--ink)}
 [data-drag-item]{position:relative}
-.drag-placeholder{border:2px dashed var(--brand);border-radius:var(--r-lg);background:var(--surface-2);opacity:.85;box-sizing:border-box;pointer-events:none;
-}
+.drag-placeholder{border:2px dashed var(--brand);border-radius:var(--r-lg);background:transparent;opacity:1;box-sizing:border-box;pointer-events:none}
 .badge.drag-placeholder,.cat-main.drag-placeholder{border-radius:10px}
 .drop-hint{outline:2px dashed var(--brand);outline-offset:2px;border-radius:8px}
 [data-party-row],[data-party-item],[data-acc-row],[data-card-row],[data-drag-item]{touch-action:pan-y;-webkit-user-select:none;user-select:none}
@@ -678,7 +677,7 @@ html[data-theme="dark"] img{filter:none}
 .drag-handle{display:inline-flex;align-items:center;justify-content:center;width:22px;height:26px;color:var(--ink-3);cursor:grab;border-radius:6px;touch-action:none}
 .drag-handle:hover{background:var(--brand-soft);color:var(--brand-ink)}
 .drag-handle:active{cursor:grabbing}
-.cat-main.dragging,.badge.dragging{visibility:hidden}
+.cat-main.dragging,.badge.dragging{display:none !important}
 .cat-main.drop-hint{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft-2) inset}
 .badge.drop-hint{outline:2px dashed var(--brand);outline-offset:1px}
 .badge[data-drag]{cursor:grab}
@@ -789,3 +788,6 @@ html[data-theme="light"] .brand-mark img.ico-dark{display:none}
 
 /* ---------- بادج «سجل قديم» ---------- */
 .badge.hist{background:var(--surface-2);color:var(--ink-3);border:1px dashed var(--line);font-weight:600}
+
+/* شبح السحب: معتم بالكامل وبيبان زي الكارت الحقيقي */
+.drag-ghost,.drag-ghost *{opacity:1 !important;visibility:visible !important;filter:none !important}
