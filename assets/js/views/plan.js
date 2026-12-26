@@ -684,6 +684,8 @@
       var ad = M.adapter || {};
       var isSync = ad.kind === 'supabase';
       var backup = (!isSync && ad.getBackup) ? ad.getBackup() : null;
+      var pre = M.preRestore ? M.preRestore() : null;
+      var orphans = (M.orphanTxns ? M.orphanTxns().length : 0);
       var email = (window.Auth && Auth.email) ? Auth.email() : '';
       var html = '';
 
@@ -718,6 +720,14 @@
         (backup
           ? '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">آخر حالة قبل ما تفتح التطبيق (' + backup.transactions.length + ' حركة) — تقدر ترجّعها.</div></div>' +
             '<button class="btn btn-sm" data-restore>استرجاع</button></div>'
+          : '') +
+        (orphans
+          ? '<div class="setting-row"><div><div class="s-t">حركات مش مربوطة بحساب</div><div class="s-s">فيه ' + orphans + ' حركة مربوطة بحساب أو كارت مش موجود — اربطها بالخزنة وأول كارت والصنف الافتراضي، من غير ما يتمسح أي حاجة.</div></div>' +
+            '<button class="btn btn-sm btn-primary" data-repair-orphans>اربطها</button></div>'
+          : '') +
+        (pre
+          ? '<div class="setting-row"><div><div class="s-t">رجّع الحالة اللي قبل آخر استعادة</div><div class="s-s">آخر حالة كانت عندك قبل ما تعمل استعادة (' + (pre.db.transactions || []).length + ' حركة · ' + (pre.db.accounts || []).length + ' حساب) — تقدر ترجّعها.</div></div>' +
+            '<button class="btn btn-sm" data-undo-restore>رجّع</button></div>'
           : '') +
         '<div class="setting-row"><div><div class="s-t">عدد الحركات المسجلة</div><div class="s-s">' + M.db.transactions.length + ' حركة · ' + M.db.accounts.length + ' حساب · ' + M.db.cards.length + ' كارت</div></div>' +
         '<span class="badge soft">' + (M.db.demo ? 'بيانات تجريبية' : 'بياناتك') + '</span></div>' +
@@ -1040,6 +1050,38 @@
         });
       }
 
+      var rep = root.querySelector('[data-repair-orphans]');
+      if (rep) rep.onclick = function () {
+        var n = M.orphanTxns().length;
+        if (!n) { U.toast('مفيش حركات معلّقة', 'ok'); return; }
+        U.confirm({
+          title: 'ربط الحركات المعلّقة', okText: 'اربط',
+          message: 'هيتم ربط ' + n + ' حركة بالخزنة (أو أول حساب) وأول كارت والصنف الافتراضي. مفيش أي حركة هتتمسح. تحب أكمل؟'
+        }).then(function (ok) {
+          if (!ok) return;
+          var r = M.repairOrphans();
+          if (r && r.error) { U.toast(r.error, 'err'); return; }
+          U.toast('اتربطت ' + r.fixed + ' حركة', 'ok');
+          App.render();
+        });
+      };
+
+      var undoR = root.querySelector('[data-undo-restore]');
+      if (undoR) undoR.onclick = function () {
+        var p = M.preRestore();
+        if (!p) { U.toast('مفيش حالة محفوظة قبل الاستعادة', 'err'); return; }
+        U.confirm({
+          title: 'رجوع عن الاستعادة', danger: true, okText: 'رجّع',
+          message: 'هيتم استبدال البيانات الحالية بالحالة اللي كانت قبل آخر استعادة (' + (p.db.transactions || []).length + ' حركة · ' + (p.db.accounts || []).length + ' حساب). متأكد؟'
+        }).then(function (ok) {
+          if (!ok) return;
+          var r = M.undoPreRestore();
+          if (r && r.error) { U.toast(r.error, 'err'); return; }
+          U.toast('رجعت الحالة اللي قبل الاستعادة', 'ok');
+          App.render();
+        });
+      };
+
       var restore = root.querySelector('[data-restore]');
       if (restore) restore.onclick = function () {
         var b = M.adapter.getBackup ? M.adapter.getBackup() : null;
@@ -1172,7 +1214,55 @@
         });
       }
 
+      /* ملف إعداد (مش نسخة كاملة): بيضيف الناقص بس — مفيش مسح */
+      function setupMerge(db) {
+        var pv;
+        try { pv = M.setupPreview(db); } catch (e) { setupFail('مش قادر أقرا محتوى الملف: ' + ((e && e.message) || e)); return; }
+        if (!pv) { setupFail('الملف مش صالح.'); return; }
+        var bits = [];
+        if (pv.accounts.total) bits.push(pv.accounts.total + ' حساب');
+        if (pv.cards.total) bits.push(pv.cards.total + ' كارت');
+        if (pv.categories.total) bits.push(pv.categories.total + ' صنف');
+        if (pv.parties.total) bits.push(pv.parties.total + ' طرف');
+        if (pv.transactions.total) bits.push(pv.transactions.total + ' حركة');
+        if (pv.budgets.total) bits.push(pv.budgets.total + ' ميزانية');
+        U.modal({
+          title: 'الملف ده ملف إعداد',
+          body: '<div class="form-grid"><div class="field span2"><div class="help" style="line-height:1.9">' +
+            'الملف ده مفيهوش نسخة كاملة من بياناتك (مفيش إعدادات ولا سجل) — فهو بيتعامل كملف إعداد: <b>بيضيف اللي ناقص بس</b>، ومفيش أي حاجة عندك هتتمسح أو تتغيّر.' +
+            '</div><div class="help" style="margin-top:8px">اللي جواه: <b>' + U.esc(bits.join(' · ')) + '</b></div></div></div>',
+          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="button" data-merge-go>ضيف اللي ناقص</button>',
+          onMount: function (m, close) {
+            m.querySelector('[data-merge-go]').onclick = function () {
+              close();
+              var r;
+              try { r = M.importSetup(db, { sections: { accounts: true, cards: true, categories: true, parties: true, transactions: true, budgets: true } }); }
+              catch (e) { setupFail('حصل خطأ: ' + ((e && e.message) || e)); return; }
+              if (r && r.error) { setupFail(r.error); return; }
+              var add = [];
+              if (r.accounts) add.push(r.accounts + ' حساب');
+              if (r.cards) add.push(r.cards + ' كارت');
+              if (r.categories) add.push(r.categories + ' صنف');
+              if (r.parties) add.push(r.parties + ' طرف');
+              if (r.items) add.push(r.items + ' بند');
+              if (r.txns) add.push(r.txns + ' حركة');
+              if (r.budgets) add.push(r.budgets + ' ميزانية');
+              U.modal({
+                title: 'تمت الإضافة',
+                body: '<div class="form-grid"><div class="field span2"><div class="help" style="line-height:1.9">' +
+                  (add.length ? 'اتضاف: <b>' + add.join(' · ') + '</b>' : 'مفيش حاجة اتضافت — كله موجود عندك.') +
+                  '</div></div></div>',
+                footer: '<button class="btn btn-primary" data-close>تمام</button>'
+              });
+              App.render();
+            };
+          }
+        });
+      }
+
       function setupChoose(db, fileName) {
+        /* الاستبدال مسموح لملفات النسخ الكاملة بس (فيها createdAt و settings) */
+        if (!(db && db.createdAt && db.settings)) { setupMerge(db); return; }
         var pv;
         try { pv = M.restorePreview(db); } catch (e) { setupFail('مش قادر أقرا محتوى الملف: ' + ((e && e.message) || e)); return; }
         var total = pv.accounts.file + pv.cards.file + pv.categories.file + pv.parties.file + pv.transactions.file + pv.budgets.file;
@@ -1182,13 +1272,16 @@
           var d = db && db.createdAt ? new Date(db.createdAt) : null;
           if (d && !isNaN(d.getTime())) made = ' · اتصدّر ' + ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
         } catch (e) {}
+        function gap(file, mine) {
+          return (file === 0 && mine > 0) ? ' — الملف مفيهوش حاجة، لو علّمتها هتتمسح من عندك' : '';
+        }
         var rows = [
-          ['accounts', 'الأرصدة', 'الحسابات والرصيد الافتتاحي وعدّاد الفئات — في الملف: ' + pv.accounts.file + ' · عندك: ' + pv.accounts.mine, true],
-          ['cards', 'الكروت', 'في الملف: ' + pv.cards.file + ' · عندك: ' + pv.cards.mine + ' — الحدود وأيام الكشف والاستحقاق', true],
-          ['categories', 'التصنيفات ومصادر الدخل', 'في الملف: ' + pv.categories.file + ' · عندك: ' + pv.categories.mine, true],
-          ['parties', 'الأطراف والسُلف', 'في الملف: ' + pv.parties.file + ' طرف و' + pv.parties.items + ' بند · عندك: ' + pv.parties.mine + ' طرف و' + pv.parties.myItems + ' بند', true],
-          ['transactions', 'الحركات', 'في الملف: ' + pv.transactions.file + ' · عندك: ' + pv.transactions.mine, true],
-          ['budgets', 'الميزانيات', 'في الملف: ' + pv.budgets.file + ' · عندك: ' + pv.budgets.mine, true],
+          ['accounts', 'الأرصدة', 'الحسابات والرصيد الافتتاحي وعدّاد الفئات — في الملف: ' + pv.accounts.file + ' · عندك: ' + pv.accounts.mine + gap(pv.accounts.file, pv.accounts.mine), false],
+          ['cards', 'الكروت', 'في الملف: ' + pv.cards.file + ' · عندك: ' + pv.cards.mine + ' — الحدود وأيام الكشف والاستحقاق' + gap(pv.cards.file, pv.cards.mine), false],
+          ['categories', 'التصنيفات ومصادر الدخل', 'في الملف: ' + pv.categories.file + ' · عندك: ' + pv.categories.mine + gap(pv.categories.file, pv.categories.mine), false],
+          ['parties', 'الأطراف والسُلف', 'في الملف: ' + pv.parties.file + ' طرف و' + pv.parties.items + ' بند · عندك: ' + pv.parties.mine + ' طرف و' + pv.parties.myItems + ' بند' + gap(pv.parties.file, pv.parties.mine), false],
+          ['transactions', 'الحركات', 'في الملف: ' + pv.transactions.file + ' · عندك: ' + pv.transactions.mine + gap(pv.transactions.file, pv.transactions.mine) + (pv.transactions.noLink ? (' · ' + pv.transactions.noLink + ' حركة هتتربط بالخزنة') : ''), false],
+          ['budgets', 'الميزانيات', 'في الملف: ' + pv.budgets.file + ' · عندك: ' + pv.budgets.mine + gap(pv.budgets.file, pv.budgets.mine), false],
           ['settings', 'الإعدادات', pv.settings.file ? ('العملة ' + (pv.settings.currency || '—') + ' · اللغة ' + (pv.settings.locale || '—')) : 'مفيش إعدادات في الملف', false],
           ['log', 'السجل', 'في الملف: ' + pv.log.file + ' · عندك: ' + pv.log.mine, false]
         ];

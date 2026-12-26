@@ -1502,11 +1502,14 @@
         if (!M.partyByName(p.name)) P.parties.fresh++;
         P.parties.items += (p.items || []).length;
       });
+      var noLink = 0;
       (obj.transactions || []).forEach(function (t) {
         if (!t || !t.type) return;
         P.transactions.total++;
         if (!t.id || !M.db.transactions.some(function (x) { return x.id === t.id; })) P.transactions.fresh++;
+        if (!t.accountId && !t.cardId) noLink++;
       });
+      P.transactions.noLink = noLink;
       (obj.budgets || []).forEach(function (b) { if (b) { P.budgets.total++; P.budgets.fresh++; } });
       return P;
     },
@@ -1642,12 +1645,14 @@
       (obj.parties || []).forEach(function (p) { items += ((p && p.items) || []).length; });
       (M.db.parties || []).forEach(function (p) { myItems += ((p && p.items) || []).length; });
       var fs = obj.settings || {}, cs = M.db.settings || {};
+      var noLink = 0;
+      (obj.transactions || []).forEach(function (t) { if (t && t.type && !t.accountId && !t.cardId) noLink++; });
       return {
         accounts: { file: n(obj.accounts), mine: n(M.db.accounts) },
         cards: { file: n(obj.cards), mine: n(M.db.cards) },
         categories: { file: n(obj.categories), mine: n(M.db.categories) },
         parties: { file: n(obj.parties), mine: n(M.db.parties), items: items, myItems: myItems },
-        transactions: { file: n(obj.transactions), mine: n(M.db.transactions) },
+        transactions: { file: n(obj.transactions), mine: n(M.db.transactions), noLink: noLink },
         budgets: { file: n(obj.budgets), mine: n(M.db.budgets) },
         settings: { file: (fs.currency || fs.locale) ? 1 : 0, mine: (cs.currency || cs.locale) ? 1 : 0, currency: fs.currency || '', locale: fs.locale || '' },
         log: { file: n(obj.log), mine: n(M.db.log) }
@@ -1664,6 +1669,39 @@
       var out = { accounts: 0, cards: 0, categories: 0, parties: 0, items: 0, txns: 0, budgets: 0,
         settings: 0, log: 0, skipped: 0, orphans: 0, sections: [] };
 
+      /* بنجهّز كل حاجة في نسخة شغل الأول — الداتا الحقيقية ما بتتلمسش غير في الآخر مرة واحدة.
+         ولو الملف مفيهوش القسم أصلاً، القسم اللي عندك ما بيتمسحش. */
+      var work = {
+        accounts: M.db.accounts || [], cards: M.db.cards || [], categories: M.db.categories || [],
+        parties: M.db.parties || [], budgets: M.db.budgets || [], transactions: M.db.transactions || [],
+        settings: M.db.settings || {}, log: M.db.log || []
+      };
+      var replaced = {};
+      function take(k, label) {
+        if (!want(k) || !Array.isArray(obj[k])) return;
+        work[k] = copy(obj[k]);
+        replaced[k] = true;
+        out[k] = work[k].length;
+        out.sections.push(label);
+      }
+      take('accounts', 'الأرصدة');
+      take('cards', 'الكروت');
+      take('categories', 'التصنيفات');
+      take('parties', 'الأطراف');
+      take('budgets', 'الميزانيات');
+      take('transactions', 'الحركات');
+      if (replaced.parties) work.parties.forEach(function (p) { out.items += ((p && p.items) || []).length; });
+      if (want('settings') && obj.settings && typeof obj.settings === 'object') {
+        var keepFlag = (M.db.settings && M.db.settings.cardDaysMigrated) || obj.settings.cardDaysMigrated;
+        work.settings = copy(obj.settings);
+        if (keepFlag) work.settings.cardDaysMigrated = true;
+        replaced.settings = true; out.settings = 1; out.sections.push('الإعدادات');
+      }
+      if (want('log') && Array.isArray(obj.log)) {
+        work.log = copy(obj.log); replaced.log = true; out.log = work.log.length; out.sections.push('السجل');
+      }
+      if (!out.sections.length) return { error: 'ما اخترتش أي قسم ترجعه.' };
+
       /* أسماء العناصر قبل التغيير — بنستخدمها لو رقم الحساب في الملف مختلف عن اللي عندك */
       var oldName = { accounts: {}, cards: {}, categories: {} };
       (M.db.accounts || []).forEach(function (a) { oldName.accounts[a.id] = normName(a.name); });
@@ -1674,100 +1712,168 @@
       (obj.cards || []).forEach(function (c) { if (c && c.id) fileName.cards[c.id] = normName(c.name); });
       (obj.categories || []).forEach(function (c) { if (c && c.id) fileName.categories[c.id] = normName(c.name); });
 
-      /* الاستبدال: القسم المختار بيتمسح كله ويترجع من الملف بنفس أرقامه */
-      if (want('accounts') && Array.isArray(obj.accounts)) {
-        M.db.accounts = copy(obj.accounts); out.accounts = M.db.accounts.length; out.sections.push('الأرصدة');
-      }
-      if (want('cards') && Array.isArray(obj.cards)) {
-        M.db.cards = copy(obj.cards); out.cards = M.db.cards.length; out.sections.push('الكروت');
-      }
-      if (want('categories') && Array.isArray(obj.categories)) {
-        M.db.categories = copy(obj.categories); out.categories = M.db.categories.length; out.sections.push('التصنيفات');
-      }
-      if (want('parties') && Array.isArray(obj.parties)) {
-        M.db.parties = copy(obj.parties); out.parties = M.db.parties.length;
-        M.db.parties.forEach(function (p) { out.items += ((p && p.items) || []).length; });
-        out.sections.push('الأطراف');
-      }
-      if (want('budgets') && Array.isArray(obj.budgets)) {
-        M.db.budgets = copy(obj.budgets); out.budgets = M.db.budgets.length; out.sections.push('الميزانيات');
-      }
-      var txnsRestored = !!(want('transactions') && Array.isArray(obj.transactions));
-      if (txnsRestored) {
-        M.db.transactions = copy(obj.transactions); out.txns = M.db.transactions.length; out.sections.push('الحركات');
-      }
-      if (want('settings') && obj.settings && typeof obj.settings === 'object') {
-        var keepFlag = (M.db.settings && M.db.settings.cardDaysMigrated) || obj.settings.cardDaysMigrated;
-        M.db.settings = copy(obj.settings);
-        if (keepFlag) M.db.settings.cardDaysMigrated = true;
-        out.settings = 1; out.sections.push('الإعدادات');
-      }
-      if (want('log') && Array.isArray(obj.log)) {
-        M.db.log = copy(obj.log); out.log = M.db.log.length; out.sections.push('السجل');
-      }
-      if (!out.sections.length) return { error: 'ما اخترتش أي قسم ترجعه.' };
-
-      /* ربط الحركات والميزانيات بالحسابات/الكروت/التصنيفات اللي عندك دلوقتي */
+      /* ربط الحركات والميزانيات بالحسابات/الكروت/التصنيفات اللي هتكون موجودة بعد الاستعادة */
       var byName = { accounts: {}, cards: {}, categories: {} };
-      (M.db.accounts || []).forEach(function (a) { byName.accounts[normName(a.name)] = a.id; });
-      (M.db.cards || []).forEach(function (c) { byName.cards[normName(c.name)] = c.id; });
-      (M.db.categories || []).forEach(function (c) { byName.categories[normName(c.name)] = c.id; });
-      var lists = { accounts: M.db.accounts || [], cards: M.db.cards || [], categories: M.db.categories || [] };
+      work.accounts.forEach(function (a) { byName.accounts[normName(a.name)] = a.id; });
+      work.cards.forEach(function (c) { byName.cards[normName(c.name)] = c.id; });
+      work.categories.forEach(function (c) { byName.categories[normName(c.name)] = c.id; });
+      var lists = { accounts: work.accounts, cards: work.cards, categories: work.categories };
       function fix(id, kind) {
         if (!id) return id;
-        var has = lists[kind].some(function (x) { return x.id === id; });
-        if (has) return id;
+        if (lists[kind].some(function (x) { return x.id === id; })) return id;
         var nm = oldName[kind][id] || fileName[kind][id];
         if (nm && byName[kind][nm]) return byName[kind][nm];
         return null;
       }
-      var kept = [];
-      (M.db.transactions || []).forEach(function (t) {
+      /* الحساب/الكارت/الصنف الافتراضي: بنربط بيه أي حركة ناقصة الربط بدل ما تتساب معلّقة */
+      var defAcc = work.accounts.filter(function (a) { return a.kind === 'cash'; })[0] || work.accounts[0] || null;
+      var defCard = work.cards[0] || null;
+      function defCat(kind) {
+        var kk = kind === 'income' ? 'income' : 'expense';
+        var c = work.categories.filter(function (x) { return (x.kind || 'expense') === kk && !x.parentId; })[0] ||
+                work.categories.filter(function (x) { return (x.kind || 'expense') === kk; })[0] || work.categories[0] || null;
+        return c ? c.id : null;
+      }
+      var linked = { acc: 0, card: 0, cat: 0, noAcc: 0 };
+      work.transactions.forEach(function (t) {
         var needsAcc = (t.type === 'income' || t.type === 'loan' || t.type === 'collect' || t.type === 'cardpay' ||
           t.type === 'transfer' || (t.type === 'expense' && t.payKind !== 'card'));
-        var bad = false;
-        if (t.accountId) { var a2 = fix(t.accountId, 'accounts'); if (a2) t.accountId = a2; else if (needsAcc) bad = true; }
-        else if (needsAcc) bad = true;
-        if (t.toAccountId) { var a3 = fix(t.toAccountId, 'accounts'); if (a3) t.toAccountId = a3; else bad = true; }
-        if (t.cardId) { var c2 = fix(t.cardId, 'cards'); if (c2) t.cardId = c2; else if (t.payKind === 'card') bad = true; }
-        if (t.toCardId) { var c3 = fix(t.toCardId, 'cards'); if (c3) t.toCardId = c3; else bad = true; }
-        if (t.categoryId) { var g2 = fix(t.categoryId, 'categories'); if (g2) t.categoryId = g2; }
-        if (bad) kept.push(t);
-      });
-      if (kept.length) {
-        if (txnsRestored) {
-          /* الحركات اللي جاية من الملف ومش لاقية حسابها/كارتـها: مش بنحطها عشان ما تبقاش معلّقة */
-          var drop = {};
-          kept.forEach(function (t) { drop[t.id] = 1; });
-          M.db.transactions = M.db.transactions.filter(function (t) { return !drop[t.id]; });
-          out.skipped = kept.length; out.txns = M.db.transactions.length;
-        } else {
-          out.orphans = kept.length;
+        var needsCard = (t.payKind === 'card' || t.type === 'cardpay' || t.type === 'transfer');
+        if (needsAcc) {
+          var a2 = fix(t.accountId, 'accounts');
+          if (a2) t.accountId = a2;
+          else if (defAcc) { t.accountId = defAcc.id; linked.acc++; }
+          else linked.noAcc++;
+        } else if (t.accountId) {
+          var a2b = fix(t.accountId, 'accounts'); if (a2b) t.accountId = a2b;
         }
+        if (t.toAccountId) { var a3 = fix(t.toAccountId, 'accounts'); if (a3) t.toAccountId = a3; else if (defAcc) { t.toAccountId = defAcc.id; linked.acc++; } }
+        if (needsCard) {
+          var c2 = fix(t.cardId, 'cards');
+          if (c2) t.cardId = c2;
+          else if (defCard) { t.cardId = defCard.id; t.payKind = 'card'; linked.card++; }
+        } else if (t.cardId) {
+          var c2b = fix(t.cardId, 'cards'); if (c2b) t.cardId = c2b;
+        }
+        if (t.toCardId) { var c3 = fix(t.toCardId, 'cards'); if (c3) t.toCardId = c3; else if (defCard) { t.toCardId = defCard.id; linked.card++; } }
+        var g2 = t.categoryId ? fix(t.categoryId, 'categories') : null;
+        if (g2) t.categoryId = g2;
+        else { var dc = defCat(t.type === 'income' ? 'income' : 'expense'); if (dc) { t.categoryId = dc; linked.cat++; } }
+      });
+      out.linked = linked;
+      if (linked.noAcc) {
+        return { error: 'الاستعادة اتلغت وبياناتك زي ما هي: فيه ' + linked.noAcc + ' حركة محتاجة حساب ومفيش أي حساب في الملف ولا عندك تربطها بيه.' };
       }
-      var budgetsRestored = !!(want('budgets') && Array.isArray(obj.budgets));
-      if (Array.isArray(M.db.budgets)) {
-        var bdrop = 0, borphan = 0;
-        M.db.budgets = M.db.budgets.filter(function (b) {
-          if (!b || !b.categoryId) { if (budgetsRestored) { bdrop++; return false; } borphan++; return true; }
-          var g = fix(b.categoryId, 'categories');
-          if (!g) { if (budgetsRestored) { bdrop++; return false; } borphan++; return true; }
-          b.categoryId = g; return true;
-        });
-        if (bdrop) { out.skipped += bdrop; out.budgets = M.db.budgets.length; }
-        if (borphan) out.orphans += borphan;
-      }
-      /* الترتيب اليدوي بيتظبط للأقسام اللي رجعت بس — الأقسام التانية ما تتلمسش */
-      if (want('accounts') && Array.isArray(obj.accounts)) {
-        M.db.accounts.forEach(function (a, i) { if (!isFinite(Number(a.order))) a.order = i; });
-      }
-      if (want('cards') && Array.isArray(obj.cards)) {
-        M.db.cards.forEach(function (c, i) { if (!isFinite(Number(c.order))) c.order = i; });
-      }
+      out.txns = work.transactions.length;
+      var budgetsRestored = !!replaced.budgets;
+      var bdrop = 0, borphan = 0;
+      work.budgets = work.budgets.filter(function (b) {
+        if (!b || !b.categoryId) { if (budgetsRestored) { bdrop++; return false; } borphan++; return true; }
+        var g = fix(b.categoryId, 'categories');
+        if (!g) { if (budgetsRestored) { bdrop++; return false; } borphan++; return true; }
+        b.categoryId = g; return true;
+      });
+      if (bdrop) out.skipped += bdrop;
+      if (borphan) out.orphans += borphan;
+      out.budgets = work.budgets.length;
+      if (replaced.accounts) work.accounts.forEach(function (a, i) { if (!isFinite(Number(a.order))) a.order = i; });
+      if (replaced.cards) work.cards.forEach(function (c, i) { if (!isFinite(Number(c.order))) c.order = i; });
+
+      /* نسخة أمان قبل أي استعادة: بنحفظ الحالة الحالية الأول عشان الرجوع يبقى ضغطة واحدة */
+      try {
+        localStorage.setItem('masarif.prerestore.v1', JSON.stringify({ at: new Date().toISOString(), sections: out.sections, db: M.db }));
+      } catch (e) {}
+
+      /* الحفظ الفعلي — مرة واحدة، بعد ما كل حاجة اتظبطت */
+      M.db.accounts = work.accounts;
+      M.db.cards = work.cards;
+      M.db.categories = work.categories;
+      M.db.parties = work.parties;
+      M.db.budgets = work.budgets;
+      M.db.transactions = work.transactions;
+      M.db.settings = work.settings;
+      M.db.log = work.log;
       sortTxns();
       M.log('data', 'استرجع', 'من ملف — ' + out.sections.join(' · '));
       M.persist();
       return out;
+    },
+
+    /* الحركات المعلّقة: مربوطة بحساب/كارت/صنف مش موجود */
+    orphanTxns: function () {
+      var accs = {}, cards = {}, cats = {};
+      (M.db.accounts || []).forEach(function (a) { accs[a.id] = 1; });
+      (M.db.cards || []).forEach(function (c) { cards[c.id] = 1; });
+      (M.db.categories || []).forEach(function (c) { cats[c.id] = 1; });
+      return (M.db.transactions || []).filter(function (t) {
+        var needsAcc = (t.type === 'income' || t.type === 'loan' || t.type === 'collect' || t.type === 'cardpay' ||
+          t.type === 'transfer' || (t.type === 'expense' && t.payKind !== 'card'));
+        var needsCard = (t.payKind === 'card' || t.type === 'cardpay' || t.type === 'transfer');
+        if (needsAcc && (!t.accountId || !accs[t.accountId])) return true;
+        if (t.toAccountId && !accs[t.toAccountId]) return true;
+        if (needsCard && (!t.cardId || !cards[t.cardId])) return true;
+        if (t.toCardId && !cards[t.toCardId]) return true;
+        if (!t.categoryId || !cats[t.categoryId]) return true;
+        return false;
+      });
+    },
+    /* إصلاح: بنربط الحركات المعلّقة بالخزنة/أول كارت/الصنف الافتراضي — من غير أي مسح ولا استبدال */
+    repairOrphans: function () {
+      if (M.isMember() || !M.canWrite()) return { error: 'ده للمالك بس.' };
+      var list = M.orphanTxns();
+      if (!list.length) return { fixed: 0, txns: (M.db.transactions || []).length };
+      var accs = {}, cards = {}, cats = {};
+      (M.db.accounts || []).forEach(function (a) { accs[a.id] = 1; });
+      (M.db.cards || []).forEach(function (c) { cards[c.id] = 1; });
+      (M.db.categories || []).forEach(function (c) { cats[c.id] = 1; });
+      var defAcc = (M.db.accounts || []).filter(function (a) { return a.kind === 'cash'; })[0] || (M.db.accounts || [])[0] || null;
+      var defCard = (M.db.cards || [])[0] || null;
+      function defCat(kind) {
+        var kk = kind === 'income' ? 'income' : 'expense';
+        var c = (M.db.categories || []).filter(function (x) { return (x.kind || 'expense') === kk && !x.parentId; })[0] ||
+                (M.db.categories || []).filter(function (x) { return (x.kind || 'expense') === kk; })[0] || (M.db.categories || [])[0] || null;
+        return c ? c.id : null;
+      }
+      try { localStorage.setItem('masarif.prerestore.v1', JSON.stringify({ at: new Date().toISOString(), sections: ['قبل ربط الحركات'], db: M.db })); } catch (e) {}
+      var n = 0, accN = 0, cardN = 0, catN = 0;
+      list.forEach(function (t) {
+        var needsAcc = (t.type === 'income' || t.type === 'loan' || t.type === 'collect' || t.type === 'cardpay' ||
+          t.type === 'transfer' || (t.type === 'expense' && t.payKind !== 'card'));
+        var needsCard = (t.payKind === 'card' || t.type === 'cardpay' || t.type === 'transfer');
+        if (needsAcc && (!t.accountId || !accs[t.accountId]) && defAcc) { t.accountId = defAcc.id; accN++; }
+        if (t.toAccountId && !accs[t.toAccountId] && defAcc) { t.toAccountId = defAcc.id; accN++; }
+        if (needsCard && (!t.cardId || !cards[t.cardId]) && defCard) { t.cardId = defCard.id; t.payKind = 'card'; cardN++; }
+        if (t.toCardId && !cards[t.toCardId] && defCard) { t.toCardId = defCard.id; cardN++; }
+        if (!t.categoryId || !cats[t.categoryId]) { var dc = defCat(t.type === 'income' ? 'income' : 'expense'); if (dc) { t.categoryId = dc; catN++; } }
+        n++;
+      });
+      sortTxns();
+      M.log('data', 'أصلح', 'ربط ' + n + ' حركة بحساباتها');
+      M.persist();
+      return { fixed: n, acc: accN, card: cardN, cat: catN, txns: (M.db.transactions || []).length };
+    },
+
+    /* الحالة اللي كانت قبل آخر استعادة — للرجوع بضغطة واحدة */
+    preRestore: function () {
+      try {
+        var raw = localStorage.getItem('masarif.prerestore.v1');
+        if (!raw) return null;
+        var o = JSON.parse(raw);
+        if (!o || !o.db || !Array.isArray(o.db.transactions)) return null;
+        return o;
+      } catch (e) { return null; }
+    },
+    undoPreRestore: function () {
+      if (M.isMember() || !M.canWrite()) return { error: 'ده للمالك بس.' };
+      var o = M.preRestore();
+      if (!o) return { error: 'مفيش حالة محفوظة قبل الاستعادة.' };
+      var cur = JSON.parse(JSON.stringify(M.db));
+      M.db = normalize(o.db);
+      M.db.log = cur.log || M.db.log || [];
+      M.log('data', 'رجّع', 'الحالة اللي قبل آخر استعادة');
+      M.persist();
+      try { localStorage.setItem('masarif.prerestore.v1', JSON.stringify({ at: new Date().toISOString(), sections: ['رجوع'], db: cur })); } catch (e) {}
+      return { ok: true, txns: (M.db.transactions || []).length, accounts: (M.db.accounts || []).length };
     },
 
     /* استيراد بنود الأطراف: بيضيف بنود لأطراف موجودة بالاسم بس — مش بيعمل أطراف جديدة،
