@@ -230,7 +230,7 @@
             '<div style="text-align:left"><div class="list-amt t-info">' + U.money(r.remaining) + '</div>' +
             (r.remaining > 0
               ? (VH.can('add_txn') && VH.can('edit_txn')
-                  ? '<button class="btn btn-sm btn-ghost" data-collect="' + r.items[0].id + '">تحصيل</button>'
+                  ? '<button class="btn btn-sm btn-ghost" data-collect="' + U.esc(r.name) + '">تحصيل</button>'
                   : '<span class="badge info">باقي</span>')
               : '<span class="badge inc">خلص</span>') +
             '</div></div>';
@@ -248,40 +248,11 @@
       });
       U.on(root, 'click', '[data-collect]', function (e, el) {
         if (!VH.can('add_txn') || !VH.can('edit_txn')) { U.toast('التحصيل محتاج صلاحية إضافة وتعديل حركة.', 'err'); return; }
-        collectModal(el.getAttribute('data-collect'));
+        /* تحصيل على مستوى الشخص — الأقدم الأول عبر كل ديونه */
+        VH.collectParty(el.getAttribute('data-collect'));
       });
     }
   };
-
-  function collectModal(txnId) {
-    var t = M.txn(txnId);
-    if (!t || !t.thirdParty) return;
-    if (!VH.hasAccounts()) { U.toast('مفيش حسابات لسه — ضيف خزنة الكاش من صفحة الأرصدة الأول.', 'err'); return; }
-    var remaining = M.remainingOf(t);
-    U.modal({
-      title: 'تحصيل من ' + t.thirdParty.name,
-      body: '<form id="col-form" class="form-grid">' +
-        '<div class="field span2"><div class="row-between" style="background:var(--surface-2);padding:10px 14px;border-radius:12px"><span class="small muted">الباقي عليه</span><b class="t-info">' + U.money(remaining) + '</b></div></div>' +
-        '<div class="field"><label>المبلغ المحصّل</label><input class="input" name="amount" type="number" step="any" min="0" max="' + remaining + '" value="' + remaining + '"></div>' +
-        '<div class="field"><label>التاريخ</label><input class="input" name="date" type="date" value="' + U.todayISO() + '"></div>' +
-        '<div class="field span2"><label>الفلوس راحت فين</label><select class="select" name="acc">' + VH.accountOptions(M.cashAccount() ? M.cashAccount().id : '') + '</select></div>' +
-        '<div class="field span2"><div class="inline-note">التحصيل مش دخل — بيقلّل اللي على الطرف التالت ويزوّد رصيد الحساب.</div></div>' +
-        '</form>',
-      footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="col-form">تحصيل</button>',
-      onMount: function (m, close) {
-        m.querySelector('#col-form').onsubmit = function (e) {
-          e.preventDefault();
-          var fd = new FormData(e.target);
-          var amt = U.num(fd.get('amount'));
-          if (amt <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
-          M.collect(txnId, amt, fd.get('acc'), fd.get('date'));
-          close();
-          U.toast('تم تسجيل التحصيل', 'ok');
-          App.render();
-        };
-      }
-    });
-  }
 
   /* ============================ الإعدادات ============================ */
   var PERM_LABELS = {

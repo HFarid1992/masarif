@@ -195,8 +195,10 @@
       var recv = M.receivables();
       h += '<div class="field span2"><label for="f-collect">المستحق من مين</label><select id="f-collect" class="select">' +
         (recv.length ? recv.map(function (r) {
-          return '<option value="' + U.esc(r.items[0].id) + '"' + (d.collectRef === r.items[0].id ? ' selected' : '') + '>' + U.esc(r.name) + ' — باقي ' + U.money(r.remaining) + '</option>';
-        }).join('') : '<option value="">مفيش مستحقات مسجلة</option>') + '</select></div>';
+          /* التحصيل على مستوى الشخص: بيقفل الأقدم الأول عبر كل ديونه */
+          return '<option value="' + U.esc(r.name) + '"' + (d.collectRef === r.name ? ' selected' : '') + '>' + U.esc(r.name) + ' — باقي ' + U.money(r.remaining) + '</option>';
+        }).join('') : '<option value="">مفيش مستحقات مسجلة</option>') + '</select>' +
+        '<div class="hint">التحصيل بيمشي على الأقدم الأول، ولو المبلغ أقل من إجمالي اللي عليه بيخصم منه.</div></div>';
       h += '<div class="field"><label for="f-amount">المبلغ المحصّل</label><input id="f-amount" class="input" type="number" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
       h += noPay
         ? '<div class="field span2">' + VH.noTargetsBox({ title: 'مفيش حساب تحط فيه التحصيل', sub: 'ضيف خزنة الكاش الأول وبعدها تسجل التحصيل.' }) + '</div>'
@@ -574,8 +576,12 @@
       if (!d.collectRef) { U.toast('مفيش مستحق مختار', 'err'); return; }
       if (amount <= 0) { U.toast('اكتب المبلغ المحصّل', 'err'); return; }
       var acc = (d.pay || '').split(':')[1];
-      M.collect(d.collectRef, amount, acc, date);
-      afterSave('تم تسجيل التحصيل', { type: 'collect', date: date }, d);
+      if (!acc) { U.toast('اختار الفلوس تتحط فين', 'err'); return; }
+      var res = M.collectFrom(d.collectRef, amount, acc, date, '');
+      if (!res || !res.collected) { U.toast('مفيش حاجة اتحصّلت — مفيش باقي على ' + d.collectRef + '.', 'err'); return; }
+      var cmsg = 'اتحصّل ' + U.money(res.collected);
+      if (res.collected < amount) cmsg += ' — الباقي عليه كان أقل';
+      afterSave(cmsg, { type: 'collect', date: date }, d);
       return;
     }
 
@@ -626,7 +632,10 @@
       var pp = String(next.pay).split(':');
       if (!pp[1] || (pp[0] === 'acc' ? !M.account(pp[1]) : !M.card(pp[1]))) next.pay = '';
     }
-    if (next.collectRef && !M.txn(next.collectRef)) next.collectRef = '';
+    if (next.collectRef) {
+      var stillOwed = M.receivables().some(function (r) { return r.name === next.collectRef && r.remaining > 0; });
+      if (!stillOwed) next.collectRef = '';
+    }
     if (next.partyItem) {
       var names = M.partyItems(next.thirdName).map(function (x) { return x.name; });
       if (names.indexOf(next.partyItem) === -1) next.partyItem = '';

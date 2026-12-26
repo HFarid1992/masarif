@@ -63,8 +63,13 @@
       if (pInc) kpis += VH.kpi({ label: day ? 'دخل اليوم' : 'دخل الشهر', value: s.income, icon: 'arrowDown', hint: deltaHtml(s.income, prev.income, false) });
       if (pExp) kpis += VH.kpi({ label: day ? 'مصاريف اليوم' : 'مصاريف الشهر', value: s.expense, icon: 'arrowUp', cls: 'neg', hint: deltaHtml(s.expense, prev.expense, true) });
       if (pInc && pExp) kpis += VH.kpi({ label: 'الصافي', value: s.net, hint: s.net > 0 ? '<span style="color:var(--income)">وفرت الشهر ده</span>' : s.net < 0 ? '<span style="color:var(--expense)">مصروفك أكتر من دخلك</span>' : '<span class="muted">لسه مفيش حركات الشهر ده</span>' });
-      /* «عليك» = اللي عليك للكروت + اللي عند الناس — بيظهر بس لو أكبر من صفر */
-      var owe = (pCards ? t.cardsDue : 0) + (pLoan ? t.receivable : 0);
+      /* سطرين منفصلين: «عليك» للكروت، و«ليك» للي عند الناس — مش مجموعين في رقم واحد */
+      var oweCards = pCards ? t.cardsDue : 0;
+      var oweToMe = pLoan ? t.receivable : 0;
+      var oweBits = [];
+      if (oweCards > 0) oweBits.push('عليك ' + U.money(oweCards));
+      if (oweToMe > 0) oweBits.push('ليك ' + U.money(oweToMe));
+      var oweLine = oweBits.length ? '<div class="cash-owe">' + oweBits.join(' · ') + '</div>' : '';
 
       /* كارت الكاش: صغير زي الباقي، والسهم بيفتح التفصيل في بوب-أوفر (مش جوه الكارت) */
       if (pAcc && accs.length) kpis +=
@@ -77,7 +82,7 @@
           '</div>' +
           '<div class="kpi-val' + (totalCash < 0 ? ' neg' : '') + '">' + U.money(totalCash) + '</div>' +
           '<div class="cash-sub2">منهم ' + U.money(handCash, { bare: true }) + ' كاش في إيدك</div>' +
-          ((pCards || pLoan) && owe > 0 ? '<div class="cash-owe">عليك ' + U.money(owe) + '</div>' : '') +
+          oweLine +
         '</div>';
       if (kpis) html += '<div class="grid kpis" style="margin-bottom:16px">' + kpis + '</div>';
 
