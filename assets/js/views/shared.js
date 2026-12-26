@@ -60,7 +60,7 @@
       if (cat) sub.push(cat.name);
       sub.push(M.txnSourceName(t));
       sub.push(U.fmtDate(t.date));
-      if (t.thirdParty && (t.type === 'loan' || U.num(t.thirdParty.owed) > 0)) {
+      if (t.thirdParty && !t.historical && (t.type === 'loan' || U.num(t.thirdParty.owed) > 0)) {
         sub.push('مستحق عند ' + t.thirdParty.name + ' (' + U.money(M.remainingOf(t)) + ')');
       }
       var icoBg = 'background:' + color + '1a;color:' + color;
