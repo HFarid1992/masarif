@@ -159,7 +159,7 @@
       var monthRows = series.slice().reverse().map(function (x) {
         return '<tr><td>' + U.monthLabel(x.key) + '</td>' +
           '<td class="num inc">' + U.money(x.income) + '</td>' +
-          '<td class="num exp" style="color:var(--legend-expense)">' + U.money(x.expense) + '</td>' +
+          '<td class="num exp">' + U.money(x.expense) + '</td>' +
           '<td class="num">' + U.money(x.net) + '</td></tr>';
       }).join('');
 
@@ -204,7 +204,7 @@
         '<div class="card">' + VH.cardHead('دخل الشهر ومصاريف الشهر', 'أخضر: دخل الشهر · أحمر: مصاريف الشهر') + '<div class="card-pad">' + bars +
         '<div class="bars-legend" style="justify-content:center;margin-top:6px"><span style="color:var(--brand-ink)"><i style="background:var(--brand-ink)"></i>دخل الشهر</span><span style="color:var(--legend-expense)"><i style="background:var(--legend-expense)"></i>مصاريف الشهر</span></div></div></div>' +
         '<div class="card">' + VH.cardHead('ملخص الشهور', 'الشهر الحالي ' + U.monthLabel(m)) +
-        '<div class="table-wrap"><table class="tb"><thead><tr><th>الشهر</th><th style="color:var(--brand-ink)">دخل الشهر</th><th style="color:var(--legend-expense)">مصاريف الشهر</th><th>الصافي</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table class="tb"><thead><tr><th>الشهر</th><th style="color:var(--money-in)">دخل الشهر</th><th style="color:var(--money-out)">مصاريف الشهر</th><th>الصافي</th></tr></thead><tbody>' +
         monthRows + '</tbody></table></div></div>' +
         '</div>';
 

@@ -17,6 +17,9 @@
   --brand-soft-2:#d3ebe5;
   --income:#0e7c6b;
   --expense:#cf4a4a;
+  /* ألوان الفلوس النصية — المرجع هو أعمدة التقارير */
+  --money-in:#0e7c6b;
+  --money-out:#f08b8b;
   --legend-expense:#f08b8b;   /* ليجند الرسم: معكوس عن لون العمود */
   --warn:#b7791f;
   --warn-soft:#fdf4e3;
@@ -79,6 +82,8 @@
   --brand-soft-2:#1a4a3f;
   --income:#4ad0b0;
   --expense:#f08b8b;
+  --money-in:#46d3b4;
+  --money-out:#cf4a4a;
   --legend-expense:#cf4a4a;   /* ليجند الرسم: معكوس عن لون العمود */
   --warn:#e0b062;
   --warn-soft:#2f2711;
@@ -301,7 +306,7 @@ input,select,textarea{font-family:inherit}
 .cash-pop .cash-dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px}
 .cash-pop .cash-name{flex:1;min-width:0;font-size:12.5px;color:var(--ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .cash-pop .cash-amt{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cash-pop .cash-amt.neg{color:var(--expense)}
+.cash-pop .cash-amt.neg{color:var(--money-out)}
 .cash-pop-sec{border-top:1px solid var(--line-2);margin-top:2px;padding-top:2px}
 .cash-pop-sec-t{font-size:11px;font-weight:600;color:var(--ink-3);margin:6px 0 0}
 .cash-pop-net{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px;font-size:13px;font-weight:700}
@@ -325,8 +330,8 @@ table.tb tbody tr:last-child td{border-bottom:0}
 table.tb tbody tr:hover{background:var(--card-hover)}
 .num{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .t-right{text-align:left}
-.exp{color:var(--expense)}
-.inc{color:var(--income)}
+.exp{color:var(--money-out)}
+.inc{color:var(--money-in)}
 .tbl-actions{display:flex;gap:4px;justify-content:flex-end}
 
 /* ---------- badges & chips ---------- */
