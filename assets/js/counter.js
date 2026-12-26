@@ -125,7 +125,6 @@
       var total = recalc();
       /* العدّاد فاضي = مش بنلمس الخانة خالص */
       if (!(total > 0)) { U.toast('العدّاد فاضي — اكتب كام ورقة الأول', 'err'); return; }
-      if (typeof opts.beforeFill === 'function' && opts.beforeFill(total) === false) return;
       input.value = String(total);
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));

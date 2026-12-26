@@ -52,9 +52,6 @@
           (a.kind === 'cash' && !U.num(a.opening) && !txns && !ro
             ? '<button class="btn btn-sm btn-ghost" data-opening="' + a.id + '" style="align-self:flex-start">' + U.icon('edit', 14) + ' حدد الرصيد الافتتاحي</button>'
             : '') +
-          (a.kind === 'cash' && !ro
-            ? '<button class="btn btn-sm btn-ghost" data-cash-count="' + a.id + '" style="align-self:flex-start">' + U.icon('cash', 14) + ' جرد الكاش</button>'
-            : '') +
           (a.note ? '<div class="tile-sub" style="border-top:1px dashed var(--line-2);padding-top:8px">' + U.esc(a.note) + '</div>' : '') +
           '</div>';
       });
@@ -75,10 +72,6 @@
       }
 
       U.on(root, 'click', '[data-add-acc]', function () { accountModal(null); });
-      U.on(root, 'click', '[data-cash-count]', function (e, el) {
-        var ca = M.account(el.getAttribute('data-cash-count'));
-        if (ca) cashCountModal(ca);
-      });
       U.on(root, 'click', '[data-edit-acc]', function (e, el) { accountModal(M.account(el.getAttribute('data-edit-acc'))); });
       U.on(root, 'click', '[data-del-acc]', function (e, el) {
         var a = M.account(el.getAttribute('data-del-acc'));
@@ -107,7 +100,7 @@
         ['bank', 'cash', 'wallet'].map(function (k) { return '<option value="' + k + '"' + (a.kind === k ? ' selected' : '') + '>' + KIND_LABEL[k] + '</option>'; }).join('') +
         '</select></div>' +
         '<div class="field" data-last4-field' + (a.kind === 'cash' ? ' hidden' : '') + '><label>آخر ٤ أرقام <span class="muted" style="font-weight:400">(اختياري)</span></label><input class="input" name="last4" inputmode="numeric" maxlength="4" value="' + U.esc(a.last4 || '') + '" placeholder="1234" dir="ltr"><div class="hint">لو عندك أكتر من حساب في نفس الجهة.</div></div>' +
-        '<div class="field"><label>الرصيد الافتتاحي</label><input class="input" name="opening" type="number" step="any" value="' + U.num(a.opening) + '"><div class="hint">الفلوس اللي كانت في الحساب قبل أي حركة — مش الكاش اللي معاك دلوقتي. لو بتعدّ الكاش استخدم «جرد الكاش».</div></div>' +
+        '<div class="field"><label>الرصيد الافتتاحي</label><input class="input" name="opening" type="number" step="any" value="' + U.num(a.opening) + '"><div class="hint">الفلوس اللي في الحساب قبل ما تبدأ تسجل هنا.</div></div>' +
         '<div class="field"><label>ملاحظة</label><input class="input" name="note" value="' + U.esc(a.note || '') + '" placeholder="اختياري"></div>' +
         /* عدّاد الفئات للخزنة الكاش بس — البنوك والكروت ملهاش عدّاد ورق */
         '<div class="span2" data-denom-wrap' + (a.kind === 'cash' ? '' : ' hidden') + '>' + Denom.toggleHtml() + Denom.html() + '</div>' +
@@ -117,33 +110,7 @@
       onMount: function (m, close) {
         var getAccColor = VH.colorWire(m, 'acc-colors', a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]);
         /* عدّاد الفئات جنب الرصيد الافتتاحي */
-        if (window.Denom) Denom.wire(m, {
-          input: '[name=opening]',
-          beforeFill: function (total) {
-            var field = m.querySelector('[name=opening]');
-            var cur = U.amount(field.value);
-            if (!cur) return true;
-            var moved = acc ? Math.round((M.accountBalance(acc.id) - U.num(acc.opening)) * 100) / 100 : 0;
-            U.confirm({
-              title: 'تحط الإجمالي في الرصيد الافتتاحي؟',
-              okText: 'احطّه في الافتتاحي',
-              cancelText: 'سيبه',
-              message: 'الرصيد الافتتاحي دلوقتي ' + U.money(cur) + ' وهيتغيّر لـ ' + U.money(total) + '. ' +
-                'ده الرصيد اللي قبل أي حركة — مش الكاش اللي معاك دلوقتي.' +
-                (moved ? ' وعلى الحساب ده حركات بقيمة ' + U.money(moved) + ' هتتحسب فوق الرقم الجديد. لو بتعدّ الكاش اللي في إيدك، اقفل هنا واستخدم «جرد الكاش».' : '')
-            }).then(function (ok) {
-              if (!ok) return;
-              field.value = String(total);
-              field.dispatchEvent(new Event('input', { bubbles: true }));
-              field.dispatchEvent(new Event('change', { bubbles: true }));
-              var panel = m.querySelector('.denom'), tog = m.querySelector('[data-denom-toggle]');
-              if (panel) panel.hidden = true;
-              if (tog) { tog.classList.remove('on'); tog.setAttribute('aria-expanded', 'false'); }
-              U.toast('الإجمالي ' + U.money(total) + ' اتحط في الرصيد الافتتاحي', 'ok');
-            });
-            return false;
-          }
-        });
+        if (window.Denom) Denom.wire(m, { input: '[name=opening]' });
         /* آخر ٤ أرقام للكروت والحسابات بس — الخزنة الكاش ملهاش آخر ٤ أرقام */
         var kindSel = m.querySelector('[name=kind]');
         var last4Field = m.querySelector('[data-last4-field]');
@@ -198,53 +165,6 @@
           }
           close();
           U.toast(isNew ? 'تم إضافة الحساب' : 'تم حفظ التعديل', 'ok');
-          App.render();
-        };
-      }
-    });
-  }
-
-  /* ---------- جرد الكاش: بنعدّ الفلوس، والبرنامج بيسجّل تسوية بالفرق ---------- */
-  function cashCountModal(a) {
-    var opening = U.num(a.opening);
-    var bal = Math.round(M.accountBalance(a.id) * 100) / 100;
-    var moved = Math.round((bal - opening) * 100) / 100;
-    U.modal({
-      title: 'جرد الكاش — ' + a.name,
-      body: '<form id="count-form" class="form-grid" novalidate>' +
-        '<div class="span2 count-sum">' +
-        '<div class="kv"><span class="k">الرصيد الافتتاحي</span><span class="v num">' + U.money(opening) + '</span></div>' +
-        '<div class="kv"><span class="k">الحركات</span><span class="v num">' + U.money(moved, { sign: moved > 0 ? '+' : moved < 0 ? '−' : '' }) + '</span></div>' +
-        '<div class="kv"><span class="k">الرصيد في البرنامج دلوقتي</span><span class="v num"><b>' + U.money(bal) + '</b></span></div>' +
-        '</div>' +
-        '<div class="field span2"><label for="cnt-amount">الكاش اللي معاك دلوقتي</label>' +
-        '<input id="cnt-amount" class="input input-lg" type="number" inputmode="decimal" step="any" placeholder="0">' +
-        '<div class="hint">عدّ الفلوس اللي في إيدك وحطها هنا — البرنامج بيسجّل «تسوية جرد» بالفرق لوحده، والرصيد الافتتاحي والحركات القديمة مش بيتغيّروا.</div></div>' +
-        (window.Denom ? '<div class="span2">' + Denom.toggleHtml() + Denom.html() + '</div>' : '') +
-        '<div class="span2" id="cnt-diff"></div>' +
-        '</form>',
-      footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="count-form">احفظ الجرد</button>',
-      onMount: function (m, close) {
-        var input = m.querySelector('#cnt-amount');
-        if (window.Denom) Denom.wire(m, { input: '#cnt-amount' });
-        function paint() {
-          var box = m.querySelector('#cnt-diff');
-          if (!input.value) { box.innerHTML = ''; return; }
-          var v = U.amount(input.value);
-          var diff = Math.round((v - bal) * 100) / 100;
-          box.innerHTML = '<div class="total-box"><span class="lbl">' +
-            (diff === 0 ? 'مطابق للرصيد' : diff > 0 ? 'زيادة في الكاش' : 'عجز في الكاش') + '</span>' +
-            '<span class="val">' + (diff === 0 ? '—' : U.money(Math.abs(diff))) + '</span></div>';
-        }
-        input.addEventListener('input', paint);
-        setTimeout(function () { try { input.focus(); input.select(); } catch (e) {} }, 80);
-        m.querySelector('#count-form').onsubmit = function (e) {
-          e.preventDefault();
-          if (!input.value) { U.toast('اكتب الكاش اللي معاك الأول', 'err'); input.focus(); return; }
-          var res = M.setCashCount(a.id, U.amount(input.value));
-          close();
-          if (res && res.diff) U.toast('اتسجلت تسوية جرد ' + U.money(Math.abs(res.diff)) + ' — الرصيد بقى ' + U.money(res.balance), 'ok');
-          else U.toast('الرصيد مطابق للكاش — مفيش تسوية', 'ok');
           App.render();
         };
       }

@@ -344,7 +344,7 @@
       M.persist();
     },
     txnSummary: function (t) {
-      var label = { expense: 'مصروف', income: 'دخل', loan: 'سلفة', transfer: 'تحويل', cardpay: 'سداد كارت', collect: 'تحصيل', adjust: 'تسوية جرد' }[t.type] || t.type;
+      var label = { expense: 'مصروف', income: 'دخل', loan: 'سلفة', transfer: 'تحويل', cardpay: 'سداد كارت', collect: 'تحصيل' }[t.type] || t.type;
       var s = label + ' ' + U.money(t.amount);
       if (t.note) s += ' — ' + t.note;
       if (t.thirdParty && t.thirdParty.name) s += ' (' + t.thirdParty.name + ')';
@@ -709,25 +709,8 @@
           if (t.accountId === id) b -= amt;
           if (t.toAccountId === id) b += amt;
         } else if (t.type === 'cardpay' && t.accountId === id) b -= amt;
-        else if (t.type === 'adjust' && t.accountId === id) b += amt;   /* تسوية جرد: بتظبّط الرصيد على الكاش */
       });
       return b;
-    },
-    /* جرد الكاش: بيسجّل تسوية بالفرق عشان الرصيد يساوي الكاش اللي عدّه،
-       من غير ما يلمس الرصيد الافتتاحي ولا أي حركة قديمة */
-    setCashCount: function (accId, counted) {
-      var a = M.account(accId);
-      if (!a) return null;
-      if (!M.canWrite()) return M.denied('حسابك للاطلاع فقط — مفيش تعديل.');
-      var bal = Math.round(M.accountBalance(accId) * 100) / 100;
-      var target = Math.round(U.num(counted) * 100) / 100;
-      var diff = Math.round((target - bal) * 100) / 100;
-      if (!diff) return { diff: 0, balance: bal, txn: null };
-      var t = M.addTxn({
-        type: 'adjust', amount: diff, accountId: accId, payKind: 'account',
-        date: U.todayISO(), note: 'تسوية جرد — الكاش اللي معايا ' + U.money(target)
-      });
-      return { diff: diff, balance: target, txn: t };
     },
     cardUsed: function (id) {
       var used = 0;
@@ -1572,7 +1555,7 @@
         if (t.accountName) t.accountId = accByName[normName(t.accountName)] || t.accountId || null;
         if (t.cardName) t.cardId = cardByName[normName(t.cardName)] || t.cardId || null;
         /* لو الحركة على حساب/كارت مش موجود ومش مختار نستورده — بنتخطاها ونقول */
-        var needsAcc = (t.type === 'income' || t.type === 'loan' || t.type === 'collect' || t.type === 'cardpay' || t.type === 'transfer' || t.type === 'adjust' || (t.type === 'expense' && t.payKind !== 'card'));
+        var needsAcc = (t.type === 'income' || t.type === 'loan' || t.type === 'collect' || t.type === 'cardpay' || t.type === 'transfer' || (t.type === 'expense' && t.payKind !== 'card'));
         var needsCard = (t.payKind === 'card' || t.type === 'cardpay' || t.type === 'transfer');
         if (needsAcc && !t.accountId) { out.skipped++; return; }
         if (t.type === 'cardpay' && !t.cardId) { out.skipped++; return; }

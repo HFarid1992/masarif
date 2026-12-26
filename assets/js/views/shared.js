@@ -3,8 +3,8 @@
   'use strict';
   var U = window.U, M = window.M;
 
-  var TYPE_LABEL = { expense: 'مصروف', income: 'دخل', loan: 'سلفة', transfer: 'تحويل', cardpay: 'سداد كارت', collect: 'تحصيل', adjust: 'تسوية جرد' };
-  var TYPE_CLASS = { expense: 'exp', income: 'inc', loan: 'col', transfer: 'tra', cardpay: 'pay', collect: 'col', adjust: 'tra' };
+  var TYPE_LABEL = { expense: 'مصروف', income: 'دخل', loan: 'سلفة', transfer: 'تحويل', cardpay: 'سداد كارت', collect: 'تحصيل' };
+  var TYPE_CLASS = { expense: 'exp', income: 'inc', loan: 'col', transfer: 'tra', cardpay: 'pay', collect: 'col' };
 
   var VH = {
     TYPE_LABEL: TYPE_LABEL,
@@ -27,18 +27,12 @@
       else if (t.type === 'loan') { cls += ' t-info'; }
       else if (t.type === 'transfer') { sign = ''; }
       else if (t.type === 'cardpay') { sign = ''; }
-      else if (t.type === 'adjust') {
-        var d = U.num(t.amount);
-        cls += d >= 0 ? ' inc' : ' exp';
-        sign = d >= 0 ? '+' : '−';
-        amt = Math.abs(d);
-      }
       return '<span class="' + cls + '"' + style + '>' + U.money(amt, { sign: sign }) + '</span>';
     },
 
     catOf: function (t) {
       var c = M.category(t.categoryId);
-      return c ? M.catLabel(c.id) : (t.type === 'transfer' ? 'تحويل' : t.type === 'cardpay' ? 'سداد كارت' : t.type === 'collect' ? 'تحصيل' : t.type === 'loan' ? 'سلفة' : t.type === 'adjust' ? 'تسوية جرد' : '—');
+      return c ? M.catLabel(c.id) : (t.type === 'transfer' ? 'تحويل' : t.type === 'cardpay' ? 'سداد كارت' : t.type === 'collect' ? 'تحصيل' : t.type === 'loan' ? 'سلفة' : '—');
     },
 
     initial: function (name) {

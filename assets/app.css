@@ -407,11 +407,6 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
 .denom-total{margin-top:10px;background:var(--brand-soft)}
 .denom-total .val{font-size:21px}
 .denom-note{font-size:11px;color:var(--ink-3);line-height:1.7;margin-top:8px}
-/* ملخّص الجرد */
-.count-sum{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
-.count-sum .kv{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
-.count-sum .k{color:var(--ink-2)}
-.count-sum .v{font-weight:600;font-variant-numeric:tabular-nums}
 .denom-foot{display:flex;gap:8px;margin-top:10px}
 .denom-foot .btn{flex:1}
 
