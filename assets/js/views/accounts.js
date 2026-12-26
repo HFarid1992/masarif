@@ -99,7 +99,8 @@
         '<div class="field" data-last4-field' + (a.kind === 'cash' ? ' hidden' : '') + '><label>آخر ٤ أرقام <span class="muted" style="font-weight:400">(اختياري)</span></label><input class="input" name="last4" inputmode="numeric" maxlength="4" value="' + U.esc(a.last4 || '') + '" placeholder="1234" dir="ltr"><div class="hint">لو عندك أكتر من حساب في نفس الجهة.</div></div>' +
         '<div class="field"><label>الرصيد الافتتاحي</label><input class="input" name="opening" type="number" step="any" value="' + U.num(a.opening) + '"><div class="hint">الفلوس اللي في الحساب قبل ما تبدأ تسجل هنا.</div></div>' +
         '<div class="field"><label>ملاحظة</label><input class="input" name="note" value="' + U.esc(a.note || '') + '" placeholder="اختياري"></div>' +
-        '<div class="span2">' + Denom.toggleHtml() + Denom.html() + '</div>' +
+        /* عدّاد الفئات للخزنة الكاش بس — البنوك والكروت ملهاش عدّاد ورق */
+        '<div class="span2" data-denom-wrap' + (a.kind === 'cash' ? '' : ' hidden') + '>' + Denom.toggleHtml() + Denom.html() + '</div>' +
         VH.colorField('acc-colors', a.color || '', 'لون الحساب', 'اللون ده بيظهر في الحساب وفي الرئيسية.') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="acc-form">حفظ</button>',
@@ -110,13 +111,26 @@
         /* آخر ٤ أرقام للكروت والحسابات بس — الخزنة الكاش ملهاش آخر ٤ أرقام */
         var kindSel = m.querySelector('[name=kind]');
         var last4Field = m.querySelector('[data-last4-field]');
+        var denomWrap = m.querySelector('[data-denom-wrap]');
         function syncKind() {
-          if (!kindSel || !last4Field) return;
+          if (!kindSel) return;
           var cash = kindSel.value === 'cash';
-          last4Field.hidden = cash;
-          if (cash) {
-            var l4 = last4Field.querySelector('[name=last4]');
-            if (l4) l4.value = '';
+          if (last4Field) {
+            last4Field.hidden = cash;
+            if (cash) {
+              var l4 = last4Field.querySelector('[name=last4]');
+              if (l4) l4.value = '';
+            }
+          }
+          /* العدّاد بيظهر في الخزنة الكاش بس */
+          if (denomWrap) {
+            denomWrap.hidden = !cash;
+            if (!cash) {
+              var p = denomWrap.querySelector('.denom');
+              var t = denomWrap.querySelector('[data-denom-toggle]');
+              if (p) p.hidden = true;
+              if (t) { t.classList.remove('on'); t.setAttribute('aria-expanded', 'false'); }
+            }
           }
         }
         if (kindSel) kindSel.addEventListener('change', syncKind);

@@ -185,7 +185,7 @@
           '<div class="field span2"><label for="op-amount">الفلوس اللي فيها دلوقتي</label>' +
           '<input id="op-amount" class="input input-lg" type="number" inputmode="decimal" step="any" placeholder="0" value="' + (U.num(a.opening) || '') + '">' +
           '<div class="hint">ده الرصيد قبل أي حركة. لو الخزنة فيها 3000 جنيه دلوقتي، اكتب 3000 — وكل حركة بعد كده بتتخصم منه. سيبها فاضية لو مش عايز تحددها دلوقتي.</div></div>' +
-          (window.Denom ? '<div class="span2">' + Denom.toggleHtml() + Denom.html() + '</div>' : '') +
+          (window.Denom && a.kind === 'cash' ? '<div class="span2">' + Denom.toggleHtml() + Denom.html() + '</div>' : '') +
           '</form>',
         footer: '<button class="btn btn-ghost" data-close>بعدين</button><button class="btn btn-primary" type="submit" form="op-form">حفظ الرصيد</button>',
         onMount: function (m, close) {
