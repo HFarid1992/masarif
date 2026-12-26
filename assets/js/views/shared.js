@@ -64,8 +64,12 @@
         sub.push('مستحق عند ' + t.thirdParty.name + ' (' + U.money(M.remainingOf(t)) + ')');
       }
       var icoBg = 'background:' + color + '1a;color:' + color;
+      var box = opts.selectable
+        ? '<label class="sel-box" title="اختار الحركة"><input type="checkbox" data-sel="' + U.esc(t.id) + '"' + (opts.selected ? ' checked' : '') + '><span class="sel-tick"></span></label>'
+        : '';
       return '' +
-        '<div class="list-row" data-txn="' + U.esc(t.id) + '" data-date="' + U.esc(String(t.date || '').slice(0, 10)) + '">' +
+        '<div class="list-row' + (opts.selected ? ' is-sel' : '') + '" data-txn="' + U.esc(t.id) + '" data-date="' + U.esc(String(t.date || '').slice(0, 10)) + '">' +
+        box +
         '<div class="list-ico" style="' + icoBg + '">' + VH.initial(cat ? cat.name : title) + '</div>' +
         '<div class="list-main">' +
         '<div class="list-t">' + U.esc(title) + ' ' + VH.typeBadge(t) + '</div>' +

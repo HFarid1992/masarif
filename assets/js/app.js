@@ -218,6 +218,7 @@
       st.settingsSec = '';
       st.editingId = null;
       if (st.txFilter) st.txFilter = { type: 'all', src: 'all', srcType: 'all', q: '' };
+      st.selTxns = {};
       st.catsKind = 'expense';
       st.catsMain = null;
       st.reportsTab = '';

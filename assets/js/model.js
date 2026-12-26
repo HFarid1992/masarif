@@ -659,10 +659,11 @@
       M.op({ op: 'txn_update', id: id, patch: patch, kind: 'txn', action: 'عدّل', summary: M.txnSummary(t) });
       return t;
     },
-    removeTxn: function (id) {
+    removeTxn: function (id, opts) {
       if (!M.can('delete_txn')) return M.denied('مش مسموح لك تحذف حركة.');
+      opts = opts || {};
       var t = M.txn(id);
-      if (!t) return;
+      if (!t) return null;
       if (t.type === 'collect' && t.refTxnId) {
         var ref = M.txn(t.refTxnId);
         if (ref && ref.thirdParty) {
@@ -671,9 +672,32 @@
       }
       var gone = M.txnSummary(t);
       M.db.transactions = M.db.transactions.filter(function (x) { return x.id !== id; });
+      /* في الحذف الجماعي بنحفظ ونسجّل مرة واحدة بعد ما نخلص كل الحركات */
+      if (opts.batch) return gone;
       M.persist();
       M.log('txn', 'حذف', gone);
       M.op({ op: 'txn_delete', id: id, kind: 'txn', action: 'حذف', summary: gone });
+      return gone;
+    },
+
+    /* حذف جماعي بالاختيار — للمالك بس، وبيعدّي على نفس مسار حذف الحركة الواحدة
+       عشان الأرصدة والتحصيلات تتظبط زي الحذف الفردي بالظبط */
+    canBulkDelete: function () { return M.canWipe(); },
+
+    removeTxns: function (ids) {
+      if (!M.canBulkDelete()) { M.denied(M.isMember() ? 'الحذف للمالك بس.' : 'ده للمالك بس.'); return null; }
+      var uniq = [];
+      (ids || []).forEach(function (id) { if (id && uniq.indexOf(id) === -1) uniq.push(id); });
+      var gone = [];
+      uniq.forEach(function (id) {
+        var g = M.removeTxn(id, { batch: true });
+        if (g) gone.push(g);
+      });
+      if (!gone.length) return { count: 0, summary: '' };
+      M.persist();
+      M.log('txn', 'حذف', gone.length + ' حركة (بالاختيار)');
+      M.op({ op: 'txn_bulk_delete', ids: uniq, kind: 'txn', action: 'حذف', summary: gone.length + ' حركة (بالاختيار)' });
+      return { count: gone.length, summary: gone.length + ' حركة' };
     },
     collect: function (refTxnId, amount, accountId, date) {
       if (!M.can('add_txn') || !M.can('edit_txn')) return M.denied('التحصيل محتاج صلاحية إضافة وتعديل حركة.');

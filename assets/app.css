@@ -748,3 +748,11 @@ html[data-theme="light"] .brand-mark img.ico-dark{display:none}
 .exp-sec{margin:0;min-width:0}
 .exp-sec .sw-lbl{font-size:12.5px;line-height:1.5}
 @media (max-width:520px){.exp-secs{grid-template-columns:1fr}}
+
+/* ---------- تحديد الحركات للمسح الجماعي (للمالك) ---------- */
+.selbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line-2);background:var(--surface-2);border-radius:14px 14px 0 0}
+.sel-all{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;cursor:pointer;user-select:none;color:var(--ink)}
+.sel-box{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;padding:2px;cursor:pointer}
+.sel-box input,.sel-all input{width:18px;height:18px;margin:0;accent-color:var(--brand);cursor:pointer}
+.list-row.is-sel{background:var(--brand-soft)}
+@media (max-width:520px){.selbar{padding:10px 14px;gap:8px}.selbar .btn-sm{margin-inline-start:auto}}

@@ -604,6 +604,24 @@
   }
 
   /* ============================ صفحة الحركات ============================ */
+  /* شريط التحديد: تحديد الكل + عدد المختار + زرار المسح (بيظهر لما فيه اختيار) */
+  function selBar(n, total) {
+    return '<div class="selbar">' +
+      '<label class="sel-all"><input type="checkbox" id="f-selall"' + (n && n === total ? ' checked' : '') + '><span class="sel-tick"></span><span>تحديد الكل</span></label>' +
+      '<span class="muted small" data-selcount>' + (n ? n + ' مختارة' : 'مفيش اختيار') + '</span>' +
+      '<span style="flex:1"></span>' +
+      '<button class="btn btn-sm btn-danger" data-bulk-del' + (n ? '' : ' style="display:none"') + '>' + U.icon('trash', 14) + ' امسح المختار</button>' +
+      '</div>';
+  }
+
+  /* جمع الحركات في الجملة: ١ حركة واحدة، ٢ حركتين، ٣-١٠ حركات، وأكثر من كده حركة */
+  function txnWord(n) {
+    if (n === 1) return 'حركة واحدة';
+    if (n === 2) return 'حركتين';
+    if (n <= 10) return n + ' حركات';
+    return n + ' حركة';
+  }
+
   Views.transactions = {
     title: 'الحركات',
     icon: 'list',
@@ -632,6 +650,16 @@
         if (t.type === 'expense') exp += M.personalAmount(t);
         if (t.type === 'income') inc += U.num(t.amount);
       });
+
+      /* التحديد للمالك بس — العضو مش بيشوف المربعات ولا الزراير خالص */
+      var canSel = M.canBulkDelete();
+      if (!M.state.selTxns) M.state.selTxns = {};
+      var sel = M.state.selTxns;
+      var visible = {};
+      list.forEach(function (t) { visible[t.id] = 1; });
+      Object.keys(sel).forEach(function (id) { if (!visible[id]) delete sel[id]; });
+      if (!canSel) Object.keys(sel).forEach(function (id) { delete sel[id]; });
+      var selCount = Object.keys(sel).length;
 
       var chips = [['all', 'الكل'], ['expense', 'مصروف'], ['income', 'دخل'], ['loan', 'سلف'], ['transfer', 'تحويل'], ['cardpay', 'سداد كارت'], ['collect', 'تحصيل']]
         .filter(function (c) {
@@ -683,28 +711,88 @@
         (VH.can('tx_income') && VH.can('tx_expense') ? '<span>الصافي: <b>' + U.money(inc - exp) + '</b></span>' : '') +
         '</div>' +
         '</div></div>' +
-        '<div class="card"><div class="list">' +
-        (list.length ? list.map(function (t) { return VH.txnRow(t); }).join('')
+        '<div class="card">' +
+        (canSel && list.length ? selBar(selCount, list.length) : '') +
+        '<div class="list">' +
+        (list.length ? list.map(function (t) { return VH.txnRow(t, canSel ? { selectable: true, selected: !!sel[t.id] } : null); }).join('')
           : VH.empty({ icon: 'receipt', title: 'مفيش حركات مطابقة', text: VH.can('add_txn') ? 'جرّب تغيّر الفلتر أو أضف حركة جديدة.' : 'جرّب تغيّر الفلتر.', action: VH.can('add_txn') ? '<button class="btn btn-primary btn-sm" data-goto="add">＋ إضافة حركة</button>' : '' })) +
         '</div></div>';
     },
 
     mount: function (root) {
       var f = M.state.txFilter;
+      if (!M.state.selTxns) M.state.selTxns = {};
+      var sel = M.state.selTxns;
+
+      function syncSel() {
+        var n = Object.keys(sel).length;
+        var cnt = root.querySelector('[data-selcount]');
+        if (cnt) cnt.textContent = n ? n + ' مختارة' : 'مفيش اختيار';
+        var del = root.querySelector('[data-bulk-del]');
+        if (del) del.style.display = n ? '' : 'none';
+        var all = root.querySelector('#f-selall');
+        if (all) {
+          var boxes = root.querySelectorAll('[data-sel]');
+          var on = 0;
+          boxes.forEach(function (b) { if (b.checked) on++; });
+          all.checked = boxes.length > 0 && on === boxes.length;
+          all.indeterminate = on > 0 && on < boxes.length;
+        }
+      }
+
+      U.on(root, 'change', '[data-sel]', function (e, el) {
+        var id = el.getAttribute('data-sel');
+        if (el.checked) sel[id] = 1; else delete sel[id];
+        var row = el.closest('.list-row');
+        if (row) row.classList.toggle('is-sel', el.checked);
+        syncSel();
+      });
+
+      U.on(root, 'change', '#f-selall', function (e, el) {
+        var on = !!el.checked;
+        root.querySelectorAll('[data-sel]').forEach(function (b) {
+          b.checked = on;
+          var id = b.getAttribute('data-sel');
+          if (on) sel[id] = 1; else delete sel[id];
+          var row = b.closest('.list-row');
+          if (row) row.classList.toggle('is-sel', on);
+        });
+        syncSel();
+      });
+
+      U.on(root, 'click', '[data-bulk-del]', function () {
+        var ids = Object.keys(sel);
+        if (!ids.length) return;
+        var n = ids.length;
+        U.confirm({
+          title: 'مسح المختار', danger: true, okText: 'امسح', cancelText: 'إلغاء',
+          message: 'هتمسح ' + txnWord(n) + ' من اللي اخترته. الأرصدة هتتعدل لوحدها، ومش هينفع ترجع في الخطوة دي.'
+        }).then(function (ok) {
+          if (!ok) return;
+          var r = M.removeTxns(ids);
+          if (!r) return;
+          M.state.selTxns = {};
+          U.toast('اتمسح ' + txnWord(r.count), 'ok');
+          App.render();
+        });
+      });
+
       U.on(root, 'click', '[data-ftype]', function (e, el) {
         f.type = el.getAttribute('data-ftype');
+        M.state.selTxns = {};
         App.render();
       });
       var srcType = root.querySelector('#f-src-type');
       if (srcType) srcType.onchange = function () {
         f.srcType = srcType.value;
         f.src = 'all';
+        M.state.selTxns = {};
         App.render();
       };
       var src = root.querySelector('#f-src');
-      if (src) src.onchange = function () { f.src = src.value; App.render(); };
+      if (src) src.onchange = function () { f.src = src.value; M.state.selTxns = {}; App.render(); };
       var allm = root.querySelector('#f-allmonths');
-      if (allm) allm.onchange = function () { f.allMonths = allm.checked; App.render(); };
+      if (allm) allm.onchange = function () { f.allMonths = allm.checked; M.state.selTxns = {}; App.render(); };
       var q = root.querySelector('#f-q');
       if (q) {
         var t;
@@ -712,6 +800,7 @@
           clearTimeout(t);
           t = setTimeout(function () {
             f.q = q.value;
+            M.state.selTxns = {};
             App.render();
             var nq = document.querySelector('#f-q');
             if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
