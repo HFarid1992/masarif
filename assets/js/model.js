@@ -474,6 +474,36 @@
       M.persist();
       return true;
     },
+    /* ترتيب الأطراف من قايمة ids (بعد سحب حي في الشاشة) */
+    setPartyOrder: function (ids) {
+      if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
+      if (!ids || !ids.length) return false;
+      var map = {};
+      (M.db.parties || []).forEach(function (p) { map[p.id] = p; map[p.name] = p; });
+      var list = ids.map(function (id) { return map[id]; }).filter(Boolean);
+      var changed = false;
+      list.forEach(function (p, i) { if (Number(p.order) !== i) { p.order = i; changed = true; } });
+      if (!changed) return false;
+      M.log('setup', 'رتّب', 'ترتيب الأطراف');
+      M.persist();
+      return true;
+    },
+    /* ترتيب بنود طرف من قايمة ids */
+    setPartyItemOrder: function (partyName, ids) {
+      if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
+      var p = M.partyByName(partyName);
+      if (!p || !p.items || !ids || !ids.length) return false;
+      var map = {};
+      p.items.forEach(function (it) { map[it.id] = it; });
+      var list = ids.map(function (id) { return map[id]; }).filter(Boolean);
+      p.items.forEach(function (it) { if (list.indexOf(it) < 0) list.push(it); });
+      var changed = false;
+      list.forEach(function (it, i) { if (Number(it.order) !== i) { it.order = i; changed = true; } });
+      if (!changed) return false;
+      p.items = list;
+      M.savePartyItems(p, 'رتّب بنود طرف', p.name);
+      return true;
+    },
     /* ترتيب بنود طرف واحد بالسحب */
     movePartyItemTo: function (partyName, itemId, targetId, after) {
       if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');

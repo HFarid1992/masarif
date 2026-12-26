@@ -69,7 +69,7 @@
         if (!drag || e.pointerId !== drag.pid) return;
         if (!drag.moved) {
           var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-          if ((dx * dx + dy * dy) < 144) return;         /* أقل من 12px = كليك، مش سحب */
+          if ((dx * dx + dy * dy) < 36) return;         /* أقل من 6px = كليك، مش سحب */
           drag.moved = true;
         }
         try { e.preventDefault(); } catch (err) {}
@@ -257,7 +257,7 @@
         if (!cdrag || e.pointerId !== cdrag.pid) return;
         if (!cdrag.moved) {
           var dx = e.clientX - cdrag.x, dy = e.clientY - cdrag.y;
-          if ((dx * dx + dy * dy) < 144) return;        /* أقل من 12px = كليك، مش سحب */
+          if ((dx * dx + dy * dy) < 36) return;        /* أقل من 6px = كليك، مش سحب */
           cdrag.moved = true;
         }
         try { e.preventDefault(); } catch (err) {}
