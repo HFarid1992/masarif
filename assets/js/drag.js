@@ -10,13 +10,14 @@
     var key = '__drag_' + (opts.key || 'default');
     if (root[key]) return;            /* مفيش تسجيل مرتين على نفس الشاشة */
     root[key] = 1;
-    var st = null, moved = false, x0 = 0, y0 = 0;
+    var st = null, moved = false, x0 = 0, y0 = 0, hintEl = null;
 
     function items(group) {
       return Array.prototype.slice.call(root.querySelectorAll('[data-drag-list="' + group + '"]'));
     }
     function idOf(el) { return el ? (el.getAttribute('data-drag-item') || '') : ''; }
     function clearMarks() {
+      hintEl = null;
       Array.prototype.forEach.call(root.querySelectorAll('.dragging'), function (x) { x.classList.remove('dragging'); });
       Array.prototype.forEach.call(root.querySelectorAll('.drop-hint'), function (x) { x.classList.remove('drop-hint'); });
     }
@@ -76,10 +77,14 @@
           i = list.indexOf(st.el);
         }
       }
-      Array.prototype.forEach.call(root.querySelectorAll('.drop-hint'), function (x) { x.classList.remove('drop-hint'); });
       var under = document.elementFromPoint(e.clientX, e.clientY);
       var over = under && under.closest ? under.closest('[data-drag-list="' + st.group + '"]') : null;
-      if (over && over !== st.el) over.classList.add('drop-hint');
+      if (over === st.el) over = null;
+      if (over !== hintEl) {
+        if (hintEl) hintEl.classList.remove('drop-hint');
+        if (over) over.classList.add('drop-hint');
+        hintEl = over;
+      }
     });
 
     function end() {
