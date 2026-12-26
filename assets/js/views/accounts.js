@@ -53,38 +53,27 @@
     },
 
     mount: function (root) {
-      /* ترتيب الحسابات بالسحب: ضغط مطوّل بسيط (160ms) قبل ما السحب يتفعّل،
-         وأي حركة أكبر من 10px قبل كده = سكرول عادي مش سحب */
-      var drag = null, holdTimer = null;
+      /* ترتيب الحسابات بالسحب — نسخة حرفية من سحب «مصادر الدخل» اللي شغال:
+         مفيش انتظار ولا ضغط مطوّل، السحب بيبدأ بعد 12px حركة، والكليك العادي بيفضل كليك */
+      var drag = null;
       function clearHints() { root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); }); }
-      function resetDrag() {
-        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-        if (drag && drag.el) drag.el.classList.remove('dragging');
-        clearHints();
-        drag = null;
-      }
+      function clearDragging() { root.querySelectorAll('.dragging').forEach(function (x) { x.classList.remove('dragging'); }); }
       root.addEventListener('pointerdown', function (e) {
         if (!VH.can('edit_accounts')) return;
         var t = e.target.closest ? e.target.closest('[data-acc-row]') : null;
         if (!t) return;
         if (e.target.closest('[data-edit-acc],[data-del-acc],[data-opening]')) return;
-        drag = { id: t.getAttribute('data-acc-row'), el: t, x: e.clientX, y: e.clientY, armed: false, pid: e.pointerId };
-        if (holdTimer) clearTimeout(holdTimer);
-        holdTimer = setTimeout(function () {
-          if (!drag) return;
-          drag.armed = true;
-          drag.el.classList.add('dragging');
-          if (navigator.vibrate) { try { navigator.vibrate(8); } catch (err) {} }
-        }, 160);
+        drag = { id: t.getAttribute('data-acc-row'), el: t, x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId };
       });
       root.addEventListener('pointermove', function (e) {
         if (!drag || e.pointerId !== drag.pid) return;
-        var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-        if (!drag.armed) {
-          if ((dx * dx + dy * dy) > 100) resetDrag();   /* حركة قبل الضغط المطوّل = سكرول */
-          return;
+        if (!drag.moved) {
+          var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+          if ((dx * dx + dy * dy) < 144) return;         /* أقل من 12px = كليك، مش سحب */
+          drag.moved = true;
         }
         try { e.preventDefault(); } catch (err) {}
+        drag.el.classList.add('dragging');
         var under = document.elementFromPoint(e.clientX, e.clientY);
         var over = under && under.closest ? under.closest('[data-acc-row]') : null;
         clearHints();
@@ -92,14 +81,15 @@
       });
       function endDrag(e) {
         if (!drag) return;
-        var d = drag;
-        if (!d.armed) { resetDrag(); return; }
+        var d = drag; drag = null;
+        clearHints(); clearDragging();
+        if (!d.moved) return;                            /* كليك عادي — مش سحب */
         var under = document.elementFromPoint(e.clientX, e.clientY);
         var over = under && under.closest ? under.closest('[data-acc-row]') : null;
-        var targetId = over ? over.getAttribute('data-acc-row') : null;
-        resetDrag();
-        if (!targetId || targetId === d.id) return;
-        var tr = root.querySelector('[data-acc-row="' + targetId + '"]').getBoundingClientRect();
+        if (!over) return;
+        var targetId = over.getAttribute('data-acc-row');
+        if (targetId === d.id) return;
+        var tr = over.getBoundingClientRect();
         var sr = d.el.getBoundingClientRect();
         var sameRow = Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height);
         var after = sameRow ? (e.clientX < (tr.left + tr.width / 2)) : (e.clientY > (tr.top + tr.height / 2));
@@ -109,7 +99,7 @@
         }
       }
       root.addEventListener('pointerup', endDrag);
-      root.addEventListener('pointercancel', resetDrag);
+      root.addEventListener('pointercancel', function () { drag = null; clearHints(); clearDragging(); });
 
       U.on(root, 'click', '[data-add-acc]', function () { accountModal(null); });
       U.on(root, 'click', '[data-edit-acc]', function (e, el) { accountModal(M.account(el.getAttribute('data-edit-acc'))); });
@@ -201,13 +191,13 @@
         '</div>';
 
       html += '<div class="card"><div class="card-head"><div><h3>كريدت كارد بتاعتك</h3><div class="hint">الأرصدة بتتحدث من حركات الكارت والسداد</div></div>' +
-        (ro ? '' : '<button class="btn btn-sm btn-primary" data-add-card>＋ كريدت كارد جديد</button>') + '</div><div class="card-pad"><div class="grid g-2">';
+        (ro ? '' : '<button class="btn btn-sm btn-primary" data-add-card>＋ كريدت كارد جديد</button>') + '</div><div class="card-pad"><div class="grid g-cards">';
 
       if (!M.db.cards.length) {
         html += VH.empty({ icon: 'card', title: 'مفيش كروت', text: ro ? 'مفيش كروت مسجلة.' : 'ضيف كريدت كارد عشان تتابع الحد والمتاح ومواعيد السداد.', action: ro ? '' : '<button class="btn btn-primary btn-sm" data-add-card>＋ كريدت كارد جديد</button>' });
       }
 
-      M.db.cards.forEach(function (c) {
+      M.cardsOrdered().forEach(function (c) {
         var u = M.cardUsed(c.id), avail = M.cardAvailable(c.id);
         var p = U.pct(u, c.limit || 1);
         var stDay = U.nextDayOfMonth(c.statementDay), dueDay = U.nextDayOfMonth(c.dueDay);
@@ -217,7 +207,7 @@
         var insts = c.installments || [];
         var instMonthly = M.cardInstallmentsMonthly(c.id);
 
-        html += '<div class="tile">' +
+        html += '<div class="tile" data-card-row="' + c.id + '">' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
           '<span class="kind-ico card" style="background:' + (c.color || '#5b45a8') + '1a;color:' + (c.color || '#5b45a8') + '">' + U.icon('card', 18) + '</span>' +
           '<div><div class="tile-name">' + U.esc(c.name) + '</div><div class="tile-sub">' + U.esc(c.bank || '') + '</div></div></div>' +
@@ -250,6 +240,54 @@
     },
 
     mount: function (root) {
+      /* ترتيب الكروت بالسحب — نسخة حرفية من سحب «مصادر الدخل» اللي شغال:
+         مفيش انتظار ولا ضغط مطوّل، السحب بيبدأ بعد 12px حركة، والكليك العادي بيفضل كليك */
+      var cdrag = null;
+      function cClearHints() { root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); }); }
+      function cClearDragging() { root.querySelectorAll('.dragging').forEach(function (x) { x.classList.remove('dragging'); }); }
+      root.addEventListener('pointerdown', function (e) {
+        if (!VH.can('edit_cards')) return;
+        var t = e.target.closest ? e.target.closest('[data-card-row]') : null;
+        if (!t) return;
+        if (e.target.closest('button,input,select,textarea,[data-del-inst]')) return;
+        cdrag = { id: t.getAttribute('data-card-row'), el: t, x: e.clientX, y: e.clientY, moved: false, pid: e.pointerId };
+      });
+      root.addEventListener('pointermove', function (e) {
+        if (!cdrag || e.pointerId !== cdrag.pid) return;
+        if (!cdrag.moved) {
+          var dx = e.clientX - cdrag.x, dy = e.clientY - cdrag.y;
+          if ((dx * dx + dy * dy) < 144) return;        /* أقل من 12px = كليك، مش سحب */
+          cdrag.moved = true;
+        }
+        try { e.preventDefault(); } catch (err) {}
+        cdrag.el.classList.add('dragging');
+        var under = document.elementFromPoint(e.clientX, e.clientY);
+        var over = under && under.closest ? under.closest('[data-card-row]') : null;
+        cClearHints();
+        if (over && over.getAttribute('data-card-row') !== cdrag.id) over.classList.add('drop-hint');
+      });
+      function cEndDrag(e) {
+        if (!cdrag) return;
+        var d = cdrag; cdrag = null;
+        cClearHints(); cClearDragging();
+        if (!d.moved) return;                           /* كليك عادي */
+        var under = document.elementFromPoint(e.clientX, e.clientY);
+        var over = under && under.closest ? under.closest('[data-card-row]') : null;
+        if (!over) return;
+        var targetId = over.getAttribute('data-card-row');
+        if (targetId === d.id) return;
+        var tr = over.getBoundingClientRect();
+        var sr = d.el.getBoundingClientRect();
+        var sameRow = Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height);
+        var after = sameRow ? (e.clientX < (tr.left + tr.width / 2)) : (e.clientY > (tr.top + tr.height / 2));
+        if (M.moveCardTo(d.id, targetId, after)) {
+          U.toast('اتغيّر ترتيب الكروت', 'ok');
+          App.render();
+        }
+      }
+      root.addEventListener('pointerup', cEndDrag);
+      root.addEventListener('pointercancel', function () { cdrag = null; cClearHints(); cClearDragging(); });
+
       U.on(root, 'click', '[data-add-card]', function () { cardModal(null); });
       U.on(root, 'click', '[data-edit-card]', function (e, el) { cardModal(M.card(el.getAttribute('data-edit-card'))); });
       U.on(root, 'click', '[data-del-card]', function (e, el) {

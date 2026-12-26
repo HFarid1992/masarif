@@ -255,6 +255,9 @@ input,select,textarea{font-family:inherit}
 .kpis{grid-template-columns:repeat(4,1fr)}
 .g-2{grid-template-columns:1fr 1fr}
 .g-3{grid-template-columns:repeat(3,1fr)}
+.g-cards{grid-template-columns:repeat(3,1fr)}
+@media (max-width:1100px){.g-cards{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:860px){.g-cards{grid-template-columns:1fr}}
 .g-2-1{grid-template-columns:1.55fr 1fr;align-items:start}
 .g-1-2{grid-template-columns:1fr 1.4fr;align-items:start}
 .stack{display:flex;flex-direction:column;gap:16px}
@@ -333,7 +336,9 @@ table.tb tbody tr:hover{background:var(--card-hover)}
 .tile.dragging{opacity:.55;cursor:grabbing}
 .dragging{opacity:.55}
 .drop-hint{outline:2px dashed var(--brand);outline-offset:2px;border-radius:8px}
-[data-party-row],[data-party-item]{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+[data-party-row],[data-party-item],[data-acc-row],[data-card-row]{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+[data-party-row],[data-party-item],[data-acc-row],[data-card-row]{cursor:grab}
+.dragging[data-party-row],.dragging[data-party-item],.dragging[data-acc-row],.dragging[data-card-row]{cursor:grabbing}
 .tile.drop-hint{outline:2px dashed var(--brand);outline-offset:2px}
 .tile[data-acc-row]{cursor:grab}
 .exp{color:var(--money-out)}

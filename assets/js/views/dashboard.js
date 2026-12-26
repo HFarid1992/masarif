@@ -158,7 +158,7 @@
       var side = '';
 
       if (pCards) {
-        var dues = M.db.cards.map(function (c) {
+        var dues = M.cardsOrdered().map(function (c) {
           var due = U.nextDayOfMonth(c.dueDay);
           return { card: c, due: due, days: U.daysBetween(U.todayISO(), due), used: M.cardUsed(c.id), min: M.cardMinPayment(c.id) };
         }).sort(function (a, b) { return a.days - b.days; }).slice(0, 3);

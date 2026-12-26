@@ -420,6 +420,33 @@
         return String(a.name || '').localeCompare(String(b.name || ''), 'ar');
       });
     },
+    /* ترتيب الكروت بالسحب */
+    cardsOrdered: function () {
+      return (M.db.cards || []).slice().sort(function (a, b) {
+        var ao = Number(a.order), bo = Number(b.order);
+        if (!isFinite(ao)) ao = 1e9;
+        if (!isFinite(bo)) bo = 1e9;
+        if (ao !== bo) return ao - bo;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'ar');
+      });
+    },
+    moveCardTo: function (id, targetId, after) {
+      if (!M.can('edit_cards')) return M.denied('مش مسموح لك تعدّل الكروت.');
+      if (!id || id === targetId) return false;
+      var list = M.cardsOrdered();
+      var from = -1;
+      list.forEach(function (c, i) { if (c.id === id) from = i; });
+      if (from < 0) return false;
+      var moved = list.splice(from, 1)[0];
+      var at = -1;
+      list.forEach(function (c, i) { if (c.id === targetId) at = i; });
+      if (at < 0) return false;
+      list.splice(after ? at + 1 : at, 0, moved);
+      list.forEach(function (c, i) { c.order = i; });
+      M.log('setup', 'رتّب', 'ترتيب الكروت');
+      M.persist();
+      return true;
+    },
     /* ترتيب الأطراف بالسحب */
     partiesOrdered: function () {
       return (M.db.parties || []).slice().sort(function (a, b) {
@@ -1457,6 +1484,7 @@
       if (out.txns) sortTxns();
       /* الترتيب: order الصريح في الملف الأول، والباقي ياخد ترتيبه في الملف */
       M.db.accounts.forEach(function (a, i) { if (!isFinite(Number(a.order))) a.order = i; });
+      (M.db.cards || []).forEach(function (c, i) { if (!isFinite(Number(c.order))) c.order = i; });
       var fileParties = obj.parties || [];
       (M.db.parties || []).forEach(function (pp) {
         var src = null;
@@ -1666,6 +1694,8 @@
     });
     /* الترحيل: أي لون متخزن على بند بيتشال — البند بيلبس لون رئيسيه */
     db.categories.forEach(function (c) { if (c.parentId) delete c.color; });
+    /* الكروت: ترتيب محفوظ زي الحسابات */
+    (db.cards || []).forEach(function (c, i) { if (!isFinite(Number(c.order))) c.order = i; });
     /* الأطراف: كل طرف ليه بنود، والحركات القديمة بتبقى «بدون بند» */
     db.parties.forEach(function (p, pi) {
       if (!isFinite(Number(p.order))) p.order = pi;
