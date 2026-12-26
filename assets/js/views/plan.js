@@ -833,9 +833,7 @@
         '<div class="setting-row"><div><div class="s-t">تصدير نسخة</div><div class="s-s">بتنزّل ملف فيه كل حاجة: حساباتك وكروتك وأطرافك وتصنيفاتك وحركاتك وميزانياتك — تقدر تحميه بباسورد.</div></div>' +
         '<button class="btn btn-sm" data-export>' + U.icon('download', 15) + ' تصدير</button></div>' +
         '<div class="setting-row"><div><div class="s-t">استعادة إعداد كامل</div><div class="s-s">بترجّع حساباتك وكروتك وأصنافك وأطرافك من ملف — بتضيف اللي ناقص بس، والموجود ما يتكررش.</div></div>' +
-        '<div class="row" style="gap:6px">' +
-        '<label class="btn btn-sm btn-primary" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="setup-file" accept=".json,application/json,text/plain,*/*" hidden></label>' +
-        '<button class="btn btn-sm btn-ghost" type="button" data-setup-paste>الصق الكود</button></div></div>' +
+        '<label class="btn btn-sm btn-primary" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="setup-file" accept=".json,application/json,text/plain,*/*" hidden></label></div>' +
         '<div class="setting-row"><div><div class="s-t">مسح البيانات</div><div class="s-s">بتمسح اللي تختاره (حركات، أرصدة، كروت، أطراف، أصناف، سجل). مفيش رجوع — صدّر نسخة الأول.</div></div>' +
         (M.canWipe() ? '<button class="btn btn-sm btn-danger" data-empty>امسح…</button>' : '<span class="small muted">للمالك بس</span>') + '</div>' +
         (backup
