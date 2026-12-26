@@ -576,7 +576,7 @@
       if (amount <= 0) { U.toast('اكتب المبلغ المحصّل', 'err'); return; }
       var acc = (d.pay || '').split(':')[1];
       M.collect(d.collectRef, amount, acc, date);
-      afterSave('تم تسجيل التحصيل');
+      afterSave('تم تسجيل التحصيل', { type: 'collect', date: date }, d);
       return;
     }
 
@@ -588,16 +588,55 @@
       if (old && old.thirdParty && t.thirdParty) t.thirdParty.collected = U.num(old.thirdParty.collected);
       M.updateTxn(M.state.editingId, t);
       M.state.editingId = null;
-      afterSave('تم حفظ التعديل');
+      afterSave('تم حفظ التعديل', t, d);
     } else {
       M.addTxn(t);
-      afterSave('تم تسجيل ' + VH.TYPE_LABEL[t.type] + ' — ' + U.money(t.amount));
+      afterSave('تم تسجيل ' + VH.TYPE_LABEL[t.type] + ' — ' + U.money(t.amount), t, d);
     }
     M.state.month = U.monthOf(date);
   }
 
-  function afterSave(msg) {
-    M.state.draft = blankDraft();
+  /* بعد الحفظ: المبالغ والكمية والوصف بس هما اللي بيتفضّوا.
+     كل اختيار ليه معنى بيفضل زي ما هو — النوع والتاريخ والصنف (والبند) والحساب/الكارت/الطرف/المستحق. */
+  function nextDraftAfterSave(d, t) {
+    var next = blankDraft();
+    if (d) {
+      if (d.type) next.type = d.type;
+      if (d.date) next.date = d.date;
+      next.third = !!d.third;
+      if (d.thirdName && d.thirdName !== '__new') next.thirdName = d.thirdName;
+      if (d.pay) next.pay = d.pay;
+      if (d.from) next.from = d.from;
+      if (d.to) next.to = d.to;
+      if (d.collectRef) next.collectRef = d.collectRef;
+      if (d.catId && d.catId !== '__new') next.catId = d.catId;
+      if (d.partyItem) next.partyItem = d.partyItem;
+    }
+    if (t) {
+      if (t.type) next.type = t.type;
+      if (t.date) next.date = t.date;
+      if (t.categoryId) next.catId = t.categoryId;          /* لو كان صنف جديد، بناخد الـ id اللي اتعمل */
+      if (t.thirdParty) { next.third = true; next.thirdName = t.thirdParty.name; }
+      if (t.partyItem) next.partyItem = t.partyItem;         /* بند الطرف لو اتعمل جديد */
+    }
+    /* أي اختيار بقى مش موجود بنشيله بدل ما نفضل معلّقين عليه */
+    if (next.catId && !M.category(next.catId)) next.catId = '';
+    if (next.from && !M.account(next.from)) next.from = '';
+    if (next.to && !(M.account(next.to) || M.card(next.to))) next.to = '';
+    if (next.pay) {
+      var pp = String(next.pay).split(':');
+      if (!pp[1] || (pp[0] === 'acc' ? !M.account(pp[1]) : !M.card(pp[1]))) next.pay = '';
+    }
+    if (next.collectRef && !M.txn(next.collectRef)) next.collectRef = '';
+    if (next.partyItem) {
+      var names = M.partyItems(next.thirdName).map(function (x) { return x.name; });
+      if (names.indexOf(next.partyItem) === -1) next.partyItem = '';
+    }
+    return next;
+  }
+
+  function afterSave(msg, t, d) {
+    M.state.draft = nextDraftAfterSave(d, t);
     M.state.editingId = null;
     U.toast(msg, 'ok');
     App.render();
