@@ -1013,16 +1013,6 @@
       M.op({ op: 'account_add', account: a, kind: 'setup', action: 'أضاف حساب', summary: sum });
       return a;
     },
-    /* فئات العدّاد بتتحفظ مع الحساب نفسه (كام 200 وكام 100…) */
-    setAccountDenoms: function (accId, denoms) {
-      var a = M.account(accId);
-      if (!a) return false;
-      if (!M.canWrite()) return false;
-      a.denoms = denoms || {};
-      M.persist();
-      M.op({ op: 'account_update', id: accId, patch: { denoms: a.denoms }, kind: 'setup', action: 'عدّل حساب', summary: a.name });
-      return true;
-    },
     updateAccount: function (id, patch) {
       if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
       var a = M.account(id); if (!a) return;

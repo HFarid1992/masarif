@@ -407,9 +407,6 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
 .denom-total{margin-top:10px;background:var(--brand-soft)}
 .denom-total .val{font-size:21px}
 .denom-note{font-size:11px;color:var(--ink-3);line-height:1.7;margin-top:8px}
-/* الإجمالي جنب الرصيد الحالي تحت العدّاد */
-.denom-vs{font-size:12px;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-variant-numeric:tabular-nums}
-.denom-vs b{color:var(--ink);font-weight:700}
 /* ملخّص الجرد */
 .count-sum{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .count-sum .kv{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}

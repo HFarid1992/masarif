@@ -30,14 +30,13 @@
       '</button>';
   }
 
-  /* كتلة العدّاد نفسها — initial = الأرقام المحفوظة مع الحساب */
-  function html(initial) {
+  /* كتلة العدّاد نفسها */
+  function html() {
     seq += 1;
     var rows = DENOMS.map(function (d) {
-      var v = initial && initial[String(d.v)] ? initial[String(d.v)] : '';
       return '<div class="denom-row">' +
         '<span class="denom-face">' + d.face + '<i>ج.م</i></span>' +
-        '<input class="input denom-qty" type="number" inputmode="numeric" min="0" step="1" value="' + (v || '') + '" ' +
+        '<input class="input denom-qty" type="number" inputmode="numeric" min="0" step="1" ' +
           'data-denom="' + d.v + '" aria-label="عدد فئة ' + d.face + '">' +
         '<span class="denom-line" data-denom-line>—</span>' +
         '</div>';
@@ -83,22 +82,8 @@
       total = Math.round(total * 100) / 100;
       var out = panel.querySelector('[data-denom-total]');
       if (out) out.innerHTML = U.money(total);
-      if (typeof opts.onTotals === 'function') opts.onTotals(total);
       return total;
     }
-
-    /* الأرقام اللي في الخانات دلوقتي — بتتحفظ مع الحساب */
-    function counts() {
-      var out = {};
-      qtys.forEach(function (el) {
-        var n = amountOf(el);
-        if (n > 0) out[el.getAttribute('data-denom')] = n;
-      });
-      return out;
-    }
-    var push = U.debounce(function () {
-      if (typeof opts.onChange === 'function') opts.onChange(counts());
-    }, 400);
 
     function open(on) {
       panel.hidden = !on;
@@ -114,16 +99,12 @@
 
     toggle.onclick = function () { open(panel.hidden); };
 
-    /* أول ما الشاشة تفتح: الإجمالي يتحسب من الأرقام المحفوظة على طول */
-    recalc();
-
     qtys.forEach(function (el) {
       el.addEventListener('input', function () {
         /* أرقام ونقطة بس — مفيش سالب يدخل العدّاد */
         var clean = String(el.value || '').replace(/[^\d.]/g, '');
         if (clean !== el.value) el.value = clean;
         recalc();
-        push();
       });
       el.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter') return;
@@ -137,8 +118,6 @@
     panel.querySelector('[data-denom-reset]').onclick = function () {
       qtys.forEach(function (el) { el.value = ''; });
       recalc();
-      /* «امسح» بيمسح المحفوظ كمان */
-      if (typeof opts.onChange === 'function') opts.onChange({});
       try { qtys[0].focus(); } catch (e) {}
     };
 
