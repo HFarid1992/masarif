@@ -510,7 +510,7 @@
         type: t.type, date: t.date,
         qty: t.qty || 1, price: t.unitPrice != null ? t.unitPrice : '', amount: t.amount,
         note: t.note || '',
-        catId: t.categoryId || '', newCat: '',
+        catId: t.categoryId || '', newCat: '', historical: !!t.historical,
         pay: t.payKind === 'card' ? 'card:' + t.cardId : (t.accountId ? 'acc:' + t.accountId : ''),
         third: !!(t.thirdParty && U.num(t.thirdParty.owed) > 0),
         thirdName: t.thirdParty ? t.thirdParty.name : '',

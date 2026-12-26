@@ -116,7 +116,9 @@
     }).join('') + '</div>';
 
     h += '<div class="form-grid">';
-    h += '<div class="field"><label for="f-date">التاريخ</label><input id="f-date" class="input" type="date" value="' + U.esc(d.date || U.todayISO()) + '"><div class="hint">متسجل لوحده بتاريخ النهاردة</div></div>';
+    h += '<div class="field"><label for="f-date">التاريخ</label><input id="f-date" class="input" type="date" value="' + U.esc(d.date || U.todayISO()) + '"><div class="hint">متسجل لوحده بتاريخ النهاردة</div>' +
+      '<label class="switch" style="margin-top:8px;white-space:nowrap"><input type="checkbox" id="f-hist"' + (d.historical ? ' checked' : '') + '><span class="track"></span><span class="sw-lbl">سجل قديم — مش بيأثر على الأرصدة</span></label>' +
+      '<div class="hint">للحركات اللي فاتت قبل ما تبدأ: بتظهر في التقارير والشهور، بس الأرصدة الحالية مابتتغيرش.</div></div>';
 
     if (d.type === 'expense' || d.type === 'income') {
       var noCats = !M.categories(d.type).length;
@@ -295,6 +297,7 @@
         if (g('#f-collect') !== undefined) d.collectRef = g('#f-collect');
         if (g('#f-loan-item') !== undefined) d.partyItem = g('#f-loan-item');
         if (g('#f-new-loan-item') !== undefined) d.newLoanItem = g('#f-new-loan-item');
+        if (form.querySelector('#f-hist')) d.historical = !!form.querySelector('#f-hist').checked;
       }
 
       function payNote() {
@@ -586,6 +589,7 @@
     }
 
     if (!t) return;
+    t.historical = !!d.historical;
     if (M.state.editingId) {
       var old = M.txn(M.state.editingId);
       if (t.type !== 'expense' && t.type !== 'loan') t.thirdParty = null;

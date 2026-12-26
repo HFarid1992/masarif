@@ -833,6 +833,8 @@
         '<button class="btn btn-sm" data-export>' + U.icon('download', 15) + ' تصدير</button></div>' +
         '<div class="setting-row"><div><div class="s-t">استيراد نسخة</div><div class="s-s">هيستبدل البيانات الحالية بالملف اللي تختاره.</div></div>' +
         '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="imp-file" accept="application/json,.json" hidden></label></div>' +
+        '<div class="setting-row"><div><div class="s-t">استيراد سجل قديم</div><div class="s-s">حركات الشهور اللي فاتت (مصروفات أو تحصيلات قديمة) — بتتضاف للتقارير والشهور، <b>ومش بتغيّر أرصدتك الحالية</b>.</div></div>' +
+        '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="hist-file" accept="application/json,.json" hidden></label></div>' +
         '<div class="setting-row"><div><div class="s-t">مسح البيانات</div><div class="s-s">اختار هتمسح إيه بالظبط، ولو عايز حدّد فترة للحركات. مفيش رجوع، خد نسخة الأول.</div></div>' +
         (M.canWipe() ? '<button class="btn btn-sm btn-danger" data-empty>امسح…</button>' : '<span class="small muted">للمالك بس</span>') + '</div>' +
         '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">' +
@@ -1205,6 +1207,27 @@
             };
           }
         });
+      };
+
+      var hist = root.querySelector('#hist-file');
+      if (hist) hist.onchange = function () {
+        var f = hist.files[0];
+        if (!f) return;
+        var fr = new FileReader();
+        fr.onload = function () {
+          var obj;
+          try { obj = JSON.parse(fr.result); } catch (e) { U.toast('الملف مش صالح: مش JSON', 'err'); return; }
+          var run = function (data) {
+            var r = M.importHistory(data);
+            hist.value = '';
+            if (r.error) { U.toast(r.error, 'err'); return; }
+            U.toast('اتضاف ' + r.added + ' حركة للسجل القديم' + (r.skipped ? ' · اتخطى ' + r.skipped : ''), 'ok');
+            App.render();
+          };
+          if (!Backup.isEncrypted(obj)) { run(obj); return; }
+          U.toast('ملف السجل لازم يكون من غير باسورد.', 'err');
+        };
+        fr.readAsText(f);
       };
 
       var imp = root.querySelector('#imp-file');

@@ -500,6 +500,7 @@
       if (!a) return 0;
       var b = U.num(a.opening);
       M.db.transactions.forEach(function (t) {
+        if (t.historical) return;   /* سجل قديم: بيظهر في التقارير بس مش بيحرّك الرصيد */
         var amt = U.num(t.amount);
         if (t.type === 'income' && t.accountId === id) b += amt;
         else if (t.type === 'collect' && t.accountId === id) b += amt;
@@ -515,6 +516,7 @@
     cardUsed: function (id) {
       var used = 0;
       M.db.transactions.forEach(function (t) {
+        if (t.historical) return;
         if (t.type === 'expense' && t.payKind === 'card' && t.cardId === id) used += U.num(t.amount);
         else if (t.type === 'cardpay' && t.toCardId === id) used -= U.num(t.amount);
       });
@@ -612,13 +614,14 @@
     },
     /* المتبقي على طرف في حركة واحدة (مصروف مستحق أو سلفة) */
     remainingOf: function (t) {
-      if (!t || !t.thirdParty) return 0;
+      if (!t || !t.thirdParty || t.historical) return 0;
       var owed = t.type === 'loan' ? U.num(t.amount) : U.num(t.thirdParty.owed);
       return Math.max(0, owed - U.num(t.thirdParty.collected));
     },
     receivables: function () {
       var map = {};
       M.db.transactions.forEach(function (t) {
+        if (t.historical) return;   /* التحصيلات القديمة المستوردة مش بتغيّر المستحق الحالي */
         var owed = 0;
         if (t.type === 'loan') owed = U.num(t.amount);
         else if (t.type === 'expense' && t.thirdParty) owed = U.num(t.thirdParty.owed);
@@ -1236,6 +1239,65 @@
       M.persist();
       return a;
     },
+    /* استيراد سجل تاريخي: بيضيف حركات قديمة كـ«سجل» — بتظهر في التقارير والفلترة
+       بالشهر، بس مش بتلمس الأرصدة الحالية ولا المستحق على الأطراف */
+    importHistory: function (obj) {
+      if (M.isMember() || !M.canWrite()) return { added: 0, skipped: 0, error: 'ده للمالك بس.' };
+      if (!obj || !Array.isArray(obj.transactions)) return { added: 0, skipped: 0, error: 'مفيش حركات في الملف' };
+      var byName = {};
+      (M.db.accounts || []).forEach(function (a) { byName['acc:' + normName(a.name)] = a.id; });
+      (M.db.cards || []).forEach(function (c) { byName['card:' + normName(c.name)] = c.id; });
+      var catKey = function (c) { return normName(c.name) + '|' + (c.kind || 'expense'); };
+      var catMap = {};
+      (M.db.categories || []).forEach(function (c) { catMap[catKey(c)] = c.id; });
+      var partyMap = {};
+      (M.db.parties || []).forEach(function (p) { partyMap[normName(p.name)] = p.name; });
+
+      var added = 0, skipped = 0;
+      (obj.categories || []).forEach(function (c) {
+        if (!c || !c.name) return;
+        var k = catKey(c);
+        if (catMap[k]) return;
+        var made = M.addCategory(c.name, c.kind || 'expense', null);
+        if (made) catMap[k] = made.id;
+      });
+
+      obj.transactions.forEach(function (raw) {
+        if (!raw || !raw.type) { skipped++; return; }
+        var id = raw.id || U.uid('txn');
+        if (M.db.transactions.some(function (x) { return x.id === id; })) { skipped++; return; }
+        var t = JSON.parse(JSON.stringify(raw));
+        t.id = id;
+        t.historical = true;
+        t.createdAt = t.createdAt || new Date().toISOString();
+        /* الحساب/الكارت ممكن ييجوا بالاسم — لو مش موجودين بنعملهم برصيد صفر (السجل مش بيحرّكه) */
+        if (t.accountName) {
+          var ak = 'acc:' + normName(t.accountName);
+          if (!byName[ak]) { var madeA = M.addAccount({ name: t.accountName, kind: 'bank', opening: 0 }); if (madeA) byName[ak] = madeA.id; }
+          t.accountId = byName[ak] || t.accountId || null;
+        }
+        if (t.cardName) {
+          var ck = 'card:' + normName(t.cardName);
+          if (!byName[ck]) { var madeC = M.addCard({ name: t.cardName, limit: 0 }); if (madeC) byName[ck] = madeC.id; }
+          t.cardId = byName[ck] || t.cardId || null;
+        }
+        if (t.categoryName) {
+          var kind = (t.type === 'income' ? 'income' : 'expense');
+          var kk = normName(t.categoryName) + '|' + kind;
+          if (!catMap[kk]) { var madeCat = M.addCategory(t.categoryName, kind, null); if (madeCat) catMap[kk] = madeCat.id; }
+          t.categoryId = catMap[kk] || t.categoryId || null;
+        }
+        if (t.thirdParty && t.thirdParty.name && !partyMap[normName(t.thirdParty.name)]) M.addParty(t.thirdParty.name);
+        delete t.accountName; delete t.cardName; delete t.categoryName;
+        M.db.transactions.push(t);
+        added++;
+      });
+      sortTxns();
+      M.persist();
+      M.log('data', 'استورد', 'سجل قديم — ' + added + ' حركة');
+      return { added: added, skipped: skipped };
+    },
+
     importDb: function (obj) { if (M.isMember() || !M.canWrite()) return M.denied('ده للمالك بس.'); var l = (M.db && M.db.log) || []; M.db = normalize(obj); M.db.log = l; M.log('data', 'استورد', 'نسخة احتياطية'); M.persist(); }
   };
 

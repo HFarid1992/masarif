@@ -72,7 +72,8 @@
         box +
         '<div class="list-ico" style="' + icoBg + '">' + VH.initial(cat ? cat.name : title) + '</div>' +
         '<div class="list-main">' +
-        '<div class="list-t">' + U.esc(title) + ' ' + VH.typeBadge(t) + '</div>' +
+        '<div class="list-t">' + U.esc(title) + ' ' + VH.typeBadge(t) +
+          (t.historical ? ' <span class="badge hist" title="سجل قديم — مش بيأثر على الأرصدة">سجل قديم</span>' : '') + '</div>' +
         '<div class="list-s">' + U.esc(sub.join(' · ')) + '</div>' +
         '</div>' +
         '<div style="text-align:left;display:flex;align-items:center;gap:6px">' +

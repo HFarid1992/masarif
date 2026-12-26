@@ -762,3 +762,6 @@ html[data-theme="light"] .brand-mark img.ico-dark{display:none}
   .list-row:has(.sel-box){padding-inline:14px;gap:8px}
   .sel-box input{width:16px;height:16px}
 }
+
+/* ---------- بادج «سجل قديم» ---------- */
+.badge.hist{background:var(--surface-2);color:var(--ink-3);border:1px dashed var(--line);font-weight:600}
