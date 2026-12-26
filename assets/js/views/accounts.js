@@ -36,6 +36,9 @@
         html += '<div class="tile ' + (a.kind === 'cash' ? 'cash' : '') + '" data-acc-row="' + a.id + '"' + (ro ? '' : ' data-drag-item="' + a.id + '" data-drag-list="acc" draggable="true"') + '>' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
           (function () {
+            /* لوجو البنك/المحفظة لو الاسم مطابق — والخزنة الكاش بتفضل بلونها */
+            var lf = (a.kind !== 'cash' && window.Logos) ? Logos.file(a.bank && a.bank !== '—' ? a.bank : '', a.name) : null;
+            if (lf) return Logos.html(lf);
             var bc = a.color || M.brandColor(a.bank || a.name) || '';
             var solid = !a.color && M.brandSolid(a.bank || a.name);
             var icoStyle = !bc ? '' : (solid ? 'background:' + bc + ';color:#fff' : 'background:' + bc + '1a;color:' + bc);
@@ -208,6 +211,8 @@
         html += '<div class="tile" data-card-row="' + c.id + '"' + (ro ? '' : ' data-drag-item="' + c.id + '" data-drag-list="card" draggable="true"') + '>' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
           (function () {
+            var lf = window.Logos ? Logos.file(c.bank || '', c.name) : null;
+            if (lf) return Logos.html(lf);
             var bc = c.color || M.brandColor(c.bank || c.name) || '#5b45a8';
             return '<span class="kind-ico card" style="background:' + bc + '1a;color:' + bc + '">' + U.icon('card', 18) + '</span>';
           })() +
