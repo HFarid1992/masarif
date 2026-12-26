@@ -756,3 +756,9 @@ html[data-theme="light"] .brand-mark img.ico-dark{display:none}
 .sel-box input,.sel-all input{width:18px;height:18px;margin:0;accent-color:var(--brand);cursor:pointer}
 .list-row.is-sel{background:var(--brand-soft)}
 @media (max-width:520px){.selbar{padding:10px 14px;gap:8px}.selbar .btn-sm{margin-inline-start:auto}}
+/* الصف اللي فيه مربع اختيار: نقلّل الفراغات شوية عشان العنوان ميتقصّش بسرعة على الموبايل */
+.list-row:has(.sel-box){gap:9px}
+@media (max-width:520px){
+  .list-row:has(.sel-box){padding-inline:14px;gap:8px}
+  .sel-box input{width:16px;height:16px}
+}
