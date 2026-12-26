@@ -201,7 +201,6 @@
       h += noPay
         ? '<div class="field span2">' + VH.noTargetsBox({ title: 'مفيش حساب تحط فيه التحصيل', sub: 'ضيف خزنة الكاش الأول وبعدها تسجل التحصيل.' }) + '</div>'
         : '<div class="field"><label for="f-pay">يتحط في</label><select id="f-pay" class="select">' + VH.payOptions(d.pay) + '</select></div>';
-      h += '<div class="field span2"><label for="f-date">التاريخ</label><input id="f-date" class="input" type="date" value="' + U.esc(d.date) + '"></div>';
       h += '<div class="field span2"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
     }
 
