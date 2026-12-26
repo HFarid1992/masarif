@@ -86,15 +86,28 @@
       if (!st) return;
       var d = st;
       st = null;
-      clearMarks();
-      if (!moved) { moved = false; return; }
+      var wasMoved = moved;
       moved = false;
-      var ids = items(d.group).map(idOf).filter(Boolean);
-      var ok = false;
-      try { ok = !!(opts.commit && opts.commit(ids, d.group)); } catch (err) { ok = false; }
-      /* بنعيد الرسم دايمًا بعد أي سحب — الشاشة تتبني من الترتيب المحفوظ مرة واحدة */
-      if (opts.render) opts.render();
-      if (ok && window.U && opts.toastText !== false) U.toast(opts.toastText || 'اتغيّر الترتيب', 'ok');
+      /* ١) نشيل علامات السحب الأول (opacity كانت بتخلي المتصفح يعمل طبقة منفصلة للعنصر)
+         ٢) نلغي الـ pointer capture
+         ٣) نستنى فريمين قبل إعادة الرسم — عشان المتصفح يقفل طبقة السحب قبل ما العنصر يتمسح.
+         من غير كده إيدج/كروم أحيانًا بيسيب صورة قديمة من الطبقة على الشاشة جنب الجديدة. */
+      clearMarks();
+      try { if (d.el && d.el.releasePointerCapture) d.el.releasePointerCapture(d.pid); } catch (err) {}
+      if (!wasMoved) return;
+      function commit() {
+        var ids = items(d.group).map(idOf).filter(Boolean);
+        var ok = false;
+        try { ok = !!(opts.commit && opts.commit(ids, d.group)); } catch (err) { ok = false; }
+        /* إعادة رسم واحدة كاملة من الترتيب المحفوظ */
+        if (opts.render) opts.render();
+        if (ok && window.U && opts.toastText !== false) U.toast(opts.toastText || 'اتغيّر الترتيب', 'ok');
+      }
+      if (window.requestAnimationFrame) {
+        requestAnimationFrame(function () { requestAnimationFrame(commit); });
+      } else {
+        commit();
+      }
     }
 
     root.addEventListener('pointerup', end);
