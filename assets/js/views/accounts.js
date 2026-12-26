@@ -113,12 +113,22 @@
         var sumBox = m.querySelector('[data-denom-sum]');
         function paintSum(total) {
           if (!sumBox) return;
+          sumBox.classList.add('denom-sum-v2');
           var bal = acc ? M.accountBalance(acc.id) : U.num(a.opening);
           var diff = Math.round((total - bal) * 100) / 100;
-          var dTxt = !diff ? '0' : (diff < 0 ? 'ناقص ' + U.money(Math.abs(diff), { bare: true }) : 'زايد ' + U.money(diff, { bare: true }));
-          sumBox.innerHTML = '<span>مجموع الفئات <b>' + U.money(total, { bare: true }) + '</b></span>' +
-            '<span class="dot-sep">·</span><span>رصيد الخزنة <b>' + U.money(bal, { bare: true }) + '</b></span>' +
-            '<span class="dot-sep">·</span><span>الفرق <b>' + dTxt + '</b></span>';
+          var dTxt = !diff ? '0' : (diff < 0 ? 'ناقص ' + U.money(Math.abs(diff), { bare: true }) : 'زايد ' + U.money(Math.abs(diff), { bare: true }));
+          var cls = diff < 0 ? ' neg' : (diff > 0 ? ' pos' : '');
+          var strip = !diff
+            ? '<div class="dd-strip ok"><span>مطابق — مفيش فرق</span><span>0 ج.م</span></div>'
+            : '<div class="dd-strip' + (diff > 0 ? ' pos' : '') + '"><span>' +
+              (diff < 0 ? 'مش مسجّل في المصاريف' : 'زيادة في العدّ — مش مسجّلة في المصاريف') +
+              '</span><span>' + U.money(Math.abs(diff), { bare: true }) + ' ج.م</span></div>';
+          sumBox.innerHTML =
+            '<div class="denom-diff">' +
+              '<div class="dd-cell"><div class="dd-l">اللي عدّيته</div><div class="dd-v">' + U.money(total, { bare: true }) + '</div></div>' +
+              '<div class="dd-cell"><div class="dd-l">رصيد الخزنة</div><div class="dd-v">' + U.money(bal, { bare: true }) + '</div></div>' +
+              '<div class="dd-cell dd-diff' + cls + '"><div class="dd-l">الفرق</div><div class="dd-v">' + dTxt + '</div></div>' +
+            '</div>' + strip;
         }
         /* عدّاد الفئات جنب الرصيد الافتتاحي */
         if (window.Denom) Denom.wire(m, {

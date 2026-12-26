@@ -821,6 +821,23 @@ html[data-theme="light"] .brand-mark img.ico-dark{display:none}
 
 /* ---------- سطر مجموع الفئات تحت العدّاد ---------- */
 .denom-sum{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px;font-size:12.5px;color:var(--ink-2);display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:center}
+/* بلوك الفرق: اللي عدّيته · رصيد الخزنة · الفرق + شريط «مش مسجّل» */
+.denom-sum-v2{display:block!important;padding:0!important;border:0!important;background:transparent!important}
+.denom-diff{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.denom-diff .dd-cell{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:9px 8px;text-align:center}
+.denom-diff .dd-l{font-size:11px;color:var(--ink-3);font-weight:600}
+.denom-diff .dd-v{font-size:15px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap}
+.denom-diff .dd-diff.neg{border-color:#e6b8b8;background:#fdf4f4}
+.denom-diff .dd-diff.neg .dd-l{color:#8a4a4a}
+.denom-diff .dd-diff.neg .dd-v{color:var(--expense)}
+.denom-diff .dd-diff.pos{border-color:#b9dcc9;background:#f1faf5}
+.denom-diff .dd-diff.pos .dd-l{color:#2f6b4f}
+.denom-diff .dd-diff.pos .dd-v{color:var(--brand-ink)}
+.dd-strip{margin-top:8px;border-radius:10px;padding:9px 13px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:700;color:#fff;background:var(--expense)}
+.dd-strip.pos{background:var(--brand-ink)}
+.dd-strip.ok{background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.dd-strip span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:520px){.denom-diff{grid-template-columns:1fr 1fr 1fr;gap:6px}.denom-diff .dd-v{font-size:13px}.dd-strip{font-size:12px;padding:8px 10px}}
 .denom-sum b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:800}
 .denom-sum .dot-sep{color:var(--ink-3)}
 .denom-foot .btn{flex:0 0 auto;padding-inline:18px}
