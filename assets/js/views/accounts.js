@@ -69,9 +69,9 @@
           '<div><div class="tile-name">' + U.esc(a.name) + '</div><div class="tile-sub">' + KIND_LABEL[a.kind] + (a.last4 ? ' · ••' + U.esc(a.last4) : '') + '</div></div></div>' +
           (ro ? '<div></div>' : '<div class="row" style="gap:2px"><button class="icon-btn" data-edit-acc="' + a.id + '" title="تعديل">' + U.icon('edit', 16) + '</button>' +
           '<button class="icon-btn" data-del-acc="' + a.id + '" title="حذف">' + U.icon('trash', 16) + '</button></div>') + '</div>' +
+          (a.kind === 'cash' ? cashDiffHtml(a, bal) : '') +
           '<div><div class="tile-bal" style="' + (bal < 0 ? 'color:var(--expense)' : '') + '">' + U.money(bal) + '</div>' +
-          '<div class="tile-sub">رصيد افتتاحي ' + U.money(a.opening) + ' · ' + txns + ' حركة</div>' +
-          (a.kind === 'cash' ? cashDiffHtml(a, bal) : '') + '</div>' +
+          '<div class="tile-sub">رصيد افتتاحي ' + U.money(a.opening) + ' · ' + txns + ' حركة</div></div>' +
           (a.kind === 'cash' && !U.num(a.opening) && !txns && !ro
             ? '<button class="btn btn-sm btn-ghost" data-opening="' + a.id + '" style="align-self:flex-start">' + U.icon('edit', 14) + ' حدد الرصيد الافتتاحي</button>'
             : '') +
@@ -134,8 +134,14 @@
         var getAccColor = VH.colorWire(m, 'acc-colors', a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]);
         /* سطر مجموع الفئات · رصيد الخزنة · الفرق — مفيش أي تطبيق تلقائي على الرصيد */
         var sumBox = m.querySelector('[data-denom-sum]');
+        var denomPanel = m.querySelector('.denom');
+        var lastTotal = 0;
         function paintSum(total) {
           if (!sumBox) return;
+          lastTotal = total;
+          /* بلوك الفرق جوه العدّاد بس — لو العدّاد مقفول مفيش أي حاجة في شاشة التعديل */
+          if (denomPanel && denomPanel.hidden) { sumBox.innerHTML = ''; sumBox.hidden = true; return; }
+          sumBox.hidden = false;
           sumBox.classList.add('denom-sum-v2');
           var bal = acc ? M.accountBalance(acc.id) : U.num(a.opening);
           var diff = Math.round((total - bal) * 100) / 100;
@@ -153,6 +159,11 @@
               '<div class="dd-cell dd-diff' + cls + '"><div class="dd-l">الفرق</div><div class="dd-v">' + dTxt + '</div></div>' +
             '</div>' + strip;
         }
+        /* فتح/قفل العدّاد بيعيد رسم بلوك الفرق (ظاهر بس وهو مفتوح) */
+        var denomToggle = m.querySelector('[data-denom-toggle]');
+        if (denomToggle) denomToggle.addEventListener('click', function () {
+          setTimeout(function () { paintSum(lastTotal); }, 40);
+        });
         /* عدّاد الفئات جنب الرصيد الافتتاحي */
         if (window.Denom) Denom.wire(m, {
           input: '[name=opening]',
