@@ -592,7 +592,8 @@
       dragId = null; dragGroup = ''; dragEl = null;
       clearHints();
       if (!group || !el) return;
-      if (commitGroup(group, idsOf(group))) { U.toast('اتغيّر الترتيب', 'ok'); App.render(); }
+      /* لو الإفلات نفسه حفظ خلاص مش بنكرر الرسالة */
+      if (commitGroup(group, idsOf(group))) App.render();
     });
 
     /* --- لمس: نفس المنطق (native drag مش شغال بالإيد) --- */
