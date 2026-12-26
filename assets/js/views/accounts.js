@@ -33,7 +33,7 @@
       M.accountsOrdered().forEach(function (a) {
         var bal = M.accountBalance(a.id);
         var txns = M.db.transactions.filter(function (x) { return x.accountId === a.id || x.toAccountId === a.id; }).length;
-        html += '<div class="tile ' + (a.kind === 'cash' ? 'cash' : '') + '" data-acc-row="' + a.id + '"' + (ro ? '' : ' data-drag-item="' + a.id + '" data-drag-list="acc"') + '>' +
+        html += '<div class="tile ' + (a.kind === 'cash' ? 'cash' : '') + '" data-acc-row="' + a.id + '"' + (ro ? '' : ' data-drag-item="' + a.id + '" data-drag-list="acc" draggable="true"') + '>' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
           (function () {
             var bc = M.brandColor(a.bank || a.name) || a.color || '';
@@ -172,7 +172,7 @@
         var insts = c.installments || [];
         var instMonthly = M.cardInstallmentsMonthly(c.id);
 
-        html += '<div class="tile" data-card-row="' + c.id + '"' + (ro ? '' : ' data-drag-item="' + c.id + '" data-drag-list="card"') + '>' +
+        html += '<div class="tile" data-card-row="' + c.id + '"' + (ro ? '' : ' data-drag-item="' + c.id + '" data-drag-list="card" draggable="true"') + '>' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
           (function () {
             var bc = M.brandColor(c.bank || c.name) || c.color || '#5b45a8';

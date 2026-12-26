@@ -21,7 +21,7 @@
 
     function mainRow(m, sib) {
       var kids = M.childrenOf(m.id);
-      return '<div class="cat-main" data-cat-row="' + m.id + '" data-drag-item="' + m.id + '" data-drag-list="main|' + m.kind + '">' +
+      return '<div class="cat-main" data-cat-row="' + m.id + '" data-drag-item="' + m.id + '" data-drag-list="main|' + m.kind + '" draggable="true">' +
         '<div class="row-between" style="gap:8px">' +
         '<div class="row" style="gap:8px;min-width:0">' +
         (canEdit ? '<span class="drag-handle" aria-label="اسحب لتغيير الترتيب">' + U.icon('more', 14) + '</span>' : '') +
@@ -35,7 +35,7 @@
         '</div>' +
         (kids.length
           ? '<div class="row wrap" style="gap:6px;margin:8px 14px 0 0">' + kids.map(function (k) {
-              return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px"' + (canEdit ? ' data-edit-cat="' + k.id + '" data-cat-row="' + k.id + '" data-drag-item="' + k.id + '" data-drag-list="item|' + k.parentId + '"' : '') + '><span class="cat-dot" style="background:' + M.catColor(k) + '"></span>' + U.esc(k.name) +
+              return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px"' + (canEdit ? ' data-edit-cat="' + k.id + '" data-cat-row="' + k.id + '" data-drag-item="' + k.id + '" data-drag-list="item|' + k.parentId + '" draggable="true"' : '') + '><span class="cat-dot" style="background:' + M.catColor(k) + '"></span>' + U.esc(k.name) +
                 (canEdit ? ' ' +
                   '<button type="button" class="icon-btn" style="width:18px;height:18px" data-edit-cat="' + k.id + '" title="تعديل">' + U.icon('edit', 11) + '</button>' +
                   '<button type="button" class="icon-btn" style="width:18px;height:18px" data-del-cat="' + k.id + '" title="حذف">' + U.icon('x', 11) + '</button>' : '') +
@@ -548,7 +548,7 @@
     var items = M.partyItems(p.name);
     var rec = (M.receivables() || []).filter(function (r) { return r.name === p.name; })[0];
     var remaining = rec ? rec.remaining : 0;
-    return '<div class="cat-main" data-party-row="' + U.esc(p.name) + '" data-drag-item="' + p.id + '" data-drag-list="party">' +
+    return '<div class="cat-main" data-party-row="' + U.esc(p.name) + '" data-drag-item="' + p.id + '" data-drag-list="party" draggable="true">' +
       '<div class="row-between" style="gap:8px">' +
       '<div class="row" style="gap:8px;min-width:0">' +
       (canEdit ? '<span class="drag-handle" aria-label="اسحب لتغيير الترتيب">' + U.icon('more', 14) + '</span>' : '') +
@@ -564,7 +564,7 @@
         ? '<div class="row wrap" style="gap:6px;margin:8px 14px 0 0">' + items.map(function (it) {
             var row = rec ? (rec.byItem || []).filter(function (x) { return x.name === it.name; })[0] : null;
             return '<span class="badge' + (canEdit ? ' badge-edit' : '') + '" style="padding:5px 10px" data-party-item="' + it.id + '" data-party="' + U.esc(p.name) + '"' +
-              (canEdit ? ' data-drag-item="' + it.id + '" data-drag-list="pitem|' + U.esc(p.name) + '"' : '') + '>' +
+              (canEdit ? ' data-drag-item="' + it.id + '" data-drag-list="pitem|' + U.esc(p.name) + '" draggable="true"' : '') + '>' +
               U.esc(it.name) + (row && row.remaining > 0 ? ' <b class="small">' + U.money(row.remaining) + '</b>' : '') +
               (canEdit ? ' ' +
                 '<button type="button" class="icon-btn" style="width:18px;height:18px" data-party-item-edit="' + it.id + '" data-party="' + U.esc(p.name) + '" title="تعديل">' + U.icon('edit', 11) + '</button>' +

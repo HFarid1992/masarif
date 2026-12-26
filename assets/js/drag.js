@@ -1,125 +1,195 @@
-/* سحب واحد لكل القوايم والكروت — مفيش HTML5 drag خالص (مفيش overlay ولا ghost ولا tooltip).
-   حساسية ٦px: أول ما تحرّك ٦px في أي اتجاه، العنصر بيتنقل مكان أقرب عنصر في اتجاه الحركة
-   (شغال للقوايم العمودية والأفقية وشبكات الكروت). */
+/* سحب بالطريقة الأصلية للمتصفح (HTML5 drag & drop) — نفس فكرة أي قايمة ترتيب:
+   العنصر المسحوب بياخد شبح كامل المحتوى، وفي مكانه بيتحط Placeholder فاضي،
+   وباقي العناصر بتتحرك حواليه. مفيش أي عنصر بيتفضّى ومفيش رسم أثناء السحب. */
 (function () {
   'use strict';
   var SENS = 6;
 
   function attach(root, opts) {
     opts = opts || {};
-    var key = '__drag_' + (opts.key || 'default');
-    if (root[key]) return;            /* مفيش تسجيل مرتين على نفس الشاشة */
+    var key = '__drag2_' + (opts.key || 'default');
+    if (root[key]) return;
     root[key] = 1;
-    var st = null, moved = false, x0 = 0, y0 = 0, hintEl = null;
 
-    function items(group) {
-      return Array.prototype.slice.call(root.querySelectorAll('[data-drag-list="' + group + '"]'));
+    var src = null, ph = null, group = '', listParent = null;
+
+    function items(g) {
+      /* القايمة = أولاد نفس الأب (عشان لو نفس النوع متكرر في أكتر من مكان في الشاشة) */
+      if (listParent) {
+        return Array.prototype.filter.call(listParent.children, function (el) {
+          return el.getAttribute && el.getAttribute('data-drag-item') && el.getAttribute('data-drag-list') === g;
+        });
+      }
+      var direct = Array.prototype.slice.call(root.querySelectorAll('[data-drag-list="' + g + '"]'));
+      if (direct.length === 1) {
+        var inner = Array.prototype.slice.call(direct[0].querySelectorAll('[data-drag-item]'));
+        if (inner.length > 1) return inner;
+      }
+      return direct;
     }
     function idOf(el) { return el ? (el.getAttribute('data-drag-item') || '') : ''; }
-    function clearMarks() {
-      hintEl = null;
-      Array.prototype.forEach.call(root.querySelectorAll('.dragging'), function (x) { x.classList.remove('dragging'); });
-      Array.prototype.forEach.call(root.querySelectorAll('.drop-hint'), function (x) { x.classList.remove('drop-hint'); });
+    function findListParent(el, g) {
+      var p = el.parentNode;
+      while (p && p !== root && p.nodeType === 1) {
+        var n = Array.prototype.filter.call(p.children, function (c) {
+          return c.getAttribute && c.getAttribute('data-drag-list') === g;
+        }).length;
+        if (n > 1) return p;
+        p = p.parentNode;
+      }
+      return el.parentNode;
     }
-    function cancel() { st = null; moved = false; clearMarks(); }
+    function groupOf(el) {
+      if (!el) return '';
+      var g = el.getAttribute('data-drag-list');
+      if (g) return g;
+      var c = el.closest ? el.closest('[data-drag-list]') : null;
+      return c ? (c.getAttribute('data-drag-list') || '') : '';
+    }
 
-    root.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    function clearAll() {
+      if (ph && ph.parentNode) ph.parentNode.removeChild(ph);
+      ph = null;
+      if (src) {
+        src.style.visibility = '';
+        src.classList.remove('dragging');
+      }
+      src = null;
+      listParent = null;
+    }
 
-    root.addEventListener('pointerdown', function (e) {
-      if (e.button !== undefined && e.button !== 0) return;
-      if (e.target.closest && e.target.closest('button,input,select,textarea,a')) return;
-      var el = e.target.closest ? e.target.closest('[data-drag-item]') : null;
+    /* بداية السحب: شبح كامل المحتوى + Placeholder فاضي في مكان العنصر */
+    root.addEventListener('dragstart', function (e) {
+      var el = e.target && e.target.closest ? e.target.closest('[data-drag-item]') : null;
       if (!el || !root.contains(el)) return;
-      if (opts.can && !opts.can()) return;
-      st = { el: el, id: idOf(el), group: el.getAttribute('data-drag-list'), pid: e.pointerId };
-      x0 = e.clientX; y0 = e.clientY; moved = false;
-      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      if (opts.can && !opts.can()) { e.preventDefault(); return; }
+      src = el;
+      group = groupOf(el);
+      listParent = findListParent(el, group);
+      var r = el.getBoundingClientRect();
+      var ghost = el.cloneNode(true);
+      ghost.style.cssText += ';position:fixed;left:-9999px;top:0;width:' + r.width + 'px;height:' + r.height + 'px;opacity:1;pointer-events:none;z-index:9999;';
+      document.body.appendChild(ghost);
+      try { e.dataTransfer.setDragImage(ghost, r.width / 2, r.height / 2); } catch (err) {}
+      setTimeout(function () { if (ghost.parentNode) ghost.parentNode.removeChild(ghost); }, 0);
+      try { e.dataTransfer.setData('text/plain', idOf(el)); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
+
+      ph = document.createElement('div');
+      ph.className = 'drag-placeholder';
+      ph.style.width = r.width + 'px';
+      ph.style.height = r.height + 'px';
+      el.parentNode.insertBefore(ph, el.nextElementSibling);
+      el.style.visibility = 'hidden';
+      el.classList.add('dragging');
     });
 
-    /* أقرب عنصر في اتجاه الحركة (بيشتغل مع أي شكل قايمة) */
-    function nearestAhead(e) {
-      var dx = e.clientX - x0, dy = e.clientY - y0;
-      var list = items(st.group);
-      var best = null, bestD = Infinity;
-      list.forEach(function (el) {
-        if (el === st.el) return;
-        var r = el.getBoundingClientRect();
-        var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        var vx = cx - x0, vy = cy - y0;
-        var dot = vx * dx + vy * dy;
-        if (dot <= 0) return;                 /* مش في اتجاه الحركة */
-        var d = vx * vx + vy * vy;
-        if (d < bestD) { bestD = d; best = el; }
+    /* أثناء السحب: الـ Placeholder بيتحرك مع المؤشر — مفيش أي إعادة رسم */
+    /* تحديد المكان اللي الـ Placeholder هيروحه حسب إحداثيات المؤشر */
+    function place(x, y) {
+      if (!src || !ph) return false;
+      var under = document.elementFromPoint(x, y);
+      var grp = items(group);
+      var over = null, node = under;
+      while (node && node !== root) {
+        if (grp.indexOf(node) >= 0) { over = node; break; }
+        node = node.parentNode;
+      }
+      if (!over || over === src) return false;
+      var r = over.getBoundingClientRect();
+      var i = grp.indexOf(over);
+      var other = grp[i > 0 ? i - 1 : i + 1];
+      var or = other ? other.getBoundingClientRect() : null;
+      var horizontal = or ? Math.abs(or.top - r.top) < Math.min(or.height, r.height) * 0.6 : false;
+      var before = horizontal ? (x > r.left + r.width / 2) : (y < r.top + r.height / 2);
+      var box2 = listParent || over.parentNode;
+      if (before) box2.insertBefore(ph, over);
+      else box2.insertBefore(ph, over.nextElementSibling);
+      return true;
+    }
+    function onOver(e) {
+      if (!src || !ph) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+      place(e.clientX, e.clientY);
+    }
+    root.addEventListener('dragenter', onOver);
+    root.addEventListener('dragover', onOver);
+
+    /* أزرار ترتيب احتياطية: بتظهر على العنصر عند المرور (أو التحديد) — بتتحرك خطوة وتتحفظ فورًا */
+    function ensureArrows() {
+      Array.prototype.forEach.call(root.querySelectorAll('[data-drag-item]'), function (el) {
+        if (el.querySelector('.ord-btns')) return;
+        var box = document.createElement('span');
+        box.className = 'ord-btns';
+        box.innerHTML = '<button type="button" class="ord-btn" data-ord="up" title="طلّع فوق" aria-label="طلّع فوق">▲</button>' +
+                        '<button type="button" class="ord-btn" data-ord="down" title="نزّل تحت" aria-label="نزّل تحت">▼</button>';
+        el.appendChild(box);
       });
-      return best;
+    }
+    /* الأزرار الاحتياطية مش بتشتغل غير لما المفتاح ده يتفتح (window.DRAG_ARROWS = true) */
+    if (window.DRAG_ARROWS === true) {
+      root.addEventListener('mouseover', ensureArrows);
+      root.addEventListener('focusin', ensureArrows);
+      setTimeout(ensureArrows, 300);
     }
 
-    root.addEventListener('pointermove', function (e) {
-      if (!st || e.pointerId !== st.pid) return;
-      if (!moved) {
-        var ddx = e.clientX - x0, ddy = e.clientY - y0;
-        if ((ddx * ddx + ddy * ddy) < SENS * SENS) return;
-        moved = true;
-        st.el.classList.add('dragging');
-      }
-      try { e.preventDefault(); } catch (err) {}
-      var list = items(st.group);
-      var i = list.indexOf(st.el);
-      if (i < 0) return;
-      var target = nearestAhead(e);
-      if (target) {
-        var j = list.indexOf(target);
-        if (j >= 0 && j !== i) {
-          if (j > i) st.el.parentNode.insertBefore(st.el, target.nextElementSibling);
-          else st.el.parentNode.insertBefore(st.el, target);
-          x0 = e.clientX; y0 = e.clientY;      /* نكمل الحركة من المكان الجديد */
-          list = items(st.group);
-          i = list.indexOf(st.el);
-        }
-      }
-      var under = document.elementFromPoint(e.clientX, e.clientY);
-      var over = under && under.closest ? under.closest('[data-drag-list="' + st.group + '"]') : null;
-      if (over === st.el) over = null;
-      if (over !== hintEl) {
-        if (hintEl) hintEl.classList.remove('drop-hint');
-        if (over) over.classList.add('drop-hint');
-        hintEl = over;
-      }
+    /* أزرار ▲▼: بتستخدم دوال الترتيب الموجودة في الموديل (خطوة واحدة + حفظ فوري) */
+    function moveOne(group, id, up, neighbourId) {
+      if (group.indexOf('pitem|') === 0) return M.movePartyItemTo(group.slice(6), id, neighbourId, !up);
+      if (group === 'party') return M.movePartyTo(id, neighbourId, !up);
+      if (group === 'acc') return M.moveAccountTo(id, neighbourId, !up);
+      if (group === 'card') return M.moveCardTo(id, neighbourId, !up);
+      return M.moveCategoryTo(id, neighbourId, !up);
+    }
+    root.addEventListener('pointerdown', function (e) {
+      if (window.DRAG_ARROWS !== true) return;
+      var b = e.target && e.target.closest ? e.target.closest('[data-ord]') : null;
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      var el = b.closest('[data-drag-item]');
+      if (!el) return;
+      var g = el.getAttribute('data-drag-list');
+      var list = items(g);
+      var i = list.indexOf(el);
+      var up = b.getAttribute('data-ord') === 'up';
+      var j = up ? i - 1 : i + 1;
+      if (i < 0 || j < 0 || j >= list.length) return;
+      var ok = false;
+      try { ok = moveOne(g, idOf(el), up, idOf(list[j])) !== false; } catch (err) { ok = false; }
+      if (opts.render) opts.render();
+      if (ok && window.U && opts.toastText !== false) U.toast(opts.toastText || 'اتغيّر الترتيب', 'ok');
+    }, true);
+
+    function finish(commit) {
+      if (!src) return;
+      var s = src, g = group;
+      if (commit && ph && ph.parentNode) ph.parentNode.insertBefore(s, ph);
+      var ids = items(g).map(idOf).filter(Boolean);
+      clearAll();
+      if (!commit) return;
+      var ok = false;
+      try { ok = !!(opts.commit && opts.commit(ids, g)); } catch (err) { ok = false; }
+      if (opts.render) opts.render();
+      if (ok && window.U && opts.toastText !== false) U.toast(opts.toastText || 'اتغيّر الترتيب', 'ok');
+    }
+
+    root.addEventListener('drop', function (e) {
+      if (!src) return;
+      e.preventDefault();
+      finish(true);
     });
-
-    function end() {
-      if (!st) return;
-      var d = st;
-      st = null;
-      var wasMoved = moved;
-      moved = false;
-      /* ١) نشيل علامات السحب الأول (opacity كانت بتخلي المتصفح يعمل طبقة منفصلة للعنصر)
-         ٢) نلغي الـ pointer capture
-         ٣) نستنى فريمين قبل إعادة الرسم — عشان المتصفح يقفل طبقة السحب قبل ما العنصر يتمسح.
-         من غير كده إيدج/كروم أحيانًا بيسيب صورة قديمة من الطبقة على الشاشة جنب الجديدة. */
-      clearMarks();
-      try { if (d.el && d.el.releasePointerCapture) d.el.releasePointerCapture(d.pid); } catch (err) {}
-      if (!wasMoved) return;
-      function commit() {
-        var ids = items(d.group).map(idOf).filter(Boolean);
-        var ok = false;
-        try { ok = !!(opts.commit && opts.commit(ids, d.group)); } catch (err) { ok = false; }
-        /* إعادة رسم واحدة كاملة من الترتيب المحفوظ */
-        if (opts.render) opts.render();
-        if (ok && window.U && opts.toastText !== false) U.toast(opts.toastText || 'اتغيّر الترتيب', 'ok');
-      }
-      if (window.requestAnimationFrame) {
-        requestAnimationFrame(function () { requestAnimationFrame(commit); });
-      } else {
-        commit();
-      }
-    }
-
-    root.addEventListener('pointerup', end);
-    root.addEventListener('pointercancel', cancel);
-    window.addEventListener('pointerup', end);
-    window.addEventListener('blur', cancel);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cancel(); });
+    root.addEventListener('dragend', function (e) {
+      /* لو الـ drop ماوصلش (أو حصل خارج القايمة) بنحط العنصر في آخر مكان تحت المؤشر
+         ونحفظ الترتيب اللي باين قدامه */
+      if (src && ph && ph.parentNode) {
+        try { place(e.clientX, e.clientY); } catch (err) {}
+        finish(true);
+      } else finish(false);
+      setTimeout(ensureArrows, 50);
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') clearAll(); });
   }
 
   window.Drag = { attach: attach, SENS: SENS };
