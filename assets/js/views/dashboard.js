@@ -51,7 +51,7 @@
       }
 
       /* إجمالي الكاش: رقم واحد في كارت صغير جنب كروت الشهر — التفصيل في البوب-أوفر بتاع السهم */
-      var accs = pAcc ? (M.db.accounts || []) : [];
+      var accs = pAcc ? M.accountsOrdered() : [];
       var totalCash = 0, handCash = 0;
       accs.forEach(function (a) {
         var b = M.accountBalance(a.id);
@@ -238,7 +238,7 @@
       function openPop() {
         if (!cashBtn || pop) return;
         lastFocus = cashBtn;
-        var accs = M.db.accounts || [];
+        var accs = M.accountsOrdered();
         var tt = M.totals();
         var total = accs.reduce(function (t, a) { return t + M.accountBalance(a.id); }, 0);
         var rows = accs.map(function (a) {

@@ -261,7 +261,7 @@
     /* أنواع الحسابات اللي فيها حاجة فعلاً — للاختيار على خطوتين */
     payTypes: function () {
       var out = [];
-      var accs = M.db.accounts || [];
+      var accs = M.accountsOrdered();
       if (accs.some(function (a) { return a.kind === 'cash'; })) out.push({ key: 'cash', label: 'الخزنة' });
       if (accs.some(function (a) { return a.kind === 'bank'; })) out.push({ key: 'bank', label: 'حسابات بنكية' });
       if (accs.some(function (a) { return a.kind === 'wallet'; })) out.push({ key: 'wallet', label: 'محافظ إلكترونية' });
@@ -284,7 +284,7 @@
       var val = function (prefix, id) { return raw ? id : prefix + id; };
       var hint = { cash: 'خزنة', bank: 'حساب', wallet: 'محفظة', card: 'كارت' };
       if (type === 'cash' || type === 'bank' || type === 'wallet') {
-        (M.db.accounts || []).forEach(function (a) {
+        M.accountsOrdered().forEach(function (a) {
           var kind = a.kind === 'cash' ? 'cash' : (a.kind === 'wallet' ? 'wallet' : 'bank');
           if (kind !== type) return;
           var v = val('acc:', a.id);
@@ -302,7 +302,7 @@
     },
 
     payOptions: function (selected) {
-      var out = '', cash = M.db.accounts.filter(function (a) { return a.kind === 'cash'; });
+      var out = '', cash = M.accountsOrdered().filter(function (a) { return a.kind === 'cash'; });
       if (cash.length) {
         out += '<optgroup label="الخزنة">';
         cash.forEach(function (a) {
@@ -311,7 +311,7 @@
         out += '</optgroup>';
       }
       [['bank', 'حسابات بنكية'], ['wallet', 'محافظ إلكترونية']].forEach(function (g) {
-        var list = M.db.accounts.filter(function (a) { return a.kind === g[0]; });
+        var list = M.accountsOrdered().filter(function (a) { return a.kind === g[0]; });
         if (!list.length) return;
         out += '<optgroup label="' + g[1] + '">';
         list.forEach(function (a) {
