@@ -410,6 +410,33 @@
       return true;
     },
     /* السحب والإفلات: حط الصنف قبل أو بعد صنف تاني في نفس المستوى */
+    /* ترتيب الحسابات بالسحب: حط الحساب قبل أو بعد حساب تاني — الترتيب بيتحفظ مع البيانات */
+    accountsOrdered: function () {
+      return (M.db.accounts || []).slice().sort(function (a, b) {
+        var ao = Number(a.order), bo = Number(b.order);
+        if (!isFinite(ao)) ao = 1e9;
+        if (!isFinite(bo)) bo = 1e9;
+        if (ao !== bo) return ao - bo;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'ar');
+      });
+    },
+    moveAccountTo: function (id, targetId, after) {
+      if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
+      if (!id || id === targetId) return false;
+      var list = M.accountsOrdered();
+      var from = -1, to = -1;
+      list.forEach(function (a, i) { if (a.id === id) from = i; if (a.id === targetId) to = i; });
+      if (from < 0 || to < 0) return false;
+      var moved = list.splice(from, 1)[0];
+      var at = list.indexOf(M.account(targetId));
+      if (at < 0) return false;
+      list.splice(after ? at + 1 : at, 0, moved);
+      list.forEach(function (a, i) { a.order = i; });
+      M.log('setup', 'رتّب', 'ترتيب الحسابات');
+      M.persist();
+      return true;
+    },
+
     moveCategoryTo: function (id, targetId, after) {
       if (!M.can('add_categories')) return M.denied('مش مسموح لك تعدل أصناف.');
       if (id === targetId) return false;
@@ -1526,6 +1553,8 @@
       if (!a.bank && a.name) a.bank = a.name;
       if (a.last4 != null) { a.last4 = String(a.last4).replace(/\D/g, '').slice(-4); if (!a.last4) delete a.last4; }
     });
+    /* ترتيب الحسابات اليدوي: كل حساب ليه order — الأقدم بياخد ترتيبه بالترتيب الحالي */
+    db.accounts.forEach(function (a, i) { if (!isFinite(Number(a.order))) a.order = i; });
     db.cards.forEach(function (c) {
       c.name = cleanEntityName(c.name);
       c.bank = cleanEntityName(c.bank);

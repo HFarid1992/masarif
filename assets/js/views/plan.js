@@ -495,7 +495,7 @@
       if (!drag) return;
       if (!drag.moved) {
         var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-        if ((dx * dx + dy * dy) < 64) return;          /* أقل من 8px = كليك */
+        if ((dx * dx + dy * dy) < 144) return;         /* أقل من 12px = كليك، مش سحب */
         drag.moved = true;
       }
       try { e.preventDefault(); } catch (err) {}

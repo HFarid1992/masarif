@@ -30,10 +30,10 @@
       if (!M.db.accounts.length) {
         html += VH.empty({ icon: 'wallet', title: 'مفيش حسابات', text: ro ? 'مفيش حسابات مسجلة.' : 'ضيف حسابك البنكي أو الخزنة عشان تبدأ.', action: ro ? '' : '<button class="btn btn-primary btn-sm" data-add-acc>＋ حساب جديد</button>' });
       }
-      M.db.accounts.forEach(function (a) {
+      M.accountsOrdered().forEach(function (a) {
         var bal = M.accountBalance(a.id);
         var txns = M.db.transactions.filter(function (x) { return x.accountId === a.id || x.toAccountId === a.id; }).length;
-        html += '<div class="tile ' + (a.kind === 'cash' ? 'cash' : '') + '">' +
+        html += '<div class="tile ' + (a.kind === 'cash' ? 'cash' : '') + '" data-acc-row="' + a.id + '"' + (ro ? '' : ' title="اسحب لتغيير الترتيب"') + '>' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
           '<span class="kind-ico ' + a.kind + '" style="' + (a.color ? 'background:' + a.color + '1a;color:' + a.color : '') + '">' + U.icon(KIND_ICON[a.kind] || 'bank', 18) + '</span>' +
           '<div><div class="tile-name">' + U.esc(a.name) + '</div><div class="tile-sub">' + KIND_LABEL[a.kind] + (a.last4 ? ' · ••' + U.esc(a.last4) : '') + '</div></div></div>' +
@@ -53,6 +53,64 @@
     },
 
     mount: function (root) {
+      /* ترتيب الحسابات بالسحب: ضغط مطوّل بسيط (160ms) قبل ما السحب يتفعّل،
+         وأي حركة أكبر من 10px قبل كده = سكرول عادي مش سحب */
+      var drag = null, holdTimer = null;
+      function clearHints() { root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); }); }
+      function resetDrag() {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        if (drag && drag.el) drag.el.classList.remove('dragging');
+        clearHints();
+        drag = null;
+      }
+      root.addEventListener('pointerdown', function (e) {
+        if (!VH.can('edit_accounts')) return;
+        var t = e.target.closest ? e.target.closest('[data-acc-row]') : null;
+        if (!t) return;
+        if (e.target.closest('[data-edit-acc],[data-del-acc],[data-opening]')) return;
+        drag = { id: t.getAttribute('data-acc-row'), el: t, x: e.clientX, y: e.clientY, armed: false, pid: e.pointerId };
+        if (holdTimer) clearTimeout(holdTimer);
+        holdTimer = setTimeout(function () {
+          if (!drag) return;
+          drag.armed = true;
+          drag.el.classList.add('dragging');
+          if (navigator.vibrate) { try { navigator.vibrate(8); } catch (err) {} }
+        }, 160);
+      });
+      root.addEventListener('pointermove', function (e) {
+        if (!drag || e.pointerId !== drag.pid) return;
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.armed) {
+          if ((dx * dx + dy * dy) > 100) resetDrag();   /* حركة قبل الضغط المطوّل = سكرول */
+          return;
+        }
+        try { e.preventDefault(); } catch (err) {}
+        var under = document.elementFromPoint(e.clientX, e.clientY);
+        var over = under && under.closest ? under.closest('[data-acc-row]') : null;
+        clearHints();
+        if (over && over.getAttribute('data-acc-row') !== drag.id) over.classList.add('drop-hint');
+      });
+      function endDrag(e) {
+        if (!drag) return;
+        var d = drag;
+        if (!d.armed) { resetDrag(); return; }
+        var under = document.elementFromPoint(e.clientX, e.clientY);
+        var over = under && under.closest ? under.closest('[data-acc-row]') : null;
+        var targetId = over ? over.getAttribute('data-acc-row') : null;
+        resetDrag();
+        if (!targetId || targetId === d.id) return;
+        var tr = root.querySelector('[data-acc-row="' + targetId + '"]').getBoundingClientRect();
+        var sr = d.el.getBoundingClientRect();
+        var sameRow = Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height);
+        var after = sameRow ? (e.clientX < (tr.left + tr.width / 2)) : (e.clientY > (tr.top + tr.height / 2));
+        if (M.moveAccountTo(d.id, targetId, after)) {
+          U.toast('اتغيّر ترتيب الحسابات', 'ok');
+          App.render();
+        }
+      }
+      root.addEventListener('pointerup', endDrag);
+      root.addEventListener('pointercancel', resetDrag);
+
       U.on(root, 'click', '[data-add-acc]', function () { accountModal(null); });
       U.on(root, 'click', '[data-edit-acc]', function (e, el) { accountModal(M.account(el.getAttribute('data-edit-acc'))); });
       U.on(root, 'click', '[data-del-acc]', function (e, el) {
