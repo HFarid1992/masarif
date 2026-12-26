@@ -830,7 +830,7 @@
         '<div class="card-pad">' +
         (remote ? '' : '<div class="field" style="margin-bottom:14px"><label for="dev-name">اسم الجهاز (بيظهر في السجل)</label><input class="input" id="dev-name" value="' + U.esc(M.deviceName()) + '"><div class="hint">مثلاً: لابتوب البيت، أو الموبايل.</div></div>') +
         /* تلاتة بس — مفيش زراير استيراد تانية على الشاشة */
-        '<div class="setting-row"><div><div class="s-t">تصدير نسخة</div><div class="s-s">بتنزّل ملف فيه كل حساباتك وكروتك وحركاتك — تقدر تحميه بباسورد.</div></div>' +
+        '<div class="setting-row"><div><div class="s-t">تصدير نسخة</div><div class="s-s">بتنزّل ملف فيه كل حاجة: حساباتك وكروتك وأطرافك وتصنيفاتك وحركاتك وميزانياتك — تقدر تحميه بباسورد.</div></div>' +
         '<button class="btn btn-sm" data-export>' + U.icon('download', 15) + ' تصدير</button></div>' +
         '<div class="setting-row"><div><div class="s-t">استعادة إعداد كامل</div><div class="s-s">بترجّع حساباتك وكروتك وأصنافك وأطرافك من ملف — بتضيف اللي ناقص بس، والموجود ما يتكررش.</div></div>' +
         '<div class="row" style="gap:6px">' +
@@ -1248,12 +1248,14 @@
         if (r.parties) bits.push(r.parties + ' طرف');
         if (r.items) bits.push(r.items + ' بند');
         if (r.txns) bits.push(r.txns + ' حركة');
+        if (r.budgets) bits.push(r.budgets + ' ميزانية');
+        var skippedNote = r.skipped ? '<div class="help" style="margin-top:8px">اتخطى ' + r.skipped + ' بند لأن حسابه أو كوكبه مش موجود ومش مختار.</div>' : '';
         var kept = (r.kept && r.kept.length) ? '<div class="help" style="margin-top:8px">كانوا موجودين فما اتلمسوش: ' + U.esc(r.kept.join(' · ')) + '</div>' : '';
         U.modal({
           title: bits.length ? 'تمت الاستعادة' : 'كل حاجة موجودة خلاص',
           body: '<div class="form-grid"><div class="field span2"><div class="help" style="line-height:1.9">' +
             (bits.length ? 'اتضاف: <b>' + bits.join(' · ') + '</b>' : 'مفيش حاجة اتضافت — كل اللي في الملف موجود عندك بالفعل.') +
-            '</div>' + kept + '</div></div>',
+            '</div>' + kept + skippedNote + '</div></div>',
           footer: '<button class="btn btn-primary" data-close>تمام</button>'
         });
         App.render();
@@ -1261,12 +1263,45 @@
       function setupRun(text) {
         var obj;
         try { obj = JSON.parse(text); } catch (e) {
-          setupFail('الكود مش JSON صالح. اتأكد إنك اخترت ملف restore-haitham.json نفسه (مش صورة ولا ملف تاني).');
+          setupFail('الكود مش JSON صالح. اتأكد إنك اخترت ملف الاستعادة نفسه (مش صورة ولا ملف تاني).');
           return;
         }
-        try { setupDone(M.importSetup(obj)); } catch (e) {
-          setupFail('حصل خطأ وأنا بحفظ: ' + ((e && e.message) || e));
-        }
+        var pv;
+        try { pv = M.setupPreview(obj); } catch (e) { setupFail('مش قادر أقرا محتوى الملف: ' + ((e && e.message) || e)); return; }
+        if (!pv) { setupFail('الملف مش صالح.'); return; }
+        var rows = [
+          ['accounts', 'الحسابات (الخزنة والبنوك والمحافظ)', pv.accounts],
+          ['cards', 'الكروت', pv.cards],
+          ['categories', 'التصنيفات ومصادر الدخل', pv.categories],
+          ['parties', 'الأطراف وبنودهم', { total: pv.parties.total, fresh: pv.parties.fresh, extra: pv.parties.items + ' بند' }],
+          ['transactions', 'الحركات (أرصدة افتتاحية وسلف)', pv.transactions],
+          ['budgets', 'الميزانيات', pv.budgets]
+        ].filter(function (r) { return r[2] && r[2].total > 0; });
+        if (!rows.length) { setupFail('الملف مفيهوش حاجة تستعيدها.'); return; }
+        var list = rows.map(function (r) {
+          var d = r[2];
+          var sub = d.fresh ? ('هيتضاف ' + d.fresh + ' من ' + d.total) : 'كله موجود عندك بالفعل';
+          if (d.extra) sub += ' · ' + d.extra;
+          return '<label class="row" style="gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)">' +
+            '<input type="checkbox" data-sec="' + r[0] + '" checked style="margin-top:3px">' +
+            '<span style="flex:1"><b style="font-size:13px">' + U.esc(r[1]) + '</b>' +
+            '<span class="small muted" style="display:block">' + U.esc(sub) + '</span></span></label>';
+        }).join('');
+        U.modal({
+          title: 'الملف فيه إيه؟',
+          body: '<div class="form-grid"><div class="field span2"><div class="help" style="margin-bottom:6px">شيل علامة أي قسم مش عايزه — الباقي بيتاستعيد عادي.</div>' + list + '</div></div>',
+          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="button" data-setup-go>استعيد المختار</button>',
+          onMount: function (m, close) {
+            m.querySelector('[data-setup-go]').onclick = function () {
+              var sections = {};
+              m.querySelectorAll('[data-sec]').forEach(function (cb) { sections[cb.getAttribute('data-sec')] = !!cb.checked; });
+              close();
+              try { setupDone(M.importSetup(obj, { sections: sections })); } catch (e) {
+                setupFail('حصل خطأ وأنا بحفظ: ' + ((e && e.message) || e));
+              }
+            };
+          }
+        });
       }
       var setupF = root.querySelector('#setup-file');
       if (setupF) setupF.onchange = function () {

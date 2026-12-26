@@ -1243,12 +1243,58 @@
        بالشهر، بس مش بتلمس الأرصدة الحالية ولا المستحق على الأطراف */
     /* استعادة الإعداد: حسابات + كروت + تصنيفات + أطراف ببنودهم + حركات الأرصدة (افتتاحي وسلف).
        كله بالاسم: الموجود ما يتكررش، والناقص بس اللي بيتعمل — ينفع على نسخة فاضية أو ناقصة. */
-    importSetup: function (obj) {
+    /* معاينة قبل أي كتابة: الملف فيه إيه، وكام حاجة منه جديدة عندك */
+    setupPreview: function (obj) {
+      if (!obj || typeof obj !== 'object') return null;
+      var nn = normName;
+      var P = { accounts: { total: 0, fresh: 0 }, cards: { total: 0, fresh: 0 },
+        categories: { total: 0, fresh: 0 }, parties: { total: 0, fresh: 0, items: 0 },
+        transactions: { total: 0, fresh: 0 }, budgets: { total: 0, fresh: 0 } };
+      (obj.accounts || []).forEach(function (a) {
+        if (!a || !a.name) return;
+        P.accounts.total++;
+        if (!M.db.accounts.some(function (x) { return nn(x.name) === nn(a.name); })) P.accounts.fresh++;
+      });
+      (obj.cards || []).forEach(function (c) {
+        if (!c || !c.name) return;
+        P.cards.total++;
+        if (!M.db.cards.some(function (x) { return nn(x.name) === nn(c.name); })) P.cards.fresh++;
+      });
+      (obj.categories || []).forEach(function (c) {
+        if (!c || !c.name) return;
+        var kind = c.kind === 'income' ? 'income' : 'expense';
+        var main = M.mainCats(kind).filter(function (x) { return nn(x.name) === nn(c.name); })[0];
+        P.categories.total++;
+        if (!main) P.categories.fresh++;
+        (c.children || []).forEach(function (cn) {
+          if (!cn) return;
+          P.categories.total++;
+          if (!main || !M.childrenOf(main.id).some(function (x) { return nn(x.name) === nn(cn); })) P.categories.fresh++;
+        });
+      });
+      (obj.parties || []).forEach(function (p) {
+        if (!p || !p.name) return;
+        P.parties.total++;
+        if (!M.partyByName(p.name)) P.parties.fresh++;
+        P.parties.items += (p.items || []).length;
+      });
+      (obj.transactions || []).forEach(function (t) {
+        if (!t || !t.type) return;
+        P.transactions.total++;
+        if (!t.id || !M.db.transactions.some(function (x) { return x.id === t.id; })) P.transactions.fresh++;
+      });
+      (obj.budgets || []).forEach(function (b) { if (b) { P.budgets.total++; P.budgets.fresh++; } });
+      return P;
+    },
+
+    importSetup: function (obj, opts) {
       if (M.isMember() || !M.canWrite()) return { error: 'ده للمالك بس.' };
       if (!obj || typeof obj !== 'object') return { error: 'الملف مش صالح' };
-      var out = { accounts: 0, cards: 0, categories: 0, parties: 0, items: 0, txns: 0, kept: [] };
+      var sec = (opts && opts.sections) || {};
+      var want = function (k) { return sec[k] !== false; };
+      var out = { accounts: 0, cards: 0, categories: 0, parties: 0, items: 0, txns: 0, budgets: 0, kept: [], skipped: 0 };
 
-      (obj.accounts || []).forEach(function (a) {
+      (want('accounts') ? (obj.accounts || []) : []).forEach(function (a) {
         if (!a || !a.name) return;
         var have = M.db.accounts.filter(function (x) { return normName(x.name) === normName(a.name); })[0];
         if (have) {
@@ -1262,7 +1308,7 @@
         if (M.addAccount({ name: a.name, bank: a.bank || a.name, kind: a.kind || 'bank', opening: U.num(a.opening), color: a.color })) out.accounts++;
       });
 
-      (obj.cards || []).forEach(function (c) {
+      (want('cards') ? (obj.cards || []) : []).forEach(function (c) {
         if (!c || !c.name) return;
         var have = M.db.cards.filter(function (x) { return normName(x.name) === normName(c.name); })[0];
         if (have) { out.kept.push('كارت: ' + have.name); return; }
@@ -1271,7 +1317,7 @@
           minPercent: U.num(c.minPercent) || 5, color: c.color })) out.cards++;
       });
 
-      (obj.categories || []).forEach(function (c) {
+      (want('categories') ? (obj.categories || []) : []).forEach(function (c) {
         if (!c || !c.name) return;
         var kind = c.kind === 'income' ? 'income' : 'expense';
         var main = M.mainCats(kind).filter(function (x) { return normName(x.name) === normName(c.name); })[0];
@@ -1284,7 +1330,7 @@
         });
       });
 
-      (obj.parties || []).forEach(function (p) {
+      (want('parties') ? (obj.parties || []) : []).forEach(function (p) {
         if (!p || !p.name) return;
         var have = M.partyByName(p.name);
         if (!have) { have = M.addParty(p.name); if (have) out.parties++; }
@@ -1301,7 +1347,7 @@
       var accByName = {}, cardByName = {};
       M.db.accounts.forEach(function (a) { accByName[normName(a.name)] = a.id; });
       M.db.cards.forEach(function (c) { cardByName[normName(c.name)] = c.id; });
-      (obj.transactions || []).forEach(function (raw) {
+      (want('transactions') ? (obj.transactions || []) : []).forEach(function (raw) {
         if (!raw || !raw.type) return;
         var id = raw.id || U.uid('txn');
         if (M.db.transactions.some(function (x) { return x.id === id; })) return;
@@ -1309,6 +1355,12 @@
         t.id = id;
         if (t.accountName) t.accountId = accByName[normName(t.accountName)] || t.accountId || null;
         if (t.cardName) t.cardId = cardByName[normName(t.cardName)] || t.cardId || null;
+        /* لو الحركة على حساب/كارت مش موجود ومش مختار نستورده — بنتخطاها ونقول */
+        var needsAcc = (t.type === 'income' || t.type === 'loan' || t.type === 'collect' || t.type === 'cardpay' || t.type === 'transfer' || (t.type === 'expense' && t.payKind !== 'card'));
+        var needsCard = (t.payKind === 'card' || t.type === 'cardpay' || t.type === 'transfer');
+        if (needsAcc && !t.accountId) { out.skipped++; return; }
+        if (t.type === 'cardpay' && !t.cardId) { out.skipped++; return; }
+        if (t.type === 'expense' && t.payKind === 'card' && !t.cardId) { out.skipped++; return; }
         delete t.accountName; delete t.cardName; delete t.categoryName;
         t.createdAt = t.createdAt || new Date().toISOString();
         t.amount = U.num(t.amount); t.qty = U.num(t.qty) || 1; t.unitPrice = U.num(t.unitPrice) || t.amount;
@@ -1316,6 +1368,17 @@
         M.db.transactions.push(t);
         out.txns++;
       });
+      if (want('budgets') && Array.isArray(obj.budgets)) {
+        M.db.budgets = M.db.budgets || [];
+        obj.budgets.forEach(function (b) {
+          if (!b || !b.categoryId) return;
+          if (M.db.budgets.some(function (x) { return x.categoryId === b.categoryId; })) return;
+          var cat = M.category(b.categoryId);
+          if (!cat) { out.skipped++; return; }
+          M.db.budgets.push({ id: U.uid('bud'), categoryId: b.categoryId, amount: U.num(b.amount), month: b.month || null });
+          out.budgets++;
+        });
+      }
       if (out.txns) sortTxns();
       M.log('data', 'استورد', 'استعادة إعداد — ' + out.accounts + ' حساب · ' + out.cards + ' كارت · ' +
         out.categories + ' صنف · ' + out.parties + ' طرف · ' + out.items + ' بند · ' + out.txns + ' حركة');
