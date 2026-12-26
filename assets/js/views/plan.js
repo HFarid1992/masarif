@@ -479,6 +479,75 @@
         .then(function (ok) { if (!ok) return; M.removeParty(id); App.render(); });
     });
 
+    /* ترتيب الأطراف وبنودهم بالسحب — نفس حساسية كروت الحسابات:
+       ضغط مطوّل 160ms، وأي حركة أكبر من 10px قبل كده = سكرول عادي */
+    var pdrag = null, phold = null;
+    function pClearHints() { root.querySelectorAll('.drop-hint').forEach(function (x) { x.classList.remove('drop-hint'); }); }
+    function pReset() {
+      if (phold) { clearTimeout(phold); phold = null; }
+      if (pdrag && pdrag.el) pdrag.el.classList.remove('dragging');
+      pClearHints();
+      pdrag = null;
+    }
+    root.addEventListener('pointerdown', function (e) {
+      if (!VH.can('add_txn') && !VH.can('edit_txn')) return;
+      if (e.target.closest('button,input,select,textarea,[data-party-item-del],[data-party-item-edit],[data-party-item-move],[data-del-party],[data-add-party-item]')) return;
+      var itemEl = e.target.closest('[data-party-item]');
+      var rowEl = e.target.closest('[data-party-row]');
+      var el = itemEl || rowEl;
+      if (!el) return;
+      pdrag = {
+        kind: itemEl ? 'item' : 'party',
+        el: el,
+        id: itemEl ? itemEl.getAttribute('data-party-item') : rowEl.getAttribute('data-party-row'),
+        party: itemEl ? itemEl.getAttribute('data-party') : rowEl.getAttribute('data-party-row'),
+        x: e.clientX, y: e.clientY, armed: false, pid: e.pointerId
+      };
+      if (phold) clearTimeout(phold);
+      phold = setTimeout(function () {
+        if (!pdrag) return;
+        pdrag.armed = true;
+        pdrag.el.classList.add('dragging');
+        if (navigator.vibrate) { try { navigator.vibrate(8); } catch (err) {} }
+      }, 160);
+    });
+    root.addEventListener('pointermove', function (e) {
+      if (!pdrag || e.pointerId !== pdrag.pid) return;
+      var dx = e.clientX - pdrag.x, dy = e.clientY - pdrag.y;
+      if (!pdrag.armed) {
+        if ((dx * dx + dy * dy) > 100) pReset();
+        return;
+      }
+      try { e.preventDefault(); } catch (err) {}
+      var under = document.elementFromPoint(e.clientX, e.clientY);
+      var over = under && under.closest ? under.closest(pdrag.kind === 'item' ? '[data-party-item]' : '[data-party-row]') : null;
+      pClearHints();
+      if (!over) return;
+      if (pdrag.kind === 'item' && over.getAttribute('data-party') !== pdrag.party) return;
+      if ((pdrag.kind === 'item' ? over.getAttribute('data-party-item') : over.getAttribute('data-party-row')) !== pdrag.id) over.classList.add('drop-hint');
+    });
+    function pEndDrag(e) {
+      if (!pdrag) return;
+      var d = pdrag;
+      if (!d.armed) { pReset(); return; }
+      var under = document.elementFromPoint(e.clientX, e.clientY);
+      var over = under && under.closest ? under.closest(d.kind === 'item' ? '[data-party-item]' : '[data-party-row]') : null;
+      var targetId = over ? (d.kind === 'item' ? over.getAttribute('data-party-item') : over.getAttribute('data-party-row')) : null;
+      if (d.kind === 'item' && over && over.getAttribute('data-party') !== d.party) targetId = null;
+      var tr = over ? over.getBoundingClientRect() : null;
+      var sr = d.el.getBoundingClientRect();
+      pReset();
+      if (!targetId || targetId === d.id) return;
+      var sameRow = Math.abs((tr.top + tr.height / 2) - (sr.top + sr.height / 2)) < Math.min(tr.height, sr.height);
+      var after = sameRow ? (e.clientX < (tr.left + tr.width / 2)) : (e.clientY > (tr.top + tr.height / 2));
+      var done = d.kind === 'item'
+        ? M.movePartyItemTo(d.party, d.id, targetId, after)
+        : M.movePartyTo(d.id, targetId, after);
+      if (done) { U.toast('اتغيّر الترتيب', 'ok'); App.render(); }
+    }
+    root.addEventListener('pointerup', pEndDrag);
+    root.addEventListener('pointercancel', pReset);
+
     /* ترتيب الأصناف: فوق/تحت (بيشتغل باللمس كمان) */
     /* السحب بالإيد: ماوس على الديسكتوب ولمس على الموبايل — بيسيب ترتيب محفوظ */
     var drag = null;
@@ -703,7 +772,7 @@
 
   /* ---------- كارت الأطراف ---------- */
   function partiesCard() {
-    var parties = M.db.parties || [];
+    var parties = M.partiesOrdered();
     var canEdit = VH.can('add_txn') || VH.can('edit_txn');
     return '<div class="card">' + VH.cardHead('الأطراف (مستحق عندهم)', 'أسماء محفوظة تختارها بسرعة عند تسجيل مستحق') +
       '<div class="card-pad">' +

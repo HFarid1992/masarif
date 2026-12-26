@@ -331,6 +331,9 @@ table.tb tbody tr:hover{background:var(--card-hover)}
 .num{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .t-right{text-align:left}
 .tile.dragging{opacity:.55;cursor:grabbing}
+.dragging{opacity:.55}
+.drop-hint{outline:2px dashed var(--brand);outline-offset:2px;border-radius:8px}
+[data-party-row],[data-party-item]{touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .tile.drop-hint{outline:2px dashed var(--brand);outline-offset:2px}
 .tile[data-acc-row]{cursor:grab}
 .exp{color:var(--money-out)}

@@ -420,6 +420,54 @@
         return String(a.name || '').localeCompare(String(b.name || ''), 'ar');
       });
     },
+    /* ترتيب الأطراف بالسحب */
+    partiesOrdered: function () {
+      return (M.db.parties || []).slice().sort(function (a, b) {
+        var ao = Number(a.order), bo = Number(b.order);
+        if (!isFinite(ao)) ao = 1e9;
+        if (!isFinite(bo)) bo = 1e9;
+        if (ao !== bo) return ao - bo;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'ar');
+      });
+    },
+    movePartyTo: function (id, targetId, after) {
+      if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
+      if (!id || id === targetId) return false;
+      var list = M.partiesOrdered();
+      var from = -1;
+      list.forEach(function (p, i) { if (p.id === id || p.name === id) from = i; });
+      if (from < 0) return false;
+      var moved = list.splice(from, 1)[0];
+      var at = -1;
+      list.forEach(function (p, i) { if (p.id === targetId || p.name === targetId) at = i; });
+      if (at < 0) return false;
+      list.splice(after ? at + 1 : at, 0, moved);
+      list.forEach(function (p, i) { p.order = i; });
+      M.log('setup', 'رتّب', 'ترتيب الأطراف');
+      M.persist();
+      return true;
+    },
+    /* ترتيب بنود طرف واحد بالسحب */
+    movePartyItemTo: function (partyName, itemId, targetId, after) {
+      if (!M.can('add_txn') && !M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل الأطراف.');
+      var p = M.partyByName(partyName);
+      if (!p || !p.items) return false;
+      if (!itemId || itemId === targetId) return false;
+      var list = M.partyItems(partyName);
+      var from = -1;
+      list.forEach(function (it, i) { if (it.id === itemId) from = i; });
+      if (from < 0) return false;
+      var moved = list.splice(from, 1)[0];
+      var at = -1;
+      list.forEach(function (it, i) { if (it.id === targetId) at = i; });
+      if (at < 0) return false;
+      list.splice(after ? at + 1 : at, 0, moved);
+      list.forEach(function (it, i) { it.order = i; });
+      p.items = list;
+      M.savePartyItems(p, 'رتّب بنود طرف', p.name);
+      return true;
+    },
+
     moveAccountTo: function (id, targetId, after) {
       if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
       if (!id || id === targetId) return false;
@@ -1407,8 +1455,28 @@
         });
       }
       if (out.txns) sortTxns();
-      /* ترتيب الحسابات: اللي مالوش order ياخد ترتيبه في الملف */
+      /* الترتيب: order الصريح في الملف الأول، والباقي ياخد ترتيبه في الملف */
       M.db.accounts.forEach(function (a, i) { if (!isFinite(Number(a.order))) a.order = i; });
+      var fileParties = obj.parties || [];
+      (M.db.parties || []).forEach(function (pp) {
+        var src = null;
+        fileParties.forEach(function (fp) { if (!src && fp && fp.name && normName(fp.name) === normName(pp.name)) src = fp; });
+        if (src && isFinite(Number(src.order))) pp.order = Number(src.order);
+        (pp.items || []).forEach(function (it) {
+          var fo = null;
+          if (src) (src.items || []).forEach(function (fi) {
+            if (fo === null && fi && typeof fi === 'object' && fi.name && normName(fi.name) === normName(it.name) && isFinite(Number(fi.order))) fo = Number(fi.order);
+          });
+          if (fo !== null) it.order = fo;
+        });
+      });
+      (M.db.parties || []).forEach(function (pp, i) { if (!isFinite(Number(pp.order))) pp.order = i; });
+      M.partiesOrdered().forEach(function (pp, i) { pp.order = i; });
+      (M.db.parties || []).forEach(function (pp) {
+        (pp.items || []).forEach(function (it, j) { if (!isFinite(Number(it.order))) it.order = j; });
+        (pp.items || []).slice().sort(function (a, b) { return Number(a.order) - Number(b.order); })
+          .forEach(function (it, j) { it.order = j; });
+      });
       M.log('data', 'استورد', 'استعادة إعداد — ' + out.accounts + ' حساب · ' + out.cards + ' كارت · ' +
         out.categories + ' صنف · ' + out.parties + ' طرف · ' + out.items + ' بند · ' + out.txns + ' حركة');
       M.persist();
@@ -1599,7 +1667,8 @@
     /* الترحيل: أي لون متخزن على بند بيتشال — البند بيلبس لون رئيسيه */
     db.categories.forEach(function (c) { if (c.parentId) delete c.color; });
     /* الأطراف: كل طرف ليه بنود، والحركات القديمة بتبقى «بدون بند» */
-    db.parties.forEach(function (p) {
+    db.parties.forEach(function (p, pi) {
+      if (!isFinite(Number(p.order))) p.order = pi;
       p.items = Array.isArray(p.items) ? p.items : [];
       p.items.forEach(function (it, i) {
         if (!it.id) it.id = U.uid('pitem');
