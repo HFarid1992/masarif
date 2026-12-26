@@ -420,6 +420,33 @@
         return String(a.name || '').localeCompare(String(b.name || ''), 'ar');
       });
     },
+    /* ---------- ألوان البراند الرسمية (المصادر في تقرير التسليم) ---------- */
+    BRANDS: [
+      { re: /fawry|فوري/i, hex: '#FFD300', name: 'Fawry' },
+      { re: /etisalat|اتصالات/i, hex: '#E00800', name: 'e& (Etisalat)' },
+      { re: /suez|سويس|قناة السويس/i, hex: '#1F4CB4', name: 'Suez Canal Bank' },
+      { re: /\bcib\b/i, hex: '#F58420', name: 'CIB' },
+      { re: /\bfab\b|first abu dhabi/i, hex: '#0B233F', name: 'FAB' },
+      { re: /saib/i, hex: '#CFAD88', name: 'SAIB' },
+      { re: /masr/i, hex: '#00B0A8', name: 'Banque Misr' }
+    ],
+    /* نفس لون البراند، ولو غامق أوي على الوضع الغامق بنفتّحه بنفس درجة اللون */
+    brandColor: function (name) {
+      var n = String(name || '');
+      var hex = '';
+      for (var i = 0; i < M.BRANDS.length; i++) {
+        if (M.BRANDS[i].re.test(n)) { hex = M.BRANDS[i].hex; break; }
+      }
+      if (!hex) return '';
+      if (document.documentElement.getAttribute('data-theme') !== 'dark') return hex;
+      var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+      var lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      if (lum >= 0.28) return hex;
+      var k = 0.62;
+      function mix(v) { return Math.round(v + (255 - v) * k); }
+      function h2(v) { var t = v.toString(16); return t.length < 2 ? '0' + t : t; }
+      return '#' + h2(mix(r)) + h2(mix(g)) + h2(mix(b));
+    },
     /* ترتيب الكروت بالسحب */
     cardsOrdered: function () {
       return (M.db.cards || []).slice().sort(function (a, b) {

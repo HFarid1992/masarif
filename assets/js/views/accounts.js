@@ -35,7 +35,10 @@
         var txns = M.db.transactions.filter(function (x) { return x.accountId === a.id || x.toAccountId === a.id; }).length;
         html += '<div class="tile ' + (a.kind === 'cash' ? 'cash' : '') + '" data-acc-row="' + a.id + '"' + (ro ? '' : ' title="اسحب لتغيير الترتيب"') + '>' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
-          '<span class="kind-ico ' + a.kind + '" style="' + (a.color ? 'background:' + a.color + '1a;color:' + a.color : '') + '">' + U.icon(KIND_ICON[a.kind] || 'bank', 18) + '</span>' +
+          (function () {
+            var bc = M.brandColor(a.bank || a.name) || a.color || '';
+            return '<span class="kind-ico ' + a.kind + '" style="' + (bc ? 'background:' + bc + '1a;color:' + bc : '') + '">' + U.icon(KIND_ICON[a.kind] || 'bank', 18) + '</span>';
+          })() +
           '<div><div class="tile-name">' + U.esc(a.name) + '</div><div class="tile-sub">' + KIND_LABEL[a.kind] + (a.last4 ? ' · ••' + U.esc(a.last4) : '') + '</div></div></div>' +
           (ro ? '<div></div>' : '<div class="row" style="gap:2px"><button class="icon-btn" data-edit-acc="' + a.id + '" title="تعديل">' + U.icon('edit', 16) + '</button>' +
           '<button class="icon-btn" data-del-acc="' + a.id + '" title="حذف">' + U.icon('trash', 16) + '</button></div>') + '</div>' +
@@ -210,7 +213,10 @@
 
         html += '<div class="tile" data-card-row="' + c.id + '">' +
           '<div class="tile-top"><div class="row" style="gap:11px;align-items:center">' +
-          '<span class="kind-ico card" style="background:' + (c.color || '#5b45a8') + '1a;color:' + (c.color || '#5b45a8') + '">' + U.icon('card', 18) + '</span>' +
+          (function () {
+            var bc = M.brandColor(c.bank || c.name) || c.color || '#5b45a8';
+            return '<span class="kind-ico card" style="background:' + bc + '1a;color:' + bc + '">' + U.icon('card', 18) + '</span>';
+          })() +
           '<div><div class="tile-name">' + U.esc(c.name) + '</div><div class="tile-sub">' + U.esc(c.bank || '') + '</div></div></div>' +
           (ro ? '<div></div>' : '<div class="row" style="gap:2px"><button class="icon-btn" data-edit-card="' + c.id + '" title="تعديل">' + U.icon('edit', 16) + '</button>' +
           '<button class="icon-btn" data-del-card="' + c.id + '" title="حذف">' + U.icon('trash', 16) + '</button></div>') + '</div>' +
