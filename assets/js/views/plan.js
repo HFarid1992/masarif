@@ -829,23 +829,19 @@
       html += '\u0001data\u0001' + '<div class="card">' + VH.cardHead('البيانات والنسخ الاحتياطي', 'صدّر نسخة قبل أي تغيير كبير') +
         '<div class="card-pad">' +
         (remote ? '' : '<div class="field" style="margin-bottom:14px"><label for="dev-name">اسم الجهاز (بيظهر في السجل)</label><input class="input" id="dev-name" value="' + U.esc(M.deviceName()) + '"><div class="hint">مثلاً: لابتوب البيت، أو الموبايل.</div></div>') +
-        '<div class="setting-row"><div><div class="s-t">تصدير نسخة (JSON)</div><div class="s-s">ملف فيه كل حساباتك وكروتك وحركاتك — تقدر تحميه بباسورد.</div></div>' +
+        /* تلاتة بس — مفيش زراير استيراد تانية على الشاشة */
+        '<div class="setting-row"><div><div class="s-t">تصدير نسخة</div><div class="s-s">بتنزّل ملف فيه كل حساباتك وكروتك وحركاتك — تقدر تحميه بباسورد.</div></div>' +
         '<button class="btn btn-sm" data-export>' + U.icon('download', 15) + ' تصدير</button></div>' +
-        '<div class="setting-row"><div><div class="s-t">استيراد نسخة</div><div class="s-s">هيستبدل البيانات الحالية بالملف اللي تختاره.</div></div>' +
-        '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="imp-file" accept="application/json,.json" hidden></label></div>' +
-        '<div class="setting-row"><div><div class="s-t">استيراد سجل قديم</div><div class="s-s">حركات الشهور اللي فاتت (مصروفات أو تحصيلات قديمة) — بتتضاف للتقارير والشهور، <b>ومش بتغيّر أرصدتك الحالية</b>.</div></div>' +
-        '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="hist-file" accept="application/json,.json" hidden></label></div>' +
-        '<div class="setting-row"><div><div class="s-t">استعادة إعداد كامل</div><div class="s-s">حساباتك وكروتك وأصنافك وأطرافك ببنودهم — بيتضاف <b>الناقص بس</b> بالاسم، والموجود ما يتكررش. مفيد بعد المسح أو على جهاز جديد.</div></div>' +
-        '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="setup-file" accept="application/json,.json" hidden></label></div>' +
-        '<div class="setting-row"><div><div class="s-t">استيراد بنود الأطراف</div><div class="s-s">بيضيف بنود (أسماء السلف) لسلف موجودين عندك بالاسم — <b>مش بيعمل أطراف جديدة ولا بيسجل أي حركة ولا بيغيّر رصيد</b>.</div></div>' +
-        '<label class="btn btn-sm" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="pitems-file" accept="application/json,.json" hidden></label></div>' +
-        '<div class="setting-row"><div><div class="s-t">مسح البيانات</div><div class="s-s">اختار هتمسح إيه بالظبط، ولو عايز حدّد فترة للحركات. مفيش رجوع، خد نسخة الأول.</div></div>' +
+        '<div class="setting-row"><div><div class="s-t">استعادة إعداد كامل</div><div class="s-s">بترجّع حساباتك وكروتك وأصنافك وأطرافك من ملف — بتضيف اللي ناقص بس، والموجود ما يتكررش.</div></div>' +
+        '<div class="row" style="gap:6px">' +
+        '<label class="btn btn-sm btn-primary" style="cursor:pointer">' + U.icon('upload', 15) + ' اختار ملف<input type="file" id="setup-file" accept=".json,application/json,text/plain,*/*" hidden></label>' +
+        '<button class="btn btn-sm btn-ghost" type="button" data-setup-paste>الصق الكود</button></div></div>' +
+        '<div class="setting-row"><div><div class="s-t">مسح البيانات</div><div class="s-s">بتمسح اللي تختاره (حركات، أرصدة، كروت، أطراف، أصناف، سجل). مفيش رجوع — صدّر نسخة الأول.</div></div>' +
         (M.canWipe() ? '<button class="btn btn-sm btn-danger" data-empty>امسح…</button>' : '<span class="small muted">للمالك بس</span>') + '</div>' +
-        '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">' +
         (backup
-          ? 'آخر حالة للبيانات قبل ما تفتح التطبيق (' + backup.transactions.length + ' حركة). لو حصل أي مشكلة تقدر ترجّعها.'
-          : 'بتتحفظ لوحدها أول ما تفتح التطبيق على الجهاز. ' + (isSync ? 'مع المزامنة النسخ على السحابة.' : 'لسه مفيش نسخة.')) +
-        '</div>' + (backup ? '<button class="btn btn-sm" data-restore>استرجاع</button>' : '<span class="badge">—</span>') + '</div>' +
+          ? '<div class="setting-row"><div><div class="s-t">نسخة أمان تلقائية</div><div class="s-s">آخر حالة قبل ما تفتح التطبيق (' + backup.transactions.length + ' حركة) — تقدر ترجّعها.</div></div>' +
+            '<button class="btn btn-sm" data-restore>استرجاع</button></div>'
+          : '') +
         '<div class="setting-row"><div><div class="s-t">عدد الحركات المسجلة</div><div class="s-s">' + M.db.transactions.length + ' حركة · ' + M.db.accounts.length + ' حساب · ' + M.db.cards.length + ' كارت</div></div>' +
         '<span class="badge soft">' + (M.db.demo ? 'بيانات تجريبية' : 'بياناتك') + '</span></div>' +
         '</div></div>';
@@ -1234,27 +1230,77 @@
         fr.readAsText(f);
       };
 
+      /* الاستعادة: مسارين — ملف أو لصق الكود. كل نتيجة بتظهر في نافذة، ومفيش سكوت */
+      function setupFail(msg) {
+        U.modal({
+          title: 'الاستعادة ما تمتش',
+          body: '<div class="form-grid"><div class="field span2"><div class="help" style="line-height:1.9">' + U.esc(msg) + '</div></div></div>',
+          footer: '<button class="btn btn-ghost" data-close>تمام</button>'
+        });
+      }
+      function setupDone(r) {
+        if (!r || typeof r !== 'object') { setupFail('الاستيراد رجع من غير نتيجة — جرّب تاني، ولو كرر نفسه قوللي.'); return; }
+        if (r.error) { setupFail(r.error); return; }
+        var bits = [];
+        if (r.accounts) bits.push(r.accounts + ' حساب');
+        if (r.cards) bits.push(r.cards + ' كارت');
+        if (r.categories) bits.push(r.categories + ' صنف');
+        if (r.parties) bits.push(r.parties + ' طرف');
+        if (r.items) bits.push(r.items + ' بند');
+        if (r.txns) bits.push(r.txns + ' حركة');
+        var kept = (r.kept && r.kept.length) ? '<div class="help" style="margin-top:8px">كانوا موجودين فما اتلمسوش: ' + U.esc(r.kept.join(' · ')) + '</div>' : '';
+        U.modal({
+          title: bits.length ? 'تمت الاستعادة' : 'كل حاجة موجودة خلاص',
+          body: '<div class="form-grid"><div class="field span2"><div class="help" style="line-height:1.9">' +
+            (bits.length ? 'اتضاف: <b>' + bits.join(' · ') + '</b>' : 'مفيش حاجة اتضافت — كل اللي في الملف موجود عندك بالفعل.') +
+            '</div>' + kept + '</div></div>',
+          footer: '<button class="btn btn-primary" data-close>تمام</button>'
+        });
+        App.render();
+      }
+      function setupRun(text) {
+        var obj;
+        try { obj = JSON.parse(text); } catch (e) {
+          setupFail('الكود مش JSON صالح. اتأكد إنك اخترت ملف restore-haitham.json نفسه (مش صورة ولا ملف تاني).');
+          return;
+        }
+        try { setupDone(M.importSetup(obj)); } catch (e) {
+          setupFail('حصل خطأ وأنا بحفظ: ' + ((e && e.message) || e));
+        }
+      }
       var setupF = root.querySelector('#setup-file');
       if (setupF) setupF.onchange = function () {
         var f = setupF.files[0];
-        if (!f) return;
+        if (!f) { setupFail('ما اخترتش ملف. اضغط «اختار ملف» تاني واختار restore-haitham.json.'); return; }
         var fr = new FileReader();
+        fr.onerror = function () { setupFail('مش قادر أقرا الملف اللي اخترته. جرّب تختاره تاني.'); };
         fr.onload = function () {
-          var obj;
-          try { obj = JSON.parse(fr.result); } catch (e) { U.toast('الملف مش صالح: مش JSON', 'err'); return; }
-          var r = M.importSetup(obj);
+          var txt = String(fr.result || '');
           setupF.value = '';
-          if (r.error) { U.toast(r.error, 'err'); return; }
-          var bits = [];
-          if (r.accounts) bits.push(r.accounts + ' حساب');
-          if (r.cards) bits.push(r.cards + ' كارت');
-          if (r.categories) bits.push(r.categories + ' صنف');
-          if (r.items) bits.push(r.items + ' بند');
-          if (r.txns) bits.push(r.txns + ' حركة');
-          U.toast(bits.length ? 'اتضاف: ' + bits.join(' · ') : 'كل حاجة موجودة خلاص — مفيش حاجة اتضافت', 'ok');
-          App.render();
+          if (!txt.trim()) { setupFail('الملف فاضي.'); return; }
+          setupRun(txt);
         };
         fr.readAsText(f);
+      };
+      var pasteBtn = root.querySelector('[data-setup-paste]');
+      if (pasteBtn) pasteBtn.onclick = function () {
+        U.modal({
+          title: 'الصق كود الاستعادة',
+          body: '<form id="setup-paste-form" class="form-grid"><div class="field span2">' +
+            '<label for="setup-paste">الكود</label>' +
+            '<textarea id="setup-paste" class="input" rows="7" style="height:auto;padding:10px;font-size:12px" placeholder="الصق هنا محتوى ملف restore-haitham.json"></textarea>' +
+            '<div class="hint">لو اختيار الملف مش شغال على جهازك، افتح الملف وانسخ كل الكود والصقه هنا.</div></div></form>',
+          footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="setup-paste-form">استعيد</button>',
+          onMount: function (m, close) {
+            m.querySelector('#setup-paste-form').onsubmit = function (ev) {
+              ev.preventDefault();
+              var txt = (m.querySelector('#setup-paste').value || '').trim();
+              if (!txt) { U.toast('الصق الكود الأول', 'err'); return; }
+              close();
+              setupRun(txt);
+            };
+          }
+        });
       };
 
       var pitems = root.querySelector('#pitems-file');
