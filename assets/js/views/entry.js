@@ -365,7 +365,8 @@
 
       /* العمولة على الحسابات البنكية بس — الخزنة والمحفظة مالهمش عمولة */
       function feeAllowed() {
-        var isTransfer = d.type === 'transfer' || d.type === 'cardpay';
+        if (d.type === 'cardpay') return false;
+        var isTransfer = d.type === 'transfer';
         var el = form.querySelector(isTransfer ? '#f-from' : '#f-pay');
         if (!el || !el.value) return false;
         var parts = String(el.value).split(':');
@@ -678,6 +679,8 @@
       if (!d.from || !d.to) { U.toast('اختار الحسابين', 'err'); return; }
       if (d.from === d.to) { U.toast('الحسابين لازم يختلفوا', 'err'); return; }
       t = { type: 'transfer', date: date, amount: amount, accountId: d.from, toAccountId: d.to, note: (d.note || '').trim() || 'تحويل بين الحسابات' };
+      var tFee = Math.round(U.num(d.fee) * 100) / 100;
+      t.fee = tFee > 0 ? tFee : 0;
     } else if (d.type === 'cardpay') {
       if (amount <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
       if (!d.from || !d.to) { U.toast('اختار الحساب والكارت', 'err'); return; }
