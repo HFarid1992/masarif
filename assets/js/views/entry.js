@@ -153,19 +153,19 @@
             title: d.type === 'income' ? 'مفيش حساب تستلم فيه الفلوس' : 'مفيش حساب تدفع منه',
             sub: 'ضيف خزنة الكاش بزرار واحد، وبعدها تسجل الحركة على طول من غير ما تسيب الصفحة.'
           }) + '</div>'
-        : '<div class="field"><label for="f-pay-type">' + (d.type === 'income' ? 'استلمت الفلوس في' : 'طريقة الدفع') + '</label><select id="f-pay-type" class="select">' + VH.payTypes().map(function (t) {
+        : '<div class="field span2"><div class="pay-row">' +
+          '<div class="pr-type"><label for="f-pay-type" class="lbl-sm">' + (d.type === 'income' ? 'استلمت الفلوس في' : 'طريقة الدفع') + '</label><select id="f-pay-type" class="select">' + VH.payTypes().map(function (t) {
             return '<option value="' + t.key + '"' + (VH.payTypeOf(d.pay) === t.key ? ' selected' : '') + '>' + t.label + '</option>';
           }).join('') + '</select></div>' +
-          '<div class="field"><label for="f-pay">الحساب</label>' +
-          '<div class="row" style="gap:8px;align-items:flex-end">' +
-          '<div class="grow"><select id="f-pay" class="select">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select></div>' +
-          '<div style="width:112px" id="fee-wrap" hidden>' +
-          '<label for="f-fee" class="lbl-sm" style="display:block;margin-bottom:4px">عمولة</label>' +
+          '<div class="pr-acc"><label for="f-pay" class="lbl-sm">الحساب</label>' +
+          '<select id="f-pay" class="select">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select></div>' +
+          '<div class="pr-fee" id="fee-wrap" hidden>' +
+          '<label for="f-fee" class="lbl-sm">عمولة</label>' +
           '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" value="' + U.esc(d.fee) + '">' +
           '</div>' +
           '</div>' +
           '<div class="inline-note" id="pay-note"></div>' +
-          '<div class="hint" id="fee-hint" style="margin-top:4px" hidden>عمولة البنك اختيارية — سيبها فاضية أو 0 لو مفيش. بتتخصم من الحساب البنكي لوحدها وبتتسجل مصروف على صنف Haitham بند «مصاريف تحويل انستا».</div></div>';
+          '<div class="hint" id="fee-hint" hidden>عمولة البنك اختيارية — سيبها فاضية أو 0 لو مفيش. بتتخصم من الحساب البنكي لوحدها وبتتسجل مصروف على صنف Haitham بند «مصاريف تحويل انستا».</div></div>';
       h += amountField(d);
       if (d.type === 'expense') {
         h += '<div class="field span2" style="padding:12px 14px;background:var(--surface-2);border-radius:12px;border:1px solid var(--line)">' +
@@ -207,15 +207,15 @@
           sub: d.type === 'cardpay' ? 'ضيف خزنة الكاش أو حساب بنكي الأول.' : 'التحويل محتاج حسابين — ضيفهم من صفحة الأرصدة.'
         }) + '</div>';
       } else {
-        h += '<div class="field"><label for="f-from">من حساب</label>' +
-          '<div class="row" style="gap:8px;align-items:flex-end">' +
-          '<div class="grow"><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>' +
-          '<div style="width:112px" id="fee-wrap" hidden>' +
-          '<label for="f-fee" class="lbl-sm" style="display:block;margin-bottom:4px">عمولة</label>' +
+        h += '<div class="field span2"><div class="pay-row pay-row-2">' +
+          '<div class="pr-acc"><label for="f-from" class="lbl-sm">من حساب</label>' +
+          '<select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>' +
+          '<div class="pr-fee" id="fee-wrap" hidden>' +
+          '<label for="f-fee" class="lbl-sm">عمولة</label>' +
           '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" value="' + U.esc(d.fee) + '">' +
           '</div>' +
           '</div>' +
-          '<div class="hint" id="fee-hint" style="margin-top:4px" hidden>العمولة اختيارية — بتتخصم من الحساب المصدر البنكي، والمستقبل بيستلم المبلغ بس. بتتسجل على صنف Haitham بند «مصاريف تحويل انستا».</div></div>';
+          '<div class="hint" id="fee-hint" hidden>العمولة اختيارية — بتتخصم من الحساب المصدر البنكي، والمستقبل بيستلم المبلغ بس. بتتسجل على صنف Haitham بند «مصاريف تحويل انستا».</div></div>';
         if (d.type === 'transfer') {
           h += '<div class="field"><label for="f-to">إلى حساب</label><select id="f-to" class="select">' + VH.accountOptions(d.to) + '</select></div>';
         } else if (!M.db.cards.length) {
@@ -380,6 +380,8 @@
         if (!wrap) return;
         var ok = feeAllowed();
         wrap.hidden = !ok;
+        var rowEl = wrap.parentNode;
+        if (rowEl && rowEl.classList) rowEl.classList.toggle('no-fee', !ok);
         var hint = form.querySelector('#fee-hint');
         if (hint) hint.hidden = !ok;
         if (!ok) {

@@ -387,6 +387,20 @@ table.tb tbody tr:hover{background:var(--card-hover)}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .field > label,.lbl-sm{font-size:12.5px;font-weight:600;color:var(--ink-2)}
 .field .hint{font-size:11.5px;color:var(--ink-3)}
+/* صف طريقة الدفع + الحساب + العمولة في سطر واحد */
+.pay-row{display:grid;grid-template-columns:150px minmax(0,1fr) 112px;grid-template-areas:"type acc fee";gap:8px;align-items:end}
+.pay-row-2{grid-template-columns:minmax(0,1fr) 112px;grid-template-areas:"acc fee"}
+.pay-row.no-fee{grid-template-columns:150px minmax(0,1fr);grid-template-areas:"type acc"}
+.pay-row-2.no-fee{grid-template-columns:minmax(0,1fr);grid-template-areas:"acc"}
+.pay-row>div{min-width:0}
+.pay-row label{display:block;margin-bottom:4px}
+.pr-type{grid-area:type}.pr-acc{grid-area:acc}.pr-fee{grid-area:fee}
+@media (max-width:700px){
+  .pay-row{grid-template-columns:minmax(0,1fr);grid-template-areas:"acc" "type" "fee"}
+  .pay-row.no-fee{grid-template-columns:minmax(0,1fr);grid-template-areas:"acc" "type"}
+  .pay-row-2{grid-template-columns:minmax(0,1fr);grid-template-areas:"acc" "fee"}
+  .pay-row-2.no-fee{grid-template-columns:minmax(0,1fr);grid-template-areas:"acc"}
+}
 .input,.select,.textarea{
   width:100%;height:44px;padding:0 13px;border-radius:12px;border:1px solid var(--line);
   background:var(--surface);color:var(--ink);font-size:14.5px;outline:none;
