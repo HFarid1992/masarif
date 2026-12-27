@@ -53,6 +53,17 @@
       '<div class="field" id="new-loan-item-wrap" style="margin-top:8px" hidden><input id="f-new-loan-item" class="input" placeholder="مثال: سلفة يناير">' +
       '<div class="hint">هيتضاف لبنود الشخص ده ويتحفظ مع السلفة.</div></div></div>';
   }
+  /* بنود الطرف في تبويب التحصيل — بتظهر بعد ما يتختار الطرف */
+  function collectItemOptions(partyName, selected) {
+    if (!partyName) return '<option value="">اختار الطرف الأول</option>';
+    var rec = (M.receivables() || []).filter(function (r) { return r.name === partyName; })[0];
+    var rows = rec ? (rec.byItem || []).filter(function (i) { return i.remaining > 0; }) : [];
+    if (!rows.length) return '<option value="">مفيش بنود على الطرف ده</option>';
+    return '<option value=""' + (selected ? '' : ' selected') + '>اختار البند</option>' + rows.map(function (it) {
+      var key = it.key || it.name;
+      return '<option value="' + U.esc(key) + '"' + (selected === key ? ' selected' : '') + '>' + U.esc(it.name || 'بدون بند') + ' — باقي ' + U.money(it.remaining) + '</option>';
+    }).join('');
+  }
   function catItemField(mainId, selected) {
     var opts = itemOptions(mainId, selected);
     return '<div class="field" id="f-cat-item-wrap"' + (opts ? '' : ' hidden') + '><label for="f-cat-item">البند</label>' +
@@ -204,24 +215,19 @@
     }
 
     if (d.type === 'collect') {
-      var recv = M.receivables();
-      /* القائمة ببنود كل طرف — التحصيل بيتطبق على البند المختار بس */
-      var recvOpts = [];
-      var recvHtml = recv.map(function (r) {
-        var rows = (r.byItem || []).filter(function (i) { return i.remaining > 0; });
-        if (!rows.length) return '';
-        return '<optgroup label="' + U.esc(r.name) + '">' + rows.map(function (it) {
-          var idx = recvOpts.push({ party: r.name, key: it.key || it.name, remaining: it.remaining }) - 1;
-          var sel = (d.collectRef === r.name && d.collectItem === (it.key || it.name)) ? ' selected' : '';
-          return '<option value="' + idx + '"' + sel + '>' + U.esc(it.name || 'بدون بند') + ' — باقي ' + U.money(it.remaining) + '</option>';
-        }).join('') + '</optgroup>';
-      }).join('');
-      window.__recvOpts = recvOpts;
-      h += '<div class="field span2"><label for="f-collect">المستحق من مين</label><select id="f-collect" class="select">' +
-        (recvHtml
-          ? '<option value=""' + (d.collectRef ? '' : ' selected') + '>اختار البند</option>' + recvHtml
-          : '<option value="">مفيش مستحقات مسجلة</option>') + '</select>' +
-        '<div class="hint">بتختار البند نفسه — والتحصيل بيتطبق على البند ده بس، وبيتعمل صف تحصيل واحد.</div></div>';
+      /* خطوتين: الطرف الأول، وبعد كده بند من بنوده */
+      var recv = M.receivables().filter(function (r) {
+        return (r.byItem || []).some(function (i) { return i.remaining > 0; });
+      });
+      var partyHtml = recv.length
+        ? '<option value=""' + (d.collectRef ? '' : ' selected') + '>اختار الطرف</option>' + recv.map(function (r) {
+            return '<option value="' + U.esc(r.name) + '"' + (d.collectRef === r.name ? ' selected' : '') + '>' + U.esc(r.name) + ' — باقي ' + U.money(r.remaining) + '</option>';
+          }).join('')
+        : '<option value="">مفيش مستحقات مسجلة</option>';
+      h += '<div class="field"><label for="f-collect">المستحق من مين</label><select id="f-collect" class="select">' + partyHtml + '</select></div>';
+      h += '<div class="field"><label for="f-collect-item">البند</label><select id="f-collect-item" class="select">' +
+        collectItemOptions(d.collectRef, d.collectItem) + '</select></div>';
+      h += '<div class="field span2"><div class="hint">بتختار البند نفسه — والتحصيل بيتطبق على البند ده بس، وبيتعمل صف تحصيل واحد.</div></div>';
       h += '<div class="field"><label for="f-amount">المبلغ المحصّل</label><input id="f-amount" class="input" type="number" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
       h += noPay
         ? '<div class="field span2">' + VH.noTargetsBox({ title: 'مفيش حساب تحط فيه التحصيل', sub: 'ضيف خزنة الكاش الأول وبعدها تسجل التحصيل.' }) + '</div>'
@@ -315,12 +321,8 @@
         if (g('#f-3p-name') !== undefined) d.thirdName = g('#f-3p-name');
         if (g('#f-3p-new') !== undefined) d.thirdNew = g('#f-3p-new');
         if (g('#f-3p-owed') !== undefined) d.thirdOwed = g('#f-3p-owed');
-        if (g('#f-collect') !== undefined) {
-          var rawSel = g('#f-collect');
-          var rc = rawSel === '' ? null : (window.__recvOpts || [])[Number(rawSel)];
-          d.collectRef = rc ? rc.party : '';
-          d.collectItem = rc ? rc.key : '';
-        }
+        if (g('#f-collect') !== undefined) d.collectRef = g('#f-collect') || '';
+        if (g('#f-collect-item') !== undefined) d.collectItem = g('#f-collect-item') || '';
         if (g('#f-loan-item') !== undefined) d.partyItem = g('#f-loan-item');
         if (g('#f-new-loan-item') !== undefined) d.newLoanItem = g('#f-new-loan-item');
         if (form.querySelector('#f-hist')) d.historical = !!form.querySelector('#f-hist').checked;
@@ -475,9 +477,19 @@
         }
         if (e.target.id === 'f-pay') payNote();
         if (e.target.id === 'f-collect') {
-          var rc2 = (window.__recvOpts || [])[Number(e.target.value)];
+          d.collectRef = e.target.value;
+          d.collectItem = '';
+          var isel = form.querySelector('#f-collect-item');
+          if (isel) isel.innerHTML = collectItemOptions(d.collectRef, '');
           var amtEl2 = form.querySelector('#f-amount');
-          if (rc2 && amtEl2) { amtEl2.value = rc2.remaining; d.amount = rc2.remaining; }
+          if (amtEl2) { amtEl2.value = ''; d.amount = ''; }
+        }
+        if (e.target.id === 'f-collect-item') {
+          d.collectItem = e.target.value;
+          var rec2 = (M.receivables() || []).filter(function (r) { return r.name === d.collectRef; })[0];
+          var row2 = rec2 ? (rec2.byItem || []).filter(function (i) { return (i.key || i.name) === d.collectItem; })[0] : null;
+          var amtEl3 = form.querySelector('#f-amount');
+          if (row2 && amtEl3) { amtEl3.value = row2.remaining; d.amount = row2.remaining; }
         }
         if (e.target.id === 'f-loan-item') { d.partyItem = e.target.value; }
         if (e.target.id === 'f-3p-name') {
@@ -621,7 +633,8 @@
       if (!d.from || !d.to) { U.toast('اختار الحساب والكارت', 'err'); return; }
       t = { type: 'cardpay', date: date, amount: amount, accountId: d.from, toCardId: d.to, note: (d.note || '').trim() || 'سداد كارت' };
     } else if (d.type === 'collect') {
-      if (!d.collectRef || !d.collectItem) { U.toast('لازم تختار بند', 'err'); return; }
+      if (!d.collectRef) { U.toast('لازم تختار طرف', 'err'); return; }
+      if (!d.collectItem) { U.toast('لازم تختار بند', 'err'); return; }
       if (amount <= 0) { U.toast('اكتب المبلغ المحصّل', 'err'); return; }
       var accParts = (d.pay || '').split(':');
       if (accParts[0] !== 'acc' || !accParts[1]) { U.toast('اختار الحساب اللي الفلوس تتحط فيه', 'err'); return; }
