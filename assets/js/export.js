@@ -55,7 +55,7 @@
       if (t.type === 'income' && t.accountId === a.id) b += amt;
       else if (t.type === 'collect' && t.accountId === a.id) b += amt;
       else if (t.type === 'expense' && t.payKind === 'account' && t.accountId === a.id) b -= amt;
-      else if (t.type === 'loan' && t.accountId === a.id) b -= amt;
+      else if (t.type === 'loan' && t.payKind !== 'card' && t.accountId === a.id) b -= amt;
       else if (t.type === 'transfer') {
         if (t.accountId === a.id) b -= amt;
         if (t.toAccountId === a.id) b += amt;
@@ -68,6 +68,7 @@
     M.db.transactions.forEach(function (t) {
       if (String(t.date) > to) return;
       if (t.type === 'expense' && t.payKind === 'card' && t.cardId === id) used += U.num(t.amount);
+      else if (t.type === 'loan' && t.payKind === 'card' && t.cardId === id) used += U.num(t.amount);
       else if (t.type === 'cardpay' && t.toCardId === id) used -= U.num(t.amount);
     });
     return Math.max(0, used);

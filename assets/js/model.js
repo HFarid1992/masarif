@@ -6,6 +6,12 @@
 
   var PALETTE = ['#0e7c6b', '#3c7dd9', '#d98b3a', '#a15fb0', '#d95f6a', '#4aa3a3', '#8a8f3c', '#6b7a8f', '#c26b9a', '#5b8c5a', '#9c7a4a', '#4f6bd8'];
 
+  /* الحركة محتاجة حساب؟ — السلفة على كارت بتتحسب على الكارت مش على حساب */
+  function needsAccOf(t) {
+    return (t.type === 'income' || t.type === 'collect' || t.type === 'cardpay' || t.type === 'transfer' ||
+      (t.type === 'expense' && t.payKind !== 'card') || (t.type === 'loan' && t.payKind !== 'card'));
+  }
+
   /* توحيد الاسم للمقارنة: تشكيل/تطويل/همزات/ة/ى + مسافات + حالة الحروف */
   function normName(x) {
     return String(x == null ? '' : x)
@@ -704,7 +710,7 @@
         if (t.type === 'income' && t.accountId === id) b += amt;
         else if (t.type === 'collect' && t.accountId === id) b += amt;
         else if (t.type === 'expense' && t.payKind === 'account' && t.accountId === id) b -= amt;
-        else if (t.type === 'loan' && t.accountId === id) b -= amt;
+        else if (t.type === 'loan' && t.payKind !== 'card' && t.accountId === id) b -= amt;
         else if (t.type === 'transfer') {
           if (t.accountId === id) b -= amt;
           if (t.toAccountId === id) b += amt;
@@ -717,6 +723,7 @@
       M.db.transactions.forEach(function (t) {
         if (t.historical) return;
         if (t.type === 'expense' && t.payKind === 'card' && t.cardId === id) used += U.num(t.amount);
+        else if (t.type === 'loan' && t.payKind === 'card' && t.cardId === id) used += U.num(t.amount);
         else if (t.type === 'cardpay' && t.toCardId === id) used -= U.num(t.amount);
       });
       return Math.max(0, used);
@@ -1593,7 +1600,7 @@
         if (t.accountName) t.accountId = accByName[normName(t.accountName)] || t.accountId || null;
         if (t.cardName) t.cardId = cardByName[normName(t.cardName)] || t.cardId || null;
         /* لو الحركة على حساب/كارت مش موجود ومش مختار نستورده — بنتخطاها ونقول */
-        var needsAcc = (t.type === 'income' || t.type === 'loan' || t.type === 'collect' || t.type === 'cardpay' || t.type === 'transfer' || (t.type === 'expense' && t.payKind !== 'card'));
+        var needsAcc = needsAccOf(t);
         var needsCard = (t.payKind === 'card' || t.type === 'cardpay' || t.type === 'transfer');
         if (needsAcc && !t.accountId) { out.skipped++; return; }
         if (t.type === 'cardpay' && !t.cardId) { out.skipped++; return; }
@@ -1746,8 +1753,7 @@
       }
       var linked = { acc: 0, card: 0, cat: 0, noAcc: 0 };
       work.transactions.forEach(function (t) {
-        var needsAcc = (t.type === 'income' || t.type === 'loan' || t.type === 'collect' || t.type === 'cardpay' ||
-          t.type === 'transfer' || (t.type === 'expense' && t.payKind !== 'card'));
+        var needsAcc = needsAccOf(t);
         var needsCard = (t.payKind === 'card' || t.type === 'cardpay' || t.type === 'transfer');
         if (needsAcc) {
           var a2 = fix(t.accountId, 'accounts');
@@ -1816,8 +1822,7 @@
       (M.db.cards || []).forEach(function (c) { cards[c.id] = 1; });
       (M.db.categories || []).forEach(function (c) { cats[c.id] = 1; });
       return (M.db.transactions || []).filter(function (t) {
-        var needsAcc = (t.type === 'income' || t.type === 'loan' || t.type === 'collect' || t.type === 'cardpay' ||
-          t.type === 'transfer' || (t.type === 'expense' && t.payKind !== 'card'));
+        var needsAcc = needsAccOf(t);
         var needsCard = (t.payKind === 'card' || t.type === 'cardpay' || t.type === 'transfer');
         if (needsAcc && (!t.accountId || !accs[t.accountId])) return true;
         if (t.toAccountId && !accs[t.toAccountId]) return true;
@@ -1847,8 +1852,7 @@
       try { localStorage.setItem('masarif.prerestore.v1', JSON.stringify({ at: new Date().toISOString(), sections: ['قبل ربط الحركات'], db: M.db })); } catch (e) {}
       var n = 0, accN = 0, cardN = 0, catN = 0;
       list.forEach(function (t) {
-        var needsAcc = (t.type === 'income' || t.type === 'loan' || t.type === 'collect' || t.type === 'cardpay' ||
-          t.type === 'transfer' || (t.type === 'expense' && t.payKind !== 'card'));
+        var needsAcc = needsAccOf(t);
         var needsCard = (t.payKind === 'card' || t.type === 'cardpay' || t.type === 'transfer');
         if (needsAcc && (!t.accountId || !accs[t.accountId]) && defAcc) { t.accountId = defAcc.id; accN++; }
         if (t.toAccountId && !accs[t.toAccountId] && defAcc) { t.toAccountId = defAcc.id; accN++; }

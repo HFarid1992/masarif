@@ -164,9 +164,17 @@
       h += loanItemField(d.thirdName, d.partyItem);
       h += '<div class="field"><label for="f-amount">المبلغ</label><input id="f-amount" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
       h += '<div class="field span2" id="newparty-wrap"' + (d.thirdName === '__new' ? '' : ' hidden') + '><label for="f-3p-new">اسم الشخص الجديد</label><input id="f-3p-new" class="input" placeholder="مثال: محمود" value="' + U.esc(d.thirdNew) + '"><div class="hint">هيتحفظ في قائمة الأطراف وتختاره بعد كده على طول.</div></div>';
-      h += noAcc
-        ? '<div class="field span2">' + VH.noTargetsBox({ title: 'مفيش حساب تطلع منه السلفة', sub: 'ضيف خزنة الكاش الأول، وبعدها تقدر تسجل السلفة.' }) + '</div>'
-        : '<div class="field span2"><label for="f-from">طلعت منين</label><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select><div class="inline-note">الفلوس بتتخصم من الحساب بس مش بتتحسب مصروف — بتتحسب مستحقة عند الشخص لحد ما ترجع.</div></div>';
+      /* نفس اختيار المصروف على خطوتين: طريقة الدفع (خزنة/حسابات/كروت) وبعدها الحساب */
+      var payKeys = VH.payTypes().map(function (x) { return x.key; });
+      var loanPayType = VH.payTypeOf(d.pay);
+      if (payKeys.indexOf(loanPayType) === -1) loanPayType = payKeys[0] || '';
+      h += noPay
+        ? '<div class="field span2">' + VH.noTargetsBox({ title: 'مفيش حاجة تطلع منها السلفة', sub: 'ضيف خزنة الكاش أو كارت، وبعدها تقدر تسجل السلفة.' }) + '</div>'
+        : '<div class="field"><label for="f-pay-type">طريقة الدفع</label><select id="f-pay-type" class="select">' + VH.payTypes().map(function (tp) {
+            return '<option value="' + tp.key + '"' + (loanPayType === tp.key ? ' selected' : '') + '>' + tp.label + '</option>';
+          }).join('') + '</select></div>' +
+          '<div class="field"><label for="f-pay">الحساب</label><select id="f-pay" class="select">' + VH.payOptionsOf(loanPayType, d.pay) + '</select><div class="inline-note" id="pay-note"></div></div>' +
+          '<div class="field span2"><div class="inline-note">الفلوس بتتخصم من الحساب أو الكارت بس مش بتتحسب مصروف — بتتحسب مستحقة عند الشخص لحد ما ترجع.</div></div>';
       h += '<div class="field span2"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
     }
 
@@ -204,7 +212,7 @@
       h += '<div class="field"><label for="f-amount">المبلغ المحصّل</label><input id="f-amount" class="input" type="number" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
       h += noPay
         ? '<div class="field span2">' + VH.noTargetsBox({ title: 'مفيش حساب تحط فيه التحصيل', sub: 'ضيف خزنة الكاش الأول وبعدها تسجل التحصيل.' }) + '</div>'
-        : '<div class="field"><label for="f-pay">يتحط في</label><select id="f-pay" class="select">' + VH.payOptions(d.pay) + '</select></div>';
+        : '<div class="field"><label for="f-pay">يتحط في</label><select id="f-pay" class="select">' + VH.payOptions(d.pay, true) + '</select></div>';
       h += '<div class="field span2"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
     }
 
@@ -490,6 +498,9 @@
         App.render();
       };
 
+      /* القيمة المعروضة في «الحساب» هي الحقيقة — لو النوع اتغيّر والاختيار مش موجود */
+      var paySel = form.querySelector('#f-pay');
+      if (paySel && paySel.value && paySel.value !== d.pay) d.pay = paySel.value;
       payNote();
     }
   };
@@ -504,7 +515,7 @@
     if (d.type === 'expense' || d.type === 'income' || d.type === 'collect') {
       if (!nAcc && !nCards) { U.toast('مفيش حسابات لسه — اضغط «ضيف خزنة الكاش» فوق وتقدر تسجل على طول.', 'err'); return; }
     } else if (d.type === 'loan') {
-      if (!nAcc) { U.toast('مفيش حسابات لسه — اضغط «ضيف خزنة الكاش» فوق.', 'err'); return; }
+      if (!nAcc && !nCards) { U.toast('مفيش حسابات ولا كروت لسه — ضيف خزنة الكاش أو كارت الأول.', 'err'); return; }
     } else if (d.type === 'transfer') {
       if (nAcc < 2) { U.toast('التحويل محتاج حسابين على الأقل — ضيف حساب تاني من صفحة الأرصدة.', 'err'); return; }
     } else if (d.type === 'cardpay') {
@@ -556,7 +567,8 @@
         M.addParty(ln);
       }
       if (!ln) { U.toast('اختار الشخص أو ضيف واحد جديد', 'err'); return; }
-      if (!d.from) { U.toast('اختار طلعت منين', 'err'); return; }
+      var lpay = (d.pay || '').split(':');
+      if (!lpay[1]) { U.toast('اختار طلعت منين', 'err'); return; }
       var loanItem = (d.partyItem || '').trim();
       var newItem = (d.newLoanItem || '').trim();
       if (newItem) {
@@ -564,7 +576,10 @@
         loanItem = made ? made.name : newItem;
       }
       t = {
-        type: 'loan', date: date, amount: amount, accountId: d.from, payKind: 'account',
+        type: 'loan', date: date, amount: amount,
+        payKind: lpay[0] === 'card' ? 'card' : 'account',
+        accountId: lpay[0] === 'acc' ? lpay[1] : null,
+        cardId: lpay[0] === 'card' ? lpay[1] : null,
         note: (d.note || '').trim() || 'سلفة لـ ' + ln,
         thirdParty: { name: ln, owed: 0, collected: 0 }
       };
@@ -581,8 +596,9 @@
     } else if (d.type === 'collect') {
       if (!d.collectRef) { U.toast('مفيش مستحق مختار', 'err'); return; }
       if (amount <= 0) { U.toast('اكتب المبلغ المحصّل', 'err'); return; }
-      var acc = (d.pay || '').split(':')[1];
-      if (!acc) { U.toast('اختار الفلوس تتحط فين', 'err'); return; }
+      var accParts = (d.pay || '').split(':');
+      if (accParts[0] !== 'acc' || !accParts[1]) { U.toast('اختار الحساب اللي الفلوس تتحط فيه', 'err'); return; }
+      var acc = accParts[1];
       var rec0 = (M.receivables() || []).filter(function (x) { return x.name === d.collectRef; })[0];
       var base0 = rec0 ? rec0.remaining : 0;
       var extra0 = Math.round((amount - base0) * 100) / 100;
@@ -726,12 +742,29 @@
     render: function () {
       var f = M.state.txFilter;
       var all = f.allMonths ? M.db.transactions.slice() : M.inMonth(M.state.month, null, M.state.day || null);
+      /* النوع المختار (خزنة/بنك/محفظة/كارت) بيفلتر لوحده لحد ما يختار حساب معيّن */
+      var typeIds = null;
+      if (f.src === 'all' && f.srcType && f.srcType !== 'all') {
+        typeIds = { acc: [], card: [] };
+        if (f.srcType === 'card') {
+          typeIds.card = M.db.cards.map(function (c) { return c.id; });
+        } else {
+          M.db.accounts.forEach(function (a) {
+            var kind = a.kind === 'wallet' ? 'wallet' : (a.kind === 'cash' ? 'cash' : 'bank');
+            if (kind === f.srcType) typeIds.acc.push(a.id);
+          });
+        }
+      }
       var list = all.filter(function (t) {
         if (f.type !== 'all' && t.type !== f.type) return false;
         if (f.src !== 'all') {
           if (f.src === 'cash') { var ca = M.cashAccount(); if (!ca || t.accountId !== ca.id) return false; }
           else if (f.src.indexOf('acc:') === 0 && t.accountId !== f.src.slice(4) && t.toAccountId !== f.src.slice(4)) return false;
           else if (f.src.indexOf('card:') === 0 && t.cardId !== f.src.slice(5) && t.toCardId !== f.src.slice(5)) return false;
+        } else if (typeIds) {
+          if (f.srcType === 'card') {
+            if (typeIds.card.indexOf(t.cardId) === -1 && typeIds.card.indexOf(t.toCardId) === -1) return false;
+          } else if (typeIds.acc.indexOf(t.accountId) === -1 && typeIds.acc.indexOf(t.toAccountId) === -1) return false;
         }
         if (f.q) {
           var q = f.q.trim();

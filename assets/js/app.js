@@ -217,6 +217,9 @@
       if (!App.allowed(view)) view = 'dashboard';
       /* كل صفحة بتفتح على حالتها الأساسية: نخرج من أي قسم/تاب/تعديل جوه الصفحة اللي كنا فيها */
       if (App.current && App.current !== view) App.resetViewState();
+      /* «تعديل حركة» بيفتح صفحة الإضافة — بنرجّع التعديل بعد تصفير الحالة عشان الحفظ يعدّل مش يضيف */
+      if (view === 'add' && App._pendingEdit) M.state.editingId = App._pendingEdit;
+      App._pendingEdit = null;
       App.current = view;
       App.render();
     },
@@ -517,6 +520,7 @@
       var t = M.txn(id);
       if (!t) return;
       M.state.editingId = id;
+      App._pendingEdit = id;
       M.state.draft = {
         type: t.type, date: t.date,
         qty: t.qty || 1, price: t.unitPrice != null ? t.unitPrice : '', amount: t.amount,
@@ -526,7 +530,7 @@
         third: !!(t.thirdParty && U.num(t.thirdParty.owed) > 0),
         thirdName: t.thirdParty ? t.thirdParty.name : '',
         thirdOwed: t.thirdParty ? t.thirdParty.owed : '',
-        from: t.accountId || '',
+        from: t.payKind === 'card' ? '' : (t.accountId || ''),
         to: t.toAccountId || t.toCardId || '',
         collectRef: t.refTxnId || '',
         partyItem: t.partyItem || '', newLoanItem: ''

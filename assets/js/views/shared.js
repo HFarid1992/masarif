@@ -328,7 +328,7 @@
       return out;
     },
 
-    payOptions: function (selected) {
+    payOptions: function (selected, accountsOnly) {
       var out = '', cash = M.accountsOrdered().filter(function (a) { return a.kind === 'cash'; });
       if (cash.length) {
         out += '<optgroup label="الخزنة">';
@@ -346,7 +346,7 @@
         });
         out += '</optgroup>';
       });
-      if (M.db.cards.length) {
+      if (!accountsOnly && M.db.cards.length) {
         out += '<optgroup label="كريدت كارد">';
         M.cardsOrdered().forEach(function (c) {
           out += '<option value="card:' + c.id + '"' + (selected === 'card:' + c.id ? ' selected' : '') + '>' + U.esc(c.name) + ' — متاح ' + U.money(M.cardAvailable(c.id)) + '</option>';
