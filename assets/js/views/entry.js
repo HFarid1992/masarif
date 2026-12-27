@@ -114,11 +114,10 @@
       '</div></div>';
   }
 
-  /* نفس صندوق الإجمالي في كل التبويبات — بس المبلغ هنا بيتكتب بالإيد */
-  function plainAmountField(d) {
-    return '<div class="field span2"><div class="total-box"><span class="lbl">الإجمالي</span>' +
-      '<input id="f-amount" class="input-lg" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + (d.amount === '' ? '' : d.amount) + '" style="border:0;background:transparent;text-align:left;padding:0;height:auto;color:var(--brand-dark);font-weight:700;width:50%">' +
-      '</div></div>';
+  /* سطر المبلغ في التبويبات اللي مالهاش كمية × سعر — نفس موضع سطر الكمية/السعر في المصروف */
+  function plainAmountField(d, label) {
+    return '<div class="field span2"><label for="f-amount">' + (label || 'المبلغ') + '</label>' +
+      '<input id="f-amount" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + (d.amount === '' ? '' : d.amount) + '"></div>';
   }
 
   function renderForm(d) {
@@ -163,16 +162,18 @@
             title: d.type === 'income' ? 'مفيش حساب تستلم فيه الفلوس' : 'مفيش حساب تدفع منه',
             sub: 'ضيف خزنة الكاش بزرار واحد، وبعدها تسجل الحركة على طول من غير ما تسيب الصفحة.'
           }) + '</div>'
-        : '<div class="field span2"><div class="pay-row">' +
+        : '<div class="field span2"><div class="pay-row' + (d.type === 'income' ? ' no-fee' : '') + '">' +
           '<div class="pr-type"><label for="f-pay-type" class="lbl-sm">' + (d.type === 'income' ? 'استلمت الفلوس في' : 'طريقة الدفع') + '</label><select id="f-pay-type" class="select">' + VH.payTypes().map(function (t) {
             return '<option value="' + t.key + '"' + (VH.payTypeOf(d.pay) === t.key ? ' selected' : '') + '>' + t.label + '</option>';
           }).join('') + '</select></div>' +
           '<div class="pr-acc"><label for="f-pay" class="lbl-sm">الحساب</label>' +
           '<select id="f-pay" class="select">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select></div>' +
+          /* الدخل فلوس داخلة — مفيش خانة عمولة فيه */
+          (d.type === 'income' ? '' :
           '<div class="pr-fee" id="fee-wrap" hidden>' +
           '<label for="f-fee" class="lbl-sm">عمولة</label>' +
           '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" value="' + U.esc(d.fee) + '">' +
-          '</div>' +
+          '</div>') +
           '</div>' +
           '<div class="inline-note" id="pay-note"></div>' +
           '<div class="hint" id="fee-hint" hidden>عمولة البنك اختيارية — سيبها فاضية أو 0 لو مفيش. بتتخصم من الحساب البنكي لوحدها وبتتسجل مصروف على صنف Haitham بند «مصاريف تحويل انستا».</div></div>';
@@ -196,6 +197,7 @@
       h += loanItemField(d.thirdName, d.partyItem);
       h += '<div class="field"><label for="f-note">البيان</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
       h += '<div class="field span2" id="newparty-wrap"' + (d.thirdName === '__new' ? '' : ' hidden') + '><label for="f-3p-new">اسم الشخص الجديد</label><input id="f-3p-new" class="input" placeholder="مثال: محمود" value="' + U.esc(d.thirdNew) + '"><div class="hint">هيتحفظ في قائمة الأطراف وتختاره بعد كده على طول.</div></div>';
+      h += plainAmountField(d);
       /* نفس اختيار المصروف على خطوتين: طريقة الدفع (خزنة/حسابات/كروت) وبعدها الحساب */
       var payKeys = VH.payTypes().map(function (x) { return x.key; });
       var loanPayType = VH.payTypeOf(d.pay);
@@ -216,7 +218,6 @@
           '<div class="inline-note" id="pay-note"></div>' +
           '<div class="hint" id="fee-hint" hidden>عمولة البنك اختيارية — سيبها فاضية أو 0 لو مفيش. بتتخصم من الحساب البنكي لوحدها وبتتسجل مصروف على صنف Haitham بند «مصاريف تحويل انستا».</div></div>' +
           '<div class="field span2"><div class="inline-note">الفلوس بتتخصم من الحساب أو الكارت بس مش بتتحسب مصروف — بتتحسب مستحقة عند الشخص لحد ما ترجع.</div></div>';
-      h += plainAmountField(d);
     }
 
     if (d.type === 'transfer' || d.type === 'cardpay') {
@@ -236,6 +237,7 @@
           }).join('') + '</select></div>';
         }
         h += '<div class="field span2"><label for="f-note">البيان</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
+        h += plainAmountField(d);
         h += '<div class="field span2"><div class="pay-row pay-row-2">' +
           '<div class="pr-acc"><label for="f-from" class="lbl-sm">من حساب</label>' +
           '<select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>' +
@@ -249,7 +251,6 @@
             : 'العمولة اختيارية — بتتخصم من الحساب المصدر البنكي، والمستقبل بيستلم المبلغ بس. بتتسجل على صنف Haitham بند «مصاريف تحويل انستا».') + '</div>' +
           '<div class="inline-note" id="pay-note"></div></div>';
       }
-      h += plainAmountField(d);
     }
 
     if (d.type === 'collect') {
@@ -267,12 +268,12 @@
         collectItemOptions(d.collectRef, d.collectItem) + '</select></div>';
       h += '<div class="field"><label for="f-note">البيان</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
       h += '<div class="field span2"><div class="hint">بتختار البند نفسه — والتحصيل بيتطبق على البند ده بس، وبيتعمل صف تحصيل واحد.</div></div>';
+      h += plainAmountField(d, 'المبلغ المحصّل');
       h += noPay
         ? '<div class="field span2">' + VH.noTargetsBox({ title: 'مفيش حساب تحط فيه التحصيل', sub: 'ضيف خزنة الكاش الأول وبعدها تسجل التحصيل.' }) + '</div>'
         : '<div class="field span2"><div class="pay-row pay-row-2 no-fee"><div class="pr-acc">' +
           '<label for="f-pay" class="lbl-sm">يتحط في</label>' +
           '<select id="f-pay" class="select">' + VH.payOptions(d.pay, true) + '</select></div></div></div>';
-      h += plainAmountField(d);
     }
 
     h += '</div>';
