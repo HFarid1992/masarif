@@ -980,15 +980,20 @@
       M.op({ op: 'txn_bulk_delete', ids: uniq, kind: 'txn', action: 'حذف', summary: gone.length + ' حركة (بالاختيار)' });
       return { count: gone.length, summary: gone.length + ' حركة' };
     },
-    /* تصنيف «عمولات بنكية» — بيتعمل أول مرة لوحده */
-    feeCategory: function () {
-      var name = 'عمولات بنكية';
-      var c = (M.db.categories || []).filter(function (x) { return x.name === name && x.kind === 'expense'; })[0];
-      if (c) return c.id;
-      var made = M.addCategory(name, 'expense', null);
-      return made ? made.id : null;
+    /* بند العمولة الثابت — بيتعمل أول مرة جوه صنف الحركة الأصلية */
+    FEE_ITEM: 'مصاريف تحويل انستا',
+    feeItemFor: function (parentId) {
+      var nm = M.FEE_ITEM, pid = parentId || null;
+      var hit = (M.db.categories || []).filter(function (x) {
+        return x.kind === 'expense' && x.name === nm && (pid ? x.parentId === pid : !x.parentId);
+      })[0];
+      if (hit) return hit.id;
+      var made = M.addCategory(nm, 'expense', pid);
+      if (made) return made.id;
+      var any = (M.db.categories || []).filter(function (x) { return x.kind === 'expense' && x.name === nm; })[0];
+      return any ? any.id : null;
     },
-    /* عمولة على حركة: بتتسجل مصروف لوحدها على نفس الحساب ومرتبطة بالحركة */
+    /* عمولة على حركة: صف مصروف لوحده على نفس الحساب، بنفس صنف الحركة وبند «مصاريف تحويل انستا» */
     syncFee: function (t) {
       if (!t || !t.id) return null;
       var fee = Math.round(U.num(t.fee) * 100) / 100;
@@ -997,15 +1002,19 @@
         if (existing) M.removeTxn(existing.id);
         return null;
       }
-      var catId = M.feeCategory();
+      var srcCat = t.categoryId ? M.category(t.categoryId) : null;
+      var parentId = (srcCat && srcCat.kind === 'expense') ? (srcCat.parentId || srcCat.id) : null;
+      var catId = M.feeItemFor(parentId) || t.categoryId || null;
+      var srcNote = (t.note || '').trim();
+      var feeNote = 'عمولة تحويل' + (srcNote ? ' — ' + srcNote : '');
       if (existing) {
-        M.updateTxn(existing.id, { amount: fee, unitPrice: fee, date: t.date, accountId: t.accountId, categoryId: catId });
+        M.updateTxn(existing.id, { amount: fee, unitPrice: fee, date: t.date, accountId: t.accountId, categoryId: catId, note: feeNote });
         return existing;
       }
       return M.addTxn({
         type: 'expense', date: t.date, categoryId: catId, amount: fee, qty: 1, unitPrice: fee,
         payKind: 'account', accountId: t.accountId, feeOfTxnId: t.id,
-        note: 'عمولة — ' + (t.note || 'حركة')
+        note: feeNote
       }, { silent: true });
     },
     collect: function (refTxnId, amount, accountId, date, opts) {

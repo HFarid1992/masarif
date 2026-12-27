@@ -141,8 +141,10 @@ M.syncFee(feeTxn);
 const feeRows = () => M.db.transactions.filter(t => t.feeOfTxnId === feeTxn.id);
 ok('العمولة اتسجلت صف مصروف واحد', feeRows().length === 1, feeRows().length);
 ok('الحساب اتخصم منه المبلغ + العمولة', near(M.accountBalance(bankAcc.id), bankBeforeFee - 1025), [M.accountBalance(bankAcc.id), bankBeforeFee - 1025]);
-const feeCat = M.db.categories.filter(c => c.name === 'عمولات بنكية')[0];
-ok('تصنيف «عمولات بنكية» اتعمل', !!feeCat && feeRows()[0].categoryId === feeCat.id);
+const feeCat = M.category(feeRows()[0].categoryId);
+ok('العمولة على بند «مصاريف تحويل انستا»', !!feeCat && feeCat.name === 'مصاريف تحويل انستا', feeCat && feeCat.name);
+ok('البند جوه نفس صنف الحركة الأصلية', !!feeCat && feeCat.parentId === 'cat-other', feeCat && feeCat.parentId);
+ok('وصف العمولة «عمولة تحويل — بيان الحركة»', feeRows()[0].note === 'عمولة تحويل — صرف بعمولة', feeRows()[0].note);
 ok('العمولة بتتحسب مصروف في التقارير', near(M.monthStats(m).expense, expBase + 1000 + 25), [M.monthStats(m).expense, expBase + 1025]);
 
 /* تعديل العمولة بيحدّث نفس الصف مش بيضيف واحد */

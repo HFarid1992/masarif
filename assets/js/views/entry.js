@@ -165,7 +165,7 @@
           '</div>' +
           '</div>' +
           '<div class="inline-note" id="pay-note"></div>' +
-          '<div class="hint" id="fee-hint" style="margin-top:4px" hidden>عمولة البنك اختيارية — سيبها فاضية أو 0 لو مفيش. بتتخصم من الحساب البنكي لوحدها وبتتسجل مصروف في «عمولات بنكية».</div></div>';
+          '<div class="hint" id="fee-hint" style="margin-top:4px" hidden>عمولة البنك اختيارية — سيبها فاضية أو 0 لو مفيش. بتتخصم من الحساب البنكي لوحدها وبتتسجل مصروف على بند «مصاريف تحويل انستا» جوه نفس الصنف.</div></div>';
       h += amountField(d);
       if (d.type === 'expense') {
         h += '<div class="field span2" style="padding:12px 14px;background:var(--surface-2);border-radius:12px;border:1px solid var(--line)">' +
@@ -215,7 +215,7 @@
           '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" value="' + U.esc(d.fee) + '">' +
           '</div>' +
           '</div>' +
-          '<div class="hint" id="fee-hint" style="margin-top:4px" hidden>العمولة اختيارية — بتتخصم من الحساب المصدر البنكي، والمستقبل بيستلم المبلغ بس.</div></div>';
+          '<div class="hint" id="fee-hint" style="margin-top:4px" hidden>العمولة اختيارية — بتتخصم من الحساب المصدر البنكي، والمستقبل بيستلم المبلغ بس. بتتسجل على بند «مصاريف تحويل انستا».</div></div>';
         if (d.type === 'transfer') {
           h += '<div class="field"><label for="f-to">إلى حساب</label><select id="f-to" class="select">' + VH.accountOptions(d.to) + '</select></div>';
         } else if (!M.db.cards.length) {
