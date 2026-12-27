@@ -218,7 +218,9 @@
       }).join('');
       window.__recvOpts = recvOpts;
       h += '<div class="field span2"><label for="f-collect">المستحق من مين</label><select id="f-collect" class="select">' +
-        (recvHtml || '<option value="">مفيش مستحقات مسجلة</option>') + '</select>' +
+        (recvHtml
+          ? '<option value=""' + (d.collectRef ? '' : ' selected') + '>اختار البند</option>' + recvHtml
+          : '<option value="">مفيش مستحقات مسجلة</option>') + '</select>' +
         '<div class="hint">بتختار البند نفسه — والتحصيل بيتطبق على البند ده بس، وبيتعمل صف تحصيل واحد.</div></div>';
       h += '<div class="field"><label for="f-amount">المبلغ المحصّل</label><input id="f-amount" class="input" type="number" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
       h += noPay
@@ -314,7 +316,8 @@
         if (g('#f-3p-new') !== undefined) d.thirdNew = g('#f-3p-new');
         if (g('#f-3p-owed') !== undefined) d.thirdOwed = g('#f-3p-owed');
         if (g('#f-collect') !== undefined) {
-          var rc = (window.__recvOpts || [])[Number(g('#f-collect'))];
+          var rawSel = g('#f-collect');
+          var rc = rawSel === '' ? null : (window.__recvOpts || [])[Number(rawSel)];
           d.collectRef = rc ? rc.party : '';
           d.collectItem = rc ? rc.key : '';
         }
@@ -618,7 +621,7 @@
       if (!d.from || !d.to) { U.toast('اختار الحساب والكارت', 'err'); return; }
       t = { type: 'cardpay', date: date, amount: amount, accountId: d.from, toCardId: d.to, note: (d.note || '').trim() || 'سداد كارت' };
     } else if (d.type === 'collect') {
-      if (!d.collectRef) { U.toast('مفيش مستحق مختار', 'err'); return; }
+      if (!d.collectRef || !d.collectItem) { U.toast('لازم تختار بند', 'err'); return; }
       if (amount <= 0) { U.toast('اكتب المبلغ المحصّل', 'err'); return; }
       var accParts = (d.pay || '').split(':');
       if (accParts[0] !== 'acc' || !accParts[1]) { U.toast('اختار الحساب اللي الفلوس تتحط فيه', 'err'); return; }
@@ -703,7 +706,7 @@
       if (d.pay) next.pay = d.pay;
       if (d.from) next.from = d.from;
       if (d.to) next.to = d.to;
-      if (d.collectRef) { next.collectRef = d.collectRef; next.collectItem = d.collectItem || ''; }
+      next.collectRef = ''; next.collectItem = '';   /* التحصيل بيبدأ فاضي كل مرة */
       if (d.catId && d.catId !== '__new') next.catId = d.catId;
       if (d.partyItem) next.partyItem = d.partyItem;
     }
