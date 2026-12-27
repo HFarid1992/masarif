@@ -132,6 +132,44 @@ ok('التحصيل اتربط بحركة الكهرباء', M.db.transactions.so
 [oA, oB, oC].forEach(t => M.removeTxn(t.id));
 M.db.transactions.filter(t => t.type === 'collect' && [oA.id, oB.id, oC.id].indexOf(t.refTxnId) > -1).forEach(t => M.removeTxn(t.id));
 
+console.log('\n— عمولة التحويل البنكي —');
+const bankAcc = M.db.accounts.filter(a => a.kind === 'bank')[0];
+const expBase = M.monthStats(m).expense;
+const bankBeforeFee = M.accountBalance(bankAcc.id);
+const feeTxn = M.addTxn({ type: 'expense', date: U.todayISO(), categoryId: 'cat-other', note: 'صرف بعمولة', amount: 1000, accountId: bankAcc.id, payKind: 'account', qty: 1, unitPrice: 1000, fee: 25 });
+M.syncFee(feeTxn);
+const feeRows = () => M.db.transactions.filter(t => t.feeOfTxnId === feeTxn.id);
+ok('العمولة اتسجلت صف مصروف واحد', feeRows().length === 1, feeRows().length);
+ok('الحساب اتخصم منه المبلغ + العمولة', near(M.accountBalance(bankAcc.id), bankBeforeFee - 1025), [M.accountBalance(bankAcc.id), bankBeforeFee - 1025]);
+const feeCat = M.db.categories.filter(c => c.name === 'عمولات بنكية')[0];
+ok('تصنيف «عمولات بنكية» اتعمل', !!feeCat && feeRows()[0].categoryId === feeCat.id);
+ok('العمولة بتتحسب مصروف في التقارير', near(M.monthStats(m).expense, expBase + 1000 + 25), [M.monthStats(m).expense, expBase + 1025]);
+
+/* تعديل العمولة بيحدّث نفس الصف مش بيضيف واحد */
+M.updateTxn(feeTxn.id, { fee: 40 });
+M.syncFee(M.txn(feeTxn.id));
+ok('تعديل العمولة بيحدّث نفس الصف', feeRows().length === 1 && near(feeRows()[0].amount, 40), feeRows().map(r => r.amount));
+ok('الرصيد اتحسب بالعمولة الجديدة', near(M.accountBalance(bankAcc.id), bankBeforeFee - 1040));
+
+/* العمولة صفر = مفيش صف ومفيش تغيير */
+M.updateTxn(feeTxn.id, { fee: 0 });
+M.syncFee(M.txn(feeTxn.id));
+ok('العمولة صفر بتشيل صف العمولة', feeRows().length === 0);
+ok('الرصيد رجع للمبلغ بس', near(M.accountBalance(bankAcc.id), bankBeforeFee - 1000));
+M.removeTxn(feeTxn.id);
+
+/* تحويل بعمولة: المصدر يتخصم المبلغ + العمولة والمستقبل يستلم المبلغ بس */
+const dest = M.db.accounts.filter(a => a.kind === 'bank' && a.id !== bankAcc.id)[0];
+const srcB = M.accountBalance(bankAcc.id), dstB = M.accountBalance(dest.id);
+const expBase2 = M.monthStats(m).expense;
+const tr = M.addTxn({ type: 'transfer', date: U.todayISO(), note: 'تحويل بعمولة', amount: 500, accountId: bankAcc.id, toAccountId: dest.id, fee: 10 });
+M.syncFee(tr);
+ok('التحويل: المصدر ناقص 500 + 10', near(M.accountBalance(bankAcc.id), srcB - 510), [M.accountBalance(bankAcc.id), srcB - 510]);
+ok('التحويل: المستقبل زايد 500 بس', near(M.accountBalance(dest.id), dstB + 500), [M.accountBalance(dest.id), dstB + 500]);
+ok('التحويل مش بيتحسب مصروف غير العمولة', near(M.monthStats(m).expense, expBase2 + 10), [M.monthStats(m).expense, expBase2 + 10]);
+M.db.transactions.filter(t => t.feeOfTxnId === tr.id).forEach(t => M.removeTxn(t.id));
+M.removeTxn(tr.id);
+
 console.log('\n— الحذف والتعديل —');
 const before = M.db.transactions.length;
 M.removeTxn(t3.id);

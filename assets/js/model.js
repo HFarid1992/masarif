@@ -980,6 +980,34 @@
       M.op({ op: 'txn_bulk_delete', ids: uniq, kind: 'txn', action: 'حذف', summary: gone.length + ' حركة (بالاختيار)' });
       return { count: gone.length, summary: gone.length + ' حركة' };
     },
+    /* تصنيف «عمولات بنكية» — بيتعمل أول مرة لوحده */
+    feeCategory: function () {
+      var name = 'عمولات بنكية';
+      var c = (M.db.categories || []).filter(function (x) { return x.name === name && x.kind === 'expense'; })[0];
+      if (c) return c.id;
+      var made = M.addCategory(name, 'expense', null);
+      return made ? made.id : null;
+    },
+    /* عمولة على حركة: بتتسجل مصروف لوحدها على نفس الحساب ومرتبطة بالحركة */
+    syncFee: function (t) {
+      if (!t || !t.id) return null;
+      var fee = Math.round(U.num(t.fee) * 100) / 100;
+      var existing = (M.db.transactions || []).filter(function (x) { return x.feeOfTxnId === t.id; })[0];
+      if (fee <= 0 || !t.accountId || t.payKind === 'card') {
+        if (existing) M.removeTxn(existing.id);
+        return null;
+      }
+      var catId = M.feeCategory();
+      if (existing) {
+        M.updateTxn(existing.id, { amount: fee, unitPrice: fee, date: t.date, accountId: t.accountId, categoryId: catId });
+        return existing;
+      }
+      return M.addTxn({
+        type: 'expense', date: t.date, categoryId: catId, amount: fee, qty: 1, unitPrice: fee,
+        payKind: 'account', accountId: t.accountId, feeOfTxnId: t.id,
+        note: 'عمولة — ' + (t.note || 'حركة')
+      }, { silent: true });
+    },
     collect: function (refTxnId, amount, accountId, date, opts) {
       if (!M.can('add_txn') || !M.can('edit_txn')) return M.denied('التحصيل محتاج صلاحية إضافة وتعديل حركة.');
       opts = opts || {};

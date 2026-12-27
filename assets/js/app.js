@@ -534,6 +534,7 @@
         from: t.payKind === 'card' ? '' : (t.accountId || ''),
         to: t.toAccountId || t.toCardId || '',
         collectRef: t.refTxnId || '',
+        fee: t.fee || '',
         partyItem: t.partyItem || '', newLoanItem: ''
       };
       App.go('add');

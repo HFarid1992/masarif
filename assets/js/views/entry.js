@@ -7,7 +7,7 @@
     return {
       type: 'expense', date: U.todayISO(), qty: 1, price: '', amount: '', note: '',
       catId: '', newCat: '', pay: '', third: false, thirdName: '', thirdNew: '', thirdOwed: '',
-      from: '', to: '', collectRef: '', collectItem: ''
+      from: '', to: '', collectRef: '', collectItem: '', fee: ''
     };
   }
   function draft() {
@@ -156,7 +156,8 @@
         : '<div class="field"><label for="f-pay-type">' + (d.type === 'income' ? 'استلمت الفلوس في' : 'طريقة الدفع') + '</label><select id="f-pay-type" class="select">' + VH.payTypes().map(function (t) {
             return '<option value="' + t.key + '"' + (VH.payTypeOf(d.pay) === t.key ? ' selected' : '') + '>' + t.label + '</option>';
           }).join('') + '</select></div>' +
-          '<div class="field"><label for="f-pay">الحساب</label><select id="f-pay" class="select">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select><div class="inline-note" id="pay-note"></div></div>';
+          '<div class="field"><label for="f-pay">الحساب</label><select id="f-pay" class="select">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select><div class="inline-note" id="pay-note"></div></div>' +
+          '<div class="field" style="max-width:150px"><label for="f-fee">عمولة</label><input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.fee) + '"><div class="hint" style="margin-top:4px">لو الحساب بنكي</div></div>';
       h += amountField(d);
       if (d.type === 'expense') {
         h += '<div class="field span2" style="padding:12px 14px;background:var(--surface-2);border-radius:12px;border:1px solid var(--line)">' +
@@ -200,6 +201,7 @@
       } else {
         h += '<div class="field"><label for="f-from">من حساب</label><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>';
         if (d.type === 'transfer') {
+          h += '<div class="field" style="max-width:150px"><label for="f-fee">عمولة</label><input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.fee) + '"><div class="hint" style="margin-top:4px">لو الحساب المصدر بنكي</div></div>';
           h += '<div class="field"><label for="f-to">إلى حساب</label><select id="f-to" class="select">' + VH.accountOptions(d.to) + '</select></div>';
         } else if (!M.db.cards.length) {
           h += '<div class="field"><label>الكارت</label><div class="inline-note">مفيش كروت مسجلة — ضيف كارت من صفحة الكروت الأول.</div></div>';
@@ -317,6 +319,7 @@
         if (g('#f-pay') !== undefined) d.pay = g('#f-pay');
         if (g('#f-from') !== undefined) d.from = g('#f-from');
         if (g('#f-to') !== undefined) d.to = g('#f-to');
+        if (g('#f-fee') !== undefined) d.fee = g('#f-fee');
         if (g('#f-3p')) d.third = form.querySelector('#f-3p').checked;
         if (g('#f-3p-name') !== undefined) d.thirdName = g('#f-3p-name');
         if (g('#f-3p-new') !== undefined) d.thirdNew = g('#f-3p-new');
@@ -337,7 +340,8 @@
         var parts = pay.split(':');
         if (parts[0] === 'acc') {
           var bal = M.accountBalance(parts[1]);
-          note.innerHTML = 'الرصيد الحالي ' + U.money(bal) + (amt ? ' — هيبقى <b>' + U.money(bal - amt) + '</b> بعد الحركة' : '');
+          var feeV = U.num((form.querySelector('#f-fee') || {}).value);
+          note.innerHTML = 'الرصيد الحالي ' + U.money(bal) + ((amt || feeV) ? ' — هيبقى <b>' + U.money(bal - amt - feeV) + '</b> بعد الحركة' + (feeV ? ' (منها عمولة ' + U.money(feeV) + ')' : '') : '');
         } else {
           var used = M.cardUsed(parts[1]), avail = M.cardAvailable(parts[1]);
           note.innerHTML = 'المتاح على الكارت ' + U.money(avail) + (amt ? ' — هيبقى <b>' + U.money(avail - amt) + '</b> بعد الحركة' : '');
@@ -446,7 +450,7 @@
 
       form.addEventListener('input', function (e) {
         if (e.target.id === 'f-qty' || e.target.id === 'f-price') recalc();
-        if (e.target.id === 'f-amount') payNote();
+        if (e.target.id === 'f-amount' || e.target.id === 'f-fee') payNote();
       });
 
       form.addEventListener('change', function (e) {
@@ -582,6 +586,10 @@
         accountId: pay[0] === 'acc' ? pay[1] : null,
         cardId: pay[0] === 'card' ? pay[1] : null
       };
+      if (d.type === 'expense' || d.type === 'income' || d.type === 'transfer') {
+        var feeVal = Math.round(U.num(d.fee) * 100) / 100;
+        t.fee = feeVal > 0 ? feeVal : 0;
+      }
       if (d.type === 'expense' && d.third) {
         var name = (d.thirdName || '').trim();
         if (name === '__new') {
@@ -672,10 +680,12 @@
         /* نحافظ على المبالغ اللي اتحصّلت قبل كده */
         if (old && old.thirdParty && t.thirdParty) t.thirdParty.collected = U.num(old.thirdParty.collected);
         M.updateTxn(M.state.editingId, t);
+        M.syncFee(M.txn(M.state.editingId));
         M.state.editingId = null;
         afterSave('تم حفظ التعديل', t, d);
       } else {
         M.addTxn(t);
+        M.syncFee(t);
         afterSave('تم تسجيل ' + VH.TYPE_LABEL[t.type] + ' — ' + U.money(t.amount), t, d);
       }
       M.state.month = U.monthOf(date);
@@ -720,6 +730,7 @@
       if (d.from) next.from = d.from;
       if (d.to) next.to = d.to;
       next.collectRef = ''; next.collectItem = '';   /* التحصيل بيبدأ فاضي كل مرة */
+      next.fee = '';                                  /* العمولة بتتكتب كل مرة */
       if (d.catId && d.catId !== '__new') next.catId = d.catId;
       if (d.partyItem) next.partyItem = d.partyItem;
     }
