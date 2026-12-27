@@ -147,7 +147,7 @@
           '<div class="field span2"><div class="row-between" style="background:var(--surface-2);padding:10px 14px;border-radius:12px"><span class="small muted">الباقي عليه</span><b class="t-info">' + U.money(rec.remaining) + '</b></div></div>' +
           (items.length > 1 ? '<div class="field span2"><label for="pc-item">تحصيل على إيه</label><select id="pc-item" class="select">' +
             '<option value="">الطرف كله — الأقدم الأول</option>' +
-            items.map(function (it) { return '<option value="' + U.esc(it.name) + '">' + U.esc(it.name || 'بدون بند') + ' — باقي ' + U.money(it.remaining) + '</option>'; }).join('') +
+            items.map(function (it) { return '<option value="' + U.esc(it.key || it.name) + '">' + U.esc(it.name || 'بدون بند') + ' — باقي ' + U.money(it.remaining) + '</option>'; }).join('') +
             '</select></div>' : '') +
           '<div class="field"><label for="pc-amount">المبلغ المحصّل</label><input id="pc-amount" class="input" type="number" step="any" min="0" value="' + rec.remaining + '"></div>' +
           '<div class="field"><label for="pc-date">التاريخ</label><input id="pc-date" class="input" type="date" value="' + U.todayISO() + '"></div>' +
@@ -158,7 +158,7 @@
           var itemSel = m.querySelector('#pc-item');
           var amt = m.querySelector('#pc-amount');
           if (itemSel) itemSel.onchange = function () {
-            var row = (rec.byItem || []).filter(function (x) { return x.name === itemSel.value; })[0];
+            var row = (rec.byItem || []).filter(function (x) { return (x.key || x.name) === itemSel.value; })[0];
             amt.value = row ? row.remaining : rec.remaining;
           };
           m.querySelector('#pc-form').onsubmit = function (e) {
@@ -166,7 +166,7 @@
             var v = U.num(amt.value);
             if (v <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
             var selItem = itemSel ? itemSel.value : '';
-            var base = selItem ? (((rec.byItem || []).filter(function (x) { return x.name === selItem; })[0] || rec).remaining) : rec.remaining;
+            var base = selItem ? (((rec.byItem || []).filter(function (x) { return (x.key || x.name) === selItem; })[0] || rec).remaining) : rec.remaining;
             var extra = Math.round((v - base) * 100) / 100;
             function go() {
               var r = M.collectFrom(partyName, v, m.querySelector('#pc-acc').value, m.querySelector('#pc-date').value, selItem);

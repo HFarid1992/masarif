@@ -94,6 +94,44 @@ ok('حركة التحصيل مربوطة بالبند الصح', M.db.transactio
 M.removeTxn(iA.id); M.removeTxn(iB.id);
 M.db.transactions.filter(t => t.type === 'collect' && (t.refTxnId === iA.id || t.refTxnId === iB.id)).forEach(t => M.removeTxn(t.id));
 
+console.log('\n— حركة قديمة من غير بند: بند لوحدها —');
+M.addParty('Archibloom');
+const cashAcc = M.cashAccount().id;
+function oldExpense(d, note, amt) {
+  return M.addTxn({ type: 'expense', date: d, categoryId: 'cat-other', note: note, amount: amt, accountId: cashAcc, payKind: 'account', thirdParty: { name: 'Archibloom', owed: amt, collected: 0 } });
+}
+const oA = oldExpense('2026-11-10', 'فاتورة تأمين عربية', 4226.86);
+const oB = oldExpense('2026-11-20', 'شحن إنترنت', 2626.01);
+const oC = oldExpense('2026-12-20', 'دفع فاتورة كهرباء الشركة', 6852.87);
+const rec0 = M.receivables().find(r => r.name === 'Archibloom');
+ok('الحركات القديمة بقت بنود لوحدها', rec0.byItem.length === 3 && rec0.byItem.every(x => x.key.indexOf('txn:') === 0), rec0.byItem.map(x => [x.name, x.remaining]));
+ok('اسم البند = بيان الحركة', /كهرباء/.test(rec0.byItem[2].name), rec0.byItem.map(x => x.name));
+
+/* التحصيل القديم (الأقدم الأول) — بيقفل الأول والثاني ويولّد صفين */
+const cash0 = M.accountBalance(cashAcc);
+const party0 = rec0.remaining;
+const legacy = M.collectFrom('Archibloom', 6852.87, cashAcc, '2026-12-27');
+const cashAfterLegacy = M.accountBalance(cashAcc);
+const partyAfterLegacy = M.receivables().find(r => r.name === 'Archibloom').remaining;
+ok('الأقدم الأول بيعمل صف لكل حركة لمسها', legacy.count === 2 && near(legacy.applied, 6852.87), legacy);
+ok('الكهرباء لسه مفتوحة بعد التحصيل القديم', near(M.receivables().find(r => r.name === 'Archibloom').byItem.filter(x => x.key === 'txn:' + oC.id)[0].remaining, 6852.87));
+
+/* التصحيح: امسح صفّي التحصيل، وبعدين حصّل على بند الكهرباء نفسه */
+M.db.transactions.filter(t => t.type === 'collect' && (t.refTxnId === oA.id || t.refTxnId === oB.id)).forEach(t => M.removeTxn(t.id));
+const rec1 = M.receivables().find(r => r.name === 'Archibloom');
+ok('مسح التحصيل رجّع الحركتين مفتوحين', near(rec1.byItem.filter(x => x.key === 'txn:' + oA.id)[0].remaining, 4226.86) && near(rec1.byItem.filter(x => x.key === 'txn:' + oB.id)[0].remaining, 2626.01));
+ok('الكاش رجع زي الأول بعد المسح', near(M.accountBalance(cashAcc), cash0), [M.accountBalance(cashAcc), cash0]);
+const fix = M.collectFrom('Archibloom', 6852.87, cashAcc, '2026-12-27', 'txn:' + oC.id);
+const rec2 = M.receivables().find(r => r.name === 'Archibloom');
+ok('تحصيل بند الكهرباء = صف واحد', fix.count === 1 && near(fix.collected, 6852.87), fix);
+ok('الكهرباء اتقفلت', !rec2.byItem.some(x => x.key === 'txn:' + oC.id), rec2.byItem.map(x => x.name));
+ok('الحركتين القديمين فتحوا تاني', near(rec2.byItem.filter(x => x.key === 'txn:' + oA.id)[0].remaining, 4226.86) && near(rec2.byItem.filter(x => x.key === 'txn:' + oB.id)[0].remaining, 2626.01));
+ok('إجمالي الطرف زي ما هو', near(rec2.remaining, partyAfterLegacy), [rec2.remaining, partyAfterLegacy]);
+ok('الكاش زي ما هو', near(M.accountBalance(cashAcc), cashAfterLegacy), [M.accountBalance(cashAcc), cashAfterLegacy]);
+ok('التحصيل اتربط بحركة الكهرباء', M.db.transactions.some(t => t.type === 'collect' && t.refTxnId === oC.id && near(t.amount, 6852.87)));
+[oA, oB, oC].forEach(t => M.removeTxn(t.id));
+M.db.transactions.filter(t => t.type === 'collect' && [oA.id, oB.id, oC.id].indexOf(t.refTxnId) > -1).forEach(t => M.removeTxn(t.id));
+
 console.log('\n— الحذف والتعديل —');
 const before = M.db.transactions.length;
 M.removeTxn(t3.id);

@@ -193,6 +193,14 @@
     return db;
   }
 
+  /* اسم بند الحركة اللي من غير بند: البيان والتاريخ */
+  function looseLabel(t) {
+    var s = String(t.note || '').trim();
+    if (!s) s = t.categoryId ? (M.catLabel(t.categoryId) || 'حركة') : 'حركة';
+    var d = t.date ? U.fmtDate(t.date) : '';
+    return d ? s + ' · ' + d : s;
+  }
+
   /* ============================ الموديل ============================ */
   var M = {
     db: null,
@@ -843,20 +851,30 @@
         map[k].remaining = Math.max(0, map[k].owed - map[k].collected);
         /* الرصيد الدائن: لو اتحصّل أكتر من المديونية، الباقي بقى ليه عندك */
         map[k].credit = Math.max(0, Math.round((map[k].collected - map[k].owed) * 100) / 100);
-        /* تفصيل بالبند: كل بند بالباقي عليه + سطر «بدون بند» للحركات القديمة */
-        var byItem = {};
+        /* تفصيل بالبند: كل بند بالباقي عليه.
+           والحركة القديمة اللي من غير بند بتتحسب بند لوحدها باسم البيان —
+           عشان تتحصّل لوحدها زي أي بند متسمّى. */
+        var byItem = {}, loose = [];
         map[k].items.forEach(function (t) {
-          var key = t.partyItem || '';
-          byItem[key] = byItem[key] || { name: key, remaining: 0, count: 0 };
-          byItem[key].remaining += M.remainingOf(t);
-          byItem[key].count++;
+          if (t.partyItem) {
+            var key = t.partyItem;
+            byItem[key] = byItem[key] || { key: 'item:' + key, name: key, remaining: 0, count: 0 };
+            byItem[key].remaining += M.remainingOf(t);
+            byItem[key].count++;
+            return;
+          }
+          var rem = M.remainingOf(t);
+          if (!rem) return;
+          loose.push({ key: 'txn:' + t.id, name: looseLabel(t), remaining: rem, count: 1, date: t.date });
         });
-        map[k].byItem = Object.keys(byItem).map(function (kk) {
+        var named = Object.keys(byItem).map(function (kk) {
           var row = byItem[kk];
-          var order = row.name ? (M.partyItems(k).filter(function (it) { return it.name === row.name; })[0] || {}).order : -1;
+          var order = (M.partyItems(k).filter(function (it) { return it.name === row.name; })[0] || {}).order;
           row.order = isFinite(Number(order)) ? Number(order) : 999;
           return row;
         }).sort(function (a, b) { return a.order - b.order; });
+        loose.sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : 1; });
+        map[k].byItem = named.concat(loose);
         return map[k];
       }).filter(function (r) { return r.owed > 0; });
     },
@@ -979,9 +997,16 @@
     collectFrom: function (partyName, amount, accountId, date, itemName) {
       var amt = Math.round(U.num(amount) * 100) / 100;
       if (amt <= 0) return { collected: 0, count: 0, over: 0, applied: 0 };
+      /* itemName ممكن يكون: 'item:<اسم البند>' أو 'txn:<id الحركة>' (حركة قديمة من غير بند)
+         أو اسم بند قديم زي ما هو، أو فاضي = الطرف كله من الأقدم للأحدث */
+      var sel = String(itemName || '');
       var list = M.db.transactions.filter(function (t) {
         if (!t.thirdParty || t.thirdParty.name !== partyName) return false;
-        if (itemName && t.partyItem !== itemName) return false;
+        if (sel) {
+          if (sel.indexOf('txn:') === 0) { if (t.id !== sel.slice(4)) return false; }
+          else if (sel.indexOf('item:') === 0) { if (t.partyItem !== sel.slice(5)) return false; }
+          else if (t.partyItem !== sel) return false;
+        }
         return M.remainingOf(t) > 0;
       }).sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : 1; });
       var left = amt, count = 0, applied = 0, last = null;
