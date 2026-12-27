@@ -76,6 +76,24 @@ ok('التحصيل بيزوّد الرصيد', near(M.accountBalance(cash.id), c
 ok('التحصيل بيقلّل المستحق', near(M.receivables().find(r => r.name === 'سامح').remaining, 300));
 ok('التحصيل مش دخل', near(M.monthStats(m).income, s.income + 500));
 
+console.log('\n— بنود الطرف: كل حركة بتتحصّل لوحدها —');
+M.addParty('شركة النور');
+const iA = M.addTxn({ type: 'expense', date: U.todayISO(), categoryId: 'cat-other', note: 'توريد أ', amount: 5000, accountId: cash.id, payKind: 'account', thirdParty: { name: 'شركة النور', owed: 5000, collected: 0 }, partyItem: 'توريد أ' });
+const iB = M.addTxn({ type: 'expense', date: U.todayISO(), categoryId: 'cat-other', note: 'توريد ب', amount: 3000, accountId: cash.id, payKind: 'account', thirdParty: { name: 'شركة النور', owed: 3000, collected: 0 }, partyItem: 'توريد ب' });
+const partyRec = M.receivables().find(r => r.name === 'شركة النور');
+ok('البنود بتظهر منفصلة على الطرف', partyRec && partyRec.byItem.length === 2, partyRec && partyRec.byItem.map(x => x.name));
+const cashB3 = M.accountBalance(cash.id);
+M.collectFrom('شركة النور', 3000, cash.id, U.todayISO(), 'توريد ب');
+const afterItem = M.receivables().find(r => r.name === 'شركة النور');
+const rowA = afterItem.byItem.find(x => x.name === 'توريد أ');
+const rowB = afterItem.byItem.find(x => x.name === 'توريد ب');
+ok('تحصيل بند واحد بيقفل البند ده بس', near(rowB.remaining, 0) && near(rowA.remaining, 5000), afterItem.byItem.map(x => [x.name, x.remaining]));
+ok('باقي الطرف اتقلّل بقيمة البند بس', near(afterItem.remaining, 5000), afterItem.remaining);
+ok('التحصيل دخل الخزنة', near(M.accountBalance(cash.id), cashB3 + 3000));
+ok('حركة التحصيل مربوطة بالبند الصح', M.db.transactions.some(t => t.type === 'collect' && t.refTxnId === iB.id && near(t.amount, 3000)));
+M.removeTxn(iA.id); M.removeTxn(iB.id);
+M.db.transactions.filter(t => t.type === 'collect' && (t.refTxnId === iA.id || t.refTxnId === iB.id)).forEach(t => M.removeTxn(t.id));
+
 console.log('\n— الحذف والتعديل —');
 const before = M.db.transactions.length;
 M.removeTxn(t3.id);

@@ -230,7 +230,14 @@
         '<div class="list">' + (recv.length ? recv.map(function (r) {
           return '<div class="list-row" style="padding:11px 20px"><div class="list-ico info">' + VH.initial(r.name) + '</div>' +
             '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
-            '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) + '</div></div>' +
+            '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) + '</div>' +
+            (function () {
+              var open = (r.byItem || []).filter(function (i) { return i.remaining > 0; });
+              if (open.length < 2) return '';
+              return '<div class="list-s">' + open.map(function (i) {
+                return U.esc(i.name || 'بدون بند') + ' ' + U.money(i.remaining);
+              }).join(' · ') + '</div>';
+            })() + '</div>' +
             '<div style="text-align:left"><div class="list-amt t-info"' + (r.credit > 0 ? ' style="color:var(--expense)"' : '') + '>' + U.money(r.credit > 0 ? r.credit : r.remaining) + '</div>' +
             (r.remaining > 0
               ? (VH.can('add_txn') && VH.can('edit_txn')

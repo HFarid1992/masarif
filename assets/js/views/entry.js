@@ -156,6 +156,8 @@
           '<div class="field"><label for="f-3p-owed">المبلغ المستحق عليه</label><input id="f-3p-owed" class="input" type="number" step="any" min="0" placeholder="كل المبلغ" value="' + U.esc(d.thirdOwed) + '"><div class="hint">الباقي (الإجمالي − المستحق) بيتحسب مصروفك الشخصي.</div></div>' +
           '<div class="field span2" id="newparty-wrap"' + (d.thirdName === '__new' ? '' : ' hidden') + '><label for="f-3p-new">اسم الطرف الجديد</label><input id="f-3p-new" class="input" placeholder="مثال: محمود" value="' + U.esc(d.thirdNew) + '"><div class="hint">هيتحفظ في قائمة الأطراف وتقدر تختاره بعد كده من غير ما تكتبه تاني.</div></div>' +
           '</div>';
+        /* بند الطرف على المصروف المستحق كمان — عشان كل حركة تتحصّل لوحدها */
+        h += loanItemField(d.thirdName, d.partyItem);
       }
     }
 
@@ -557,6 +559,10 @@
         if (!name) { U.toast('اختار الطرف التالت أو ضيف طرف جديد', 'err'); return; }
         var owed = d.thirdOwed === '' ? amount : U.num(d.thirdOwed);
         t.thirdParty = { name: name, owed: Math.min(owed, amount), collected: 0 };
+        var exItem = (d.partyItem || '').trim();
+        var exNew = (d.newLoanItem || '').trim();
+        if (exNew) { var madeEx = M.addPartyItem(name, exNew); exItem = madeEx ? madeEx.name : exNew; }
+        if (exItem) t.partyItem = exItem;
       }
     } else if (d.type === 'loan') {
       if (amount <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
