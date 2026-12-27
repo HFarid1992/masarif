@@ -15,7 +15,7 @@
     { id: 'debt', label: 'المديونية', icon: 'user' },
     { id: 'reports', label: 'التقارير', icon: 'chart' },
     { id: 'transactions', label: 'سجل الحركات', icon: 'list' },
-    { id: 'log', label: 'السجل', icon: 'clock' },
+    { id: 'log', label: 'سجل البرنامج', icon: 'clock' },
     { id: 'settings', label: 'الإعدادات', icon: 'settings' }
   ];
   var MONTH_VIEWS = { dashboard: 1, transactions: 1, budget: 1, reports: 1 };
