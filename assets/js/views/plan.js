@@ -611,11 +611,42 @@
     sub: function () { return 'اللي ليك عند الناس واللي عليك'; },
 
     render: function () {
-      var recv = M.receivables();
+      var f = window.__debtFilter = window.__debtFilter || { type: 'all', q: '', allMonths: true };
+      var recvAll = M.receivables();
+      var totalOwedAll = recvAll.reduce(function (s, r) { return s + U.num(r.remaining); }, 0);
+      var totalCreditAll = recvAll.reduce(function (s, r) { return s + U.num(r.credit); }, 0);
+
+      /* فلتر الشهور (اختياري) + البحث بالاسم */
+      var recv = recvAll.filter(function (r) {
+        if (!f.allMonths) {
+          var inMonth = (r.items || []).some(function (t) { return String(t.date || '').slice(0, 7) === M.state.month; });
+          if (!inMonth) return false;
+        }
+        if (f.q && String(r.name).indexOf(f.q.trim()) === -1) return false;
+        return true;
+      });
       var totalOwed = recv.reduce(function (s, r) { return s + U.num(r.remaining); }, 0);
       var totalCredit = recv.reduce(function (s, r) { return s + U.num(r.credit); }, 0);
+      var showRecv = f.type === 'all' || f.type === 'recv';
+      var showOwe = f.type === 'all' || f.type === 'owe';
 
-      var rows = recv.map(function (r) {
+      var chips = [['all', 'الكل'], ['recv', 'عند آخرين'], ['owe', 'عليّ']];
+      var bar = '<div class="card" style="margin-bottom:16px"><div class="card-pad">' +
+        '<div class="filters">' +
+        '<div class="pill-tabs">' + chips.map(function (c) {
+          return '<button type="button" class="chip ' + (f.type === c[0] ? 'active' : '') + '" data-dtype="' + c[0] + '">' + c[1] + '</button>';
+        }).join('') + '</div>' +
+        '<div class="search"><span>' + U.icon('search', 16) + '</span><input class="input" id="d-q" placeholder="دوّر على اسم طرف…" value="' + U.esc(f.q) + '"></div>' +
+        '<label class="switch" style="white-space:nowrap"><input type="checkbox" id="d-allmonths"' + (f.allMonths ? ' checked' : '') + '><span class="track"></span><span class="sw-lbl">كل الشهور</span></label>' +
+        '</div>' +
+        '<div class="row wrap" style="margin-top:12px;gap:16px;font-size:12.5px;color:var(--ink-2)">' +
+        '<span>' + U.icon('users', 14) + ' <b>' + recv.length + '</b> طرف</span>' +
+        '<span>مستحق عند آخرين: <b class="t-info">' + U.money(totalOwed) + '</b></span>' +
+        '<span>مستحق عليّا: <b class="exp">' + U.money(totalCredit) + '</b></span>' +
+        '</div>' +
+        '</div></div>';
+
+      var rows = recv.filter(function (r) { return U.num(r.remaining) > 0 || U.num(r.credit) > 0; }).map(function (r) {
         var open = !!(window.__recvOpen && window.__recvOpen[r.name]);
         var items = (r.byItem || []).filter(function (i) { return i.remaining > 0; });
         return '<div class="list-row" style="padding:11px 20px"><div class="list-ico info">' + VH.initial(r.name) + '</div>' +
@@ -635,18 +666,18 @@
           }).join('') + '</div>' : '');
       }).join('');
 
-      var html = '<div class="card" style="margin-bottom:16px">' +
+      var html = bar + (showRecv ? '<div class="card" style="margin-bottom:16px">' +
         VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها — مستحقات وسلف') +
         (recv.length ? '<div class="duo-total">' +
           '<div class="dt"><span class="dt-lbl">مستحق عند آخرين</span><b>' + U.money(totalOwed) + '</b></div>' +
           '<div class="dt pay"><span class="dt-lbl">مستحق عليّا</span><b>' + U.money(totalCredit) + '</b></div>' +
           '</div>' : '') +
-        '<div class="list">' + (rows || VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>';
+        '<div class="list">' + (rows || VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>' : '');
 
       /* مستحق عليك: الحاجة الوحيدة اللي البرنامج بيعرفها في الاتجاه ده هي
          رصيد الطرف الدائن (لو اتحصّل منه أكتر من اللي عليه) */
       var owe = recv.filter(function (r) { return U.num(r.credit) > 0; });
-      html += '<div class="card">' + VH.cardHead('مستحق عليك', 'فلوس عليك لحد') +
+      if (showOwe) html += '<div class="card">' + VH.cardHead('مستحق عليك', 'فلوس عليك لحد') +
         '<div class="list">' + (owe.length ? owe.map(function (r) {
           return '<div class="list-row" style="padding:11px 20px"><div class="list-ico exp">' + VH.initial(r.name) + '</div>' +
             '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
@@ -665,6 +696,25 @@
         window.__recvOpen[name] = !window.__recvOpen[name];
         App.render();
       });
+      U.on(root, 'click', '[data-dtype]', function (e, el) {
+        window.__debtFilter = window.__debtFilter || { type: 'all', q: '', allMonths: true };
+        window.__debtFilter.type = el.getAttribute('data-dtype');
+        App.render();
+      });
+      var q = root.querySelector('#d-q');
+      if (q) q.oninput = function () {
+        window.__debtFilter = window.__debtFilter || { type: 'all', q: '', allMonths: true };
+        window.__debtFilter.q = q.value;
+        App.render();
+        var again = document.querySelector('#d-q');
+        if (again) { again.focus(); try { again.setSelectionRange(again.value.length, again.value.length); } catch (e2) {} }
+      };
+      var am = root.querySelector('#d-allmonths');
+      if (am) am.onchange = function () {
+        window.__debtFilter = window.__debtFilter || { type: 'all', q: '', allMonths: true };
+        window.__debtFilter.allMonths = !!am.checked;
+        App.render();
+      };
     }
   };
 
