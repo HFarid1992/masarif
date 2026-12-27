@@ -156,8 +156,13 @@
         : '<div class="field"><label for="f-pay-type">' + (d.type === 'income' ? 'استلمت الفلوس في' : 'طريقة الدفع') + '</label><select id="f-pay-type" class="select">' + VH.payTypes().map(function (t) {
             return '<option value="' + t.key + '"' + (VH.payTypeOf(d.pay) === t.key ? ' selected' : '') + '>' + t.label + '</option>';
           }).join('') + '</select></div>' +
-          '<div class="field"><label for="f-pay">الحساب</label><select id="f-pay" class="select">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select><div class="inline-note" id="pay-note"></div></div>' +
-          '<div class="field" style="max-width:150px"><label for="f-fee">عمولة</label><input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.fee) + '"><div class="hint" style="margin-top:4px">لو الحساب بنكي</div></div>';
+          '<div class="field"><label for="f-pay">الحساب</label>' +
+          '<div class="row" style="gap:8px;align-items:center">' +
+          '<select id="f-pay" class="select grow">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select>' +
+          '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" style="width:96px" value="' + U.esc(d.fee) + '">' +
+          '</div>' +
+          '<div class="inline-note" id="pay-note"></div>' +
+          '<div class="hint" style="margin-top:4px">العمولة اختيارية (0 لو مفيش) — بتتخصم من الحساب لوحده.</div></div>';
       h += amountField(d);
       if (d.type === 'expense') {
         h += '<div class="field span2" style="padding:12px 14px;background:var(--surface-2);border-radius:12px;border:1px solid var(--line)">' +
@@ -199,9 +204,13 @@
           sub: d.type === 'cardpay' ? 'ضيف خزنة الكاش أو حساب بنكي الأول.' : 'التحويل محتاج حسابين — ضيفهم من صفحة الأرصدة.'
         }) + '</div>';
       } else {
-        h += '<div class="field"><label for="f-from">من حساب</label><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>';
+        h += '<div class="field"><label for="f-from">من حساب</label>' +
+          '<div class="row" style="gap:8px;align-items:center">' +
+          '<select id="f-from" class="select grow">' + VH.accountOptions(d.from) + '</select>' +
+          '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" style="width:96px" value="' + U.esc(d.fee) + '">' +
+          '</div>' +
+          '<div class="hint" style="margin-top:4px">العمولة اختيارية (0 لو مفيش) — بتتخصم من الحساب المصدر.</div></div>';
         if (d.type === 'transfer') {
-          h += '<div class="field" style="max-width:150px"><label for="f-fee">عمولة</label><input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.fee) + '"><div class="hint" style="margin-top:4px">لو الحساب المصدر بنكي</div></div>';
           h += '<div class="field"><label for="f-to">إلى حساب</label><select id="f-to" class="select">' + VH.accountOptions(d.to) + '</select></div>';
         } else if (!M.db.cards.length) {
           h += '<div class="field"><label>الكارت</label><div class="inline-note">مفيش كروت مسجلة — ضيف كارت من صفحة الكروت الأول.</div></div>';
