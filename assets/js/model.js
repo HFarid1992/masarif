@@ -980,7 +980,18 @@
       M.op({ op: 'txn_bulk_delete', ids: uniq, kind: 'txn', action: 'حذف', summary: gone.length + ' حركة (بالاختيار)' });
       return { count: gone.length, summary: gone.length + ' حركة' };
     },
-    /* بند العمولة الثابت — بيتعمل أول مرة جوه صنف الحركة الأصلية */
+    /* العمولة بتتسجل دايماً على صنف Haitham (وبيتعمل أول مرة لو مش موجود) */
+    FEE_CAT: 'Haitham',
+    feeCategoryId: function () {
+      var nm = M.FEE_CAT;
+      var list = (M.db.categories || []).filter(function (x) { return x.kind === 'expense' && normName(x.name) === normName(nm); });
+      var main = list.filter(function (x) { return !x.parentId; })[0];
+      if (main) return main.id;
+      if (list[0]) return list[0].id;
+      var made = M.addCategory(nm, 'expense', null);
+      return made ? made.id : null;
+    },
+    /* بند العمولة الثابت جوه صنف Haitham */
     FEE_ITEM: 'مصاريف تحويل انستا',
     feeItemFor: function (parentId) {
       var nm = M.FEE_ITEM, pid = parentId || null;
@@ -993,7 +1004,7 @@
       var any = (M.db.categories || []).filter(function (x) { return x.kind === 'expense' && x.name === nm; })[0];
       return any ? any.id : null;
     },
-    /* عمولة على حركة: صف مصروف لوحده على نفس الحساب، بنفس صنف الحركة وبند «مصاريف تحويل انستا» */
+    /* عمولة على حركة: صف مصروف لوحده على نفس الحساب، على صنف Haitham بند «مصاريف تحويل انستا» */
     syncFee: function (t) {
       if (!t || !t.id) return null;
       var fee = Math.round(U.num(t.fee) * 100) / 100;
@@ -1002,9 +1013,7 @@
         if (existing) M.removeTxn(existing.id);
         return null;
       }
-      var srcCat = t.categoryId ? M.category(t.categoryId) : null;
-      var parentId = (srcCat && srcCat.kind === 'expense') ? (srcCat.parentId || srcCat.id) : null;
-      var catId = M.feeItemFor(parentId) || t.categoryId || null;
+      var catId = M.feeItemFor(M.feeCategoryId()) || M.feeCategoryId() || null;
       var srcNote = (t.note || '').trim();
       var feeNote = 'عمولة تحويل' + (srcNote ? ' — ' + srcNote : '');
       if (existing) {

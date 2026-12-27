@@ -143,7 +143,9 @@ ok('العمولة اتسجلت صف مصروف واحد', feeRows().length === 
 ok('الحساب اتخصم منه المبلغ + العمولة', near(M.accountBalance(bankAcc.id), bankBeforeFee - 1025), [M.accountBalance(bankAcc.id), bankBeforeFee - 1025]);
 const feeCat = M.category(feeRows()[0].categoryId);
 ok('العمولة على بند «مصاريف تحويل انستا»', !!feeCat && feeCat.name === 'مصاريف تحويل انستا', feeCat && feeCat.name);
-ok('البند جوه نفس صنف الحركة الأصلية', !!feeCat && feeCat.parentId === 'cat-other', feeCat && feeCat.parentId);
+const feeMain = feeCat ? M.category(feeCat.parentId) : null;
+ok('البند جوه صنف Haitham مهما كان صنف الحركة', !!feeMain && feeMain.name === 'Haitham', feeMain && feeMain.name);
+ok('صنف الحركة الأصلية فضل زي ما هو', M.txn(feeTxn.id).categoryId === 'cat-other');
 ok('وصف العمولة «عمولة تحويل — بيان الحركة»', feeRows()[0].note === 'عمولة تحويل — صرف بعمولة', feeRows()[0].note);
 ok('العمولة بتتحسب مصروف في التقارير', near(M.monthStats(m).expense, expBase + 1000 + 25), [M.monthStats(m).expense, expBase + 1025]);
 
