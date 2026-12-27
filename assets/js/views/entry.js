@@ -6,7 +6,7 @@
   function blankDraft() {
     return {
       type: 'expense', date: U.todayISO(), qty: 1, price: '', amount: '', note: '',
-      catId: '', newCat: '', pay: '', third: false, thirdName: '', thirdNew: '', thirdOwed: '',
+      catId: '', newCat: '', newCatItem: '', pay: '', third: false, thirdName: '', thirdNew: '', thirdOwed: '',
       from: '', to: '', collectRef: '', collectItem: '', fee: ''
     };
   }
@@ -45,9 +45,9 @@
     });
     return out;
   }
-  function loanItemField(partyName, selected) {
+  function loanItemField(partyName, selected, span) {
     var opts = loanItemOptions(partyName, selected);
-    return '<div class="field" id="loan-item-wrap"><label for="f-loan-item">البند</label>' +
+    return '<div class="field' + (span ? ' span2' : '') + '" id="loan-item-wrap"><label for="f-loan-item">البند</label>' +
       '<div class="row" style="gap:6px"><select id="f-loan-item" class="select grow">' + (opts || '<option value="">بدون بند</option>') + '</select>' +
       '<button type="button" class="btn btn-sm btn-ghost" data-new-loan-item>＋ بند جديد</button></div>' +
       '<div class="field" id="new-loan-item-wrap" style="margin-top:8px" hidden><input id="f-new-loan-item" class="input" placeholder="مثال: سلفة يناير">' +
@@ -66,8 +66,11 @@
   }
   function catItemField(mainId, selected) {
     var opts = itemOptions(mainId, selected);
-    return '<div class="field" id="f-cat-item-wrap"' + (opts ? '' : ' hidden') + '><label for="f-cat-item">البند</label>' +
-      '<select id="f-cat-item" class="select">' + (opts || '<option value="">بدون بند</option>') + '</select></div>';
+    return '<div class="field" id="f-cat-item-wrap"><label for="f-cat-item">البند</label>' +
+      '<div class="row" style="gap:6px"><select id="f-cat-item" class="select grow">' + (opts || '<option value="">بدون بند</option>') + '</select>' +
+      '<button type="button" class="btn btn-sm btn-ghost" data-new-cat-item>＋ بند جديد</button></div>' +
+      '<div class="field" id="new-cat-item-wrap" style="margin-top:8px" hidden><input id="f-new-cat-item" class="input" placeholder="مثال: بند جديد">' +
+      '<div class="hint">هيتضاف كبند تحت الصنف المختار ويتحفظ مع الحركة.</div></div></div>';
   }
   /* نستنتج الاختيارين من catId المحفوظ (حركة قديمة على رئيسي، أو على بند، أو صنف جديد) */
   function syncCatDraft(d) {
@@ -141,9 +144,8 @@
     if (d.type === 'expense' || d.type === 'income') {
       var noCats = !M.categories(d.type).length;
       h += '<div class="field"><label for="f-cat">' + (d.type === 'income' ? 'مصدر الدخل' : 'الصنف') + ' <span class="small muted">(اختياري)</span></label><select id="f-cat" class="select">' + mainOptions(d.type, noCats ? '' : d.catMain) + '</select></div>';
-      var catHasItems = !!itemOptions(noCats ? '__new' : d.catMain, d.catItem);
       h += catItemField(noCats ? '__new' : d.catMain, d.catItem);
-      h += '<div class="field' + (catHasItems ? '' : ' span2') + '"><label for="f-note">البيان</label><input id="f-note" class="input" placeholder="مثال: سوبر ماركت" value="' + U.esc(d.note) + '"></div>';
+      h += '<div class="field"><label for="f-note">البيان</label><input id="f-note" class="input" placeholder="مثال: سوبر ماركت" value="' + U.esc(d.note) + '"></div>';
       h += '<div class="field span2" id="newcat-wrap"' + (d.catId === '__new' || d.catMain === '__new' ? '' : ' hidden') + '><label for="f-newcat">اسم الصنف الجديد</label><input id="f-newcat" class="input" placeholder="مثال: صيانة عربية" value="' + U.esc(d.newCat) + '">' +
         '<div class="field" style="margin-top:8px"><label for="f-newcat-parent">يتضاف تحت</label><select id="f-newcat-parent" class="select">' +
         '<option value="">صنف رئيسي جديد</option>' +
@@ -183,9 +185,9 @@
           '<div class="field"><label for="f-3p-name">الطرف التالت</label><select id="f-3p-name" class="select">' + partyOptions(d.thirdName) + '</select></div>' +
           '<div class="field"><label for="f-3p-owed">المبلغ المستحق عليه</label><input id="f-3p-owed" class="input" type="number" step="any" min="0" placeholder="كل المبلغ" value="' + U.esc(d.thirdOwed) + '"><div class="hint">الباقي (الإجمالي − المستحق) بيتحسب مصروفك الشخصي.</div></div>' +
           '<div class="field span2" id="newparty-wrap"' + (d.thirdName === '__new' ? '' : ' hidden') + '><label for="f-3p-new">اسم الطرف الجديد</label><input id="f-3p-new" class="input" placeholder="مثال: محمود" value="' + U.esc(d.thirdNew) + '"><div class="hint">هيتحفظ في قائمة الأطراف وتقدر تختاره بعد كده من غير ما تكتبه تاني.</div></div>' +
+          /* بند الطرف على المصروف المستحق كمان — عشان كل حركة تتحصّل لوحدها */
+          loanItemField(d.thirdName, d.partyItem, true) +
           '</div>';
-        /* بند الطرف على المصروف المستحق كمان — عشان كل حركة تتحصّل لوحدها */
-        h += loanItemField(d.thirdName, d.partyItem);
       }
     }
 
@@ -351,6 +353,7 @@
           else d.catId = d.catItem || d.catMain || '';
         }
         if (g('#f-newcat') !== undefined) d.newCat = g('#f-newcat');
+        if (g('#f-new-cat-item') !== undefined) d.newCatItem = g('#f-new-cat-item');
         if (g('#f-newcat-parent') !== undefined) d.newCatParent = g('#f-newcat-parent');
         if (g('#f-pay') !== undefined) d.pay = g('#f-pay');
         if (g('#f-from') !== undefined) d.from = g('#f-from');
@@ -438,11 +441,9 @@
         var opts = itemOptions(d.catMain, d.catItem);
         var sel = wrap.querySelector('#f-cat-item');
         if (sel) sel.innerHTML = opts || '<option value="">بدون بند</option>';
-        wrap.hidden = !opts;
-        /* البيان بياخد السطر كله لما ميبقاش فيه بند جنبه */
-        var noteEl = form.querySelector('#f-note');
-        var noteField = noteEl && noteEl.closest ? noteEl.closest('.field') : null;
-        if (noteField) noteField.classList.toggle('span2', !opts);
+        wrap.hidden = false;
+        var addBtn = wrap.querySelector('[data-new-cat-item]');
+        if (addBtn) addBtn.hidden = (!d.catMain || d.catMain === '__new');
       }
 
       /* الإجمالي: محسوب ومقفول، و«تعديل» بيفتحه، وأي تغيير في الكمية/السعر بيرجّعه محسوب */
@@ -500,6 +501,14 @@
         if (amtEl) amtEl.value = Math.round(U.num((form.querySelector('#f-qty') || {}).value) * U.num((form.querySelector('#f-price') || {}).value) * 100) / 100;
         d.amount = (form.querySelector('#f-amount') || {}).value || '';
         payNote();
+      });
+
+      U.on(form, 'click', '[data-new-cat-item]', function (e, el) {
+        e.preventDefault();
+        var w = form.querySelector('#new-cat-item-wrap');
+        if (!w) return;
+        w.hidden = !w.hidden;
+        if (!w.hidden) { var inp = form.querySelector('#f-new-cat-item'); if (inp) inp.focus(); }
       });
 
       U.on(form, 'click', '[data-new-loan-item]', function (e, el) {
@@ -650,6 +659,16 @@
             return parentId ? c.parentId === parentId : !c.parentId;
           }), nm);
           catId = existing ? existing.id : (M.addCategory(nm, d.type, parentId) || {}).id;
+        }
+      }
+      /* بند جديد تحت الصنف المختار */
+      var newItemNm = (d.newCatItem || '').trim();
+      if (newItemNm) {
+        var parentMain = d.catMain && d.catMain !== '__new' ? d.catMain : (catId && M.category(catId) ? (M.category(catId).parentId || catId) : null);
+        if (parentMain) {
+          var dup = M.dupIn(M.childrenOf(parentMain), newItemNm);
+          var madeCat = dup || M.addCategory(newItemNm, d.type, parentMain);
+          if (madeCat) catId = madeCat.id;
         }
       }
       var pay = (d.pay || '').split(':');
