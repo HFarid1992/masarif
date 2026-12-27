@@ -47,7 +47,7 @@
   }
   function loanItemField(partyName, selected) {
     var opts = loanItemOptions(partyName, selected);
-    return '<div class="field" id="loan-item-wrap"' + (opts ? '' : ' hidden') + '><label for="f-loan-item">البند</label>' +
+    return '<div class="field" id="loan-item-wrap"><label for="f-loan-item">البند</label>' +
       '<div class="row" style="gap:6px"><select id="f-loan-item" class="select grow">' + (opts || '<option value="">بدون بند</option>') + '</select>' +
       '<button type="button" class="btn btn-sm btn-ghost" data-new-loan-item>＋ بند جديد</button></div>' +
       '<div class="field" id="new-loan-item-wrap" style="margin-top:8px" hidden><input id="f-new-loan-item" class="input" placeholder="مثال: سلفة يناير">' +
@@ -111,6 +111,13 @@
       '</div></div>';
   }
 
+  /* نفس صندوق الإجمالي في كل التبويبات — بس المبلغ هنا بيتكتب بالإيد */
+  function plainAmountField(d) {
+    return '<div class="field span2"><div class="total-box"><span class="lbl">الإجمالي</span>' +
+      '<input id="f-amount" class="input-lg" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + (d.amount === '' ? '' : d.amount) + '" style="border:0;background:transparent;text-align:left;padding:0;height:auto;color:var(--brand-dark);font-weight:700;width:50%">' +
+      '</div></div>';
+  }
+
   function renderForm(d) {
     var h = '';
     var noAcc = !VH.hasAccounts(), noPay = !VH.hasPayTargets();
@@ -134,7 +141,9 @@
     if (d.type === 'expense' || d.type === 'income') {
       var noCats = !M.categories(d.type).length;
       h += '<div class="field"><label for="f-cat">' + (d.type === 'income' ? 'مصدر الدخل' : 'الصنف') + ' <span class="small muted">(اختياري)</span></label><select id="f-cat" class="select">' + mainOptions(d.type, noCats ? '' : d.catMain) + '</select></div>';
+      var catHasItems = !!itemOptions(noCats ? '__new' : d.catMain, d.catItem);
       h += catItemField(noCats ? '__new' : d.catMain, d.catItem);
+      h += '<div class="field' + (catHasItems ? '' : ' span2') + '"><label for="f-note">البيان</label><input id="f-note" class="input" placeholder="مثال: سوبر ماركت" value="' + U.esc(d.note) + '"></div>';
       h += '<div class="field span2" id="newcat-wrap"' + (d.catId === '__new' || d.catMain === '__new' ? '' : ' hidden') + '><label for="f-newcat">اسم الصنف الجديد</label><input id="f-newcat" class="input" placeholder="مثال: صيانة عربية" value="' + U.esc(d.newCat) + '">' +
         '<div class="field" style="margin-top:8px"><label for="f-newcat-parent">يتضاف تحت</label><select id="f-newcat-parent" class="select">' +
         '<option value="">صنف رئيسي جديد</option>' +
@@ -145,7 +154,6 @@
           ? '<div class="hint">مفيش أصناف ' + (d.type === 'income' ? 'دخل' : 'مصروف') + ' لسه — تقدر تسجّل الحركة من غير صنف، أو تكتب اسم صنف هنا (اختياري) وهيتحفظ في «تصنيفات الحركات».</div>'
           : '<div class="hint">هيتضاف للقائمة على طول ويبقى تختاره بعد كده.</div>') +
         '</div>';
-      h += '<div class="field span2"><label for="f-note">البيان / الوصف</label><input id="f-note" class="input" placeholder="مثال: سوبر ماركت" value="' + U.esc(d.note) + '"></div>';
       h += '<div class="field"><label for="f-qty">الكمية</label><input id="f-qty" class="input" type="number" inputmode="decimal" step="any" min="0" value="' + U.esc(d.qty) + '"></div>';
       h += '<div class="field"><label for="f-price">سعر الوحدة</label><input id="f-price" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.price) + '"></div>';
       h += noPay
@@ -184,7 +192,7 @@
     if (d.type === 'loan') {
       h += '<div class="field"><label for="f-3p-name">سلفت لمين</label><select id="f-3p-name" class="select">' + partyOptions(d.thirdName) + '</select></div>';
       h += loanItemField(d.thirdName, d.partyItem);
-      h += '<div class="field"><label for="f-amount">المبلغ</label><input id="f-amount" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
+      h += '<div class="field"><label for="f-note">البيان</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
       h += '<div class="field span2" id="newparty-wrap"' + (d.thirdName === '__new' ? '' : ' hidden') + '><label for="f-3p-new">اسم الشخص الجديد</label><input id="f-3p-new" class="input" placeholder="مثال: محمود" value="' + U.esc(d.thirdNew) + '"><div class="hint">هيتحفظ في قائمة الأطراف وتختاره بعد كده على طول.</div></div>';
       /* نفس اختيار المصروف على خطوتين: طريقة الدفع (خزنة/حسابات/كروت) وبعدها الحساب */
       var payKeys = VH.payTypes().map(function (x) { return x.key; });
@@ -192,12 +200,21 @@
       if (payKeys.indexOf(loanPayType) === -1) loanPayType = payKeys[0] || '';
       h += noPay
         ? '<div class="field span2">' + VH.noTargetsBox({ title: 'مفيش حاجة تطلع منها السلفة', sub: 'ضيف خزنة الكاش أو كارت، وبعدها تقدر تسجل السلفة.' }) + '</div>'
-        : '<div class="field"><label for="f-pay-type">طريقة الدفع</label><select id="f-pay-type" class="select">' + VH.payTypes().map(function (tp) {
+        : '<div class="field span2"><div class="pay-row">' +
+          '<div class="pr-type"><label for="f-pay-type" class="lbl-sm">طريقة الدفع</label><select id="f-pay-type" class="select">' + VH.payTypes().map(function (tp) {
             return '<option value="' + tp.key + '"' + (loanPayType === tp.key ? ' selected' : '') + '>' + tp.label + '</option>';
           }).join('') + '</select></div>' +
-          '<div class="field"><label for="f-pay">الحساب</label><select id="f-pay" class="select">' + VH.payOptionsOf(loanPayType, d.pay) + '</select><div class="inline-note" id="pay-note"></div></div>' +
+          '<div class="pr-acc"><label for="f-pay" class="lbl-sm">الحساب</label>' +
+          '<select id="f-pay" class="select">' + VH.payOptionsOf(loanPayType, d.pay) + '</select></div>' +
+          '<div class="pr-fee" id="fee-wrap" hidden>' +
+          '<label for="f-fee" class="lbl-sm">عمولة</label>' +
+          '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" value="' + U.esc(d.fee) + '">' +
+          '</div>' +
+          '</div>' +
+          '<div class="inline-note" id="pay-note"></div>' +
+          '<div class="hint" id="fee-hint" hidden>عمولة البنك اختيارية — سيبها فاضية أو 0 لو مفيش. بتتخصم من الحساب البنكي لوحدها وبتتسجل مصروف على صنف Haitham بند «مصاريف تحويل انستا».</div></div>' +
           '<div class="field span2"><div class="inline-note">الفلوس بتتخصم من الحساب أو الكارت بس مش بتتحسب مصروف — بتتحسب مستحقة عند الشخص لحد ما ترجع.</div></div>';
-      h += '<div class="field span2"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
+      h += plainAmountField(d);
     }
 
     if (d.type === 'transfer' || d.type === 'cardpay') {
@@ -207,15 +224,6 @@
           sub: d.type === 'cardpay' ? 'ضيف خزنة الكاش أو حساب بنكي الأول.' : 'التحويل محتاج حسابين — ضيفهم من صفحة الأرصدة.'
         }) + '</div>';
       } else {
-        h += '<div class="field span2"><div class="pay-row pay-row-2">' +
-          '<div class="pr-acc"><label for="f-from" class="lbl-sm">من حساب</label>' +
-          '<select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>' +
-          '<div class="pr-fee" id="fee-wrap" hidden>' +
-          '<label for="f-fee" class="lbl-sm">عمولة</label>' +
-          '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" value="' + U.esc(d.fee) + '">' +
-          '</div>' +
-          '</div>' +
-          '<div class="hint" id="fee-hint" hidden>العمولة اختيارية — بتتخصم من الحساب المصدر البنكي، والمستقبل بيستلم المبلغ بس. بتتسجل على صنف Haitham بند «مصاريف تحويل انستا».</div></div>';
         if (d.type === 'transfer') {
           h += '<div class="field"><label for="f-to">إلى حساب</label><select id="f-to" class="select">' + VH.accountOptions(d.to) + '</select></div>';
         } else if (!M.db.cards.length) {
@@ -225,10 +233,21 @@
             return '<option value="' + c.id + '"' + (d.to === c.id ? ' selected' : '') + '>' + U.esc(c.name) + ' — مستخدم ' + U.money(M.cardUsed(c.id)) + ' · أقل سداد ' + U.money(M.cardMinPayment(c.id)) + '</option>';
           }).join('') + '</select></div>';
         }
+        h += '<div class="field span2"><label for="f-note">البيان</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
+        h += '<div class="field span2"><div class="pay-row pay-row-2">' +
+          '<div class="pr-acc"><label for="f-from" class="lbl-sm">من حساب</label>' +
+          '<select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>' +
+          '<div class="pr-fee" id="fee-wrap" hidden>' +
+          '<label for="f-fee" class="lbl-sm">عمولة</label>' +
+          '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" value="' + U.esc(d.fee) + '">' +
+          '</div>' +
+          '</div>' +
+          '<div class="hint" id="fee-hint" hidden>' + (d.type === 'cardpay'
+            ? 'العمولة اختيارية — بتتخصم من الحساب البنكي لوحدها وبتتسجل مصروف على صنف Haitham بند «مصاريف تحويل انستا».'
+            : 'العمولة اختيارية — بتتخصم من الحساب المصدر البنكي، والمستقبل بيستلم المبلغ بس. بتتسجل على صنف Haitham بند «مصاريف تحويل انستا».') + '</div>' +
+          '<div class="inline-note" id="pay-note"></div></div>';
       }
-      h += '<div class="field"><label for="f-amount">المبلغ</label><input id="f-amount" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
-      h += '<div class="field"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
-      h += '<div class="field span2"><div class="inline-note" id="pay-note"></div></div>';
+      h += plainAmountField(d);
     }
 
     if (d.type === 'collect') {
@@ -244,12 +263,14 @@
       h += '<div class="field"><label for="f-collect">المستحق من مين</label><select id="f-collect" class="select">' + partyHtml + '</select></div>';
       h += '<div class="field"><label for="f-collect-item">البند</label><select id="f-collect-item" class="select">' +
         collectItemOptions(d.collectRef, d.collectItem) + '</select></div>';
+      h += '<div class="field"><label for="f-note">البيان</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
       h += '<div class="field span2"><div class="hint">بتختار البند نفسه — والتحصيل بيتطبق على البند ده بس، وبيتعمل صف تحصيل واحد.</div></div>';
-      h += '<div class="field"><label for="f-amount">المبلغ المحصّل</label><input id="f-amount" class="input" type="number" step="any" min="0" placeholder="0" value="' + U.esc(d.amount) + '"></div>';
       h += noPay
         ? '<div class="field span2">' + VH.noTargetsBox({ title: 'مفيش حساب تحط فيه التحصيل', sub: 'ضيف خزنة الكاش الأول وبعدها تسجل التحصيل.' }) + '</div>'
-        : '<div class="field"><label for="f-pay">يتحط في</label><select id="f-pay" class="select">' + VH.payOptions(d.pay, true) + '</select></div>';
-      h += '<div class="field span2"><label for="f-note">ملاحظة</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
+        : '<div class="field span2"><div class="pay-row pay-row-2 no-fee"><div class="pr-acc">' +
+          '<label for="f-pay" class="lbl-sm">يتحط في</label>' +
+          '<select id="f-pay" class="select">' + VH.payOptions(d.pay, true) + '</select></div></div></div>';
+      h += plainAmountField(d);
     }
 
     h += '</div>';
@@ -350,24 +371,29 @@
         var note = form.querySelector('#pay-note');
         if (!note) return;
         var amt = U.num((form.querySelector('#f-amount') || {}).value);
-        var pay = (form.querySelector('#f-pay') || {}).value || '';
+        var payEl = form.querySelector('#f-pay') || form.querySelector('#f-from');
+        var pay = (payEl || {}).value || '';
         if (!pay) { note.textContent = ''; return; }
-        var parts = pay.split(':');
-        if (parts[0] === 'acc') {
-          var bal = M.accountBalance(parts[1]);
+        var parts = String(pay).split(':');
+        /* #f-pay بيبقى acc:<id> أو card:<id> — و#f-from بيبقى id الحساب على طول */
+        var kind = parts.length > 1 ? parts[0] : (M.account(pay) ? 'acc' : 'card');
+        var payId = parts.length > 1 ? parts[1] : pay;
+        if (kind === 'acc') {
+          var bal = M.accountBalance(payId);
           var feeV = U.num((form.querySelector('#f-fee') || {}).value);
           note.innerHTML = 'الرصيد الحالي ' + U.money(bal) + ((amt || feeV) ? ' — هيبقى <b>' + U.money(bal - amt - feeV) + '</b> بعد الحركة' + (feeV ? ' (منها عمولة ' + U.money(feeV) + ')' : '') : '');
         } else {
-          var used = M.cardUsed(parts[1]), avail = M.cardAvailable(parts[1]);
+          var used = M.cardUsed(payId), avail = M.cardAvailable(payId);
           note.innerHTML = 'المتاح على الكارت ' + U.money(avail) + (amt ? ' — هيبقى <b>' + U.money(avail - amt) + '</b> بعد الحركة' : '');
         }
       }
 
       /* العمولة على الحسابات البنكية بس — الخزنة والمحفظة مالهمش عمولة */
       function feeAllowed() {
-        if (d.type === 'cardpay') return false;
-        var isTransfer = d.type === 'transfer';
-        var el = form.querySelector(isTransfer ? '#f-from' : '#f-pay');
+        /* العمولة على الفلوس الخارجة من حساب بنكي بس — الدخل والتحصيل فلوس داخلة */
+        if (d.type === 'income' || d.type === 'collect') return false;
+        var fromAcc = d.type === 'transfer' || d.type === 'cardpay';
+        var el = form.querySelector(fromAcc ? '#f-from' : '#f-pay');
         if (!el || !el.value) return false;
         var parts = String(el.value).split(':');
         var id = parts.length > 1 ? parts[1] : parts[0];
@@ -413,6 +439,10 @@
         var sel = wrap.querySelector('#f-cat-item');
         if (sel) sel.innerHTML = opts || '<option value="">بدون بند</option>';
         wrap.hidden = !opts;
+        /* البيان بياخد السطر كله لما ميبقاش فيه بند جنبه */
+        var noteEl = form.querySelector('#f-note');
+        var noteField = noteEl && noteEl.closest ? noteEl.closest('.field') : null;
+        if (noteField) noteField.classList.toggle('span2', !opts);
       }
 
       /* الإجمالي: محسوب ومقفول، و«تعديل» بيفتحه، وأي تغيير في الكمية/السعر بيرجّعه محسوب */
@@ -676,6 +706,8 @@
         thirdParty: { name: ln, owed: 0, collected: 0 }
       };
       if (loanItem) t.partyItem = loanItem;
+      var lFee = Math.round(U.num(d.fee) * 100) / 100;
+      t.fee = lFee > 0 ? lFee : 0;
     } else if (d.type === 'transfer') {
       if (amount <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
       if (!d.from || !d.to) { U.toast('اختار الحسابين', 'err'); return; }
@@ -687,6 +719,8 @@
       if (amount <= 0) { U.toast('اكتب المبلغ', 'err'); return; }
       if (!d.from || !d.to) { U.toast('اختار الحساب والكارت', 'err'); return; }
       t = { type: 'cardpay', date: date, amount: amount, accountId: d.from, toCardId: d.to, note: (d.note || '').trim() || 'سداد كارت' };
+      var cFee = Math.round(U.num(d.fee) * 100) / 100;
+      t.fee = cFee > 0 ? cFee : 0;
     } else if (d.type === 'collect') {
       if (!d.collectRef) { U.toast('لازم تختار طرف', 'err'); return; }
       if (!d.collectItem) { U.toast('لازم تختار بند', 'err'); return; }
