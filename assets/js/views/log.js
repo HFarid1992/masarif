@@ -27,7 +27,7 @@
   }
 
   Views.log = {
-    title: 'السجل',
+    title: 'سجل البرنامج',
     icon: 'clock',
     sub: function () { return 'كل حركة اتعملت في التطبيق — امتى ومن مين'; },
 
@@ -54,11 +54,22 @@
       var body = order.map(function (k) {
         return '<div class="lbl-sm" style="margin:14px 0 6px">' + U.esc(dayLabel(k)) + '</div>' +
           '<div class="list">' + groups[k].map(function (e) {
+            var has = !!(e.details && e.details.length);
+            var open = !!(state.open && state.open[e.id]);
             return '<div class="list-row">' +
               '<div class="list-ico" style="background:var(--brand-soft);color:var(--brand)">' + U.icon(KIND_ICON[e.kind] || 'clock', 16) + '</div>' +
               '<div class="list-main"><div class="list-t">' + U.esc(e.action || '') + ' ' + U.esc(e.summary || '') + '</div>' +
               '<div class="list-s">' + U.esc(timeOf(e.at)) + ' · ' + U.esc(e.by || 'أنا') + ' · ' + U.esc(KIND_LABEL[e.kind] || '') + '</div></div>' +
-              '</div>';
+              (has ? '<button type="button" class="chev' + (open ? ' open' : '') + '" data-log-open="' + U.esc(e.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="تفاصيل">' + U.icon('down', 14) + '</button>' : '') +
+              '</div>' +
+              (has && open ? '<div style="padding:2px 20px 12px 20px">' + e.details.map(function (d) {
+                return '<div style="padding:6px 0;border-top:1px solid var(--line)">' +
+                  '<div class="row-between" style="gap:10px;font-size:12.5px">' +
+                  '<span><b>' + U.esc(d.type || 'حركة') + '</b>' + (d.party ? ' · ' + U.esc(d.party) : '') + (d.item ? ' · ' + U.esc(d.item) : '') + '</span>' +
+                  '<b>' + U.money(d.amount) + '</b></div>' +
+                  '<div class="small muted">' + U.esc(d.date ? U.fmtDate(d.date) : '') + (d.note ? ' · ' + U.esc(d.note) : '') + '</div>' +
+                  '</div>';
+              }).join('') + '</div>' : '');
           }).join('') + '</div>';
       }).join('');
 
@@ -74,6 +85,12 @@
     },
 
     mount: function (root) {
+      U.on(root, 'click', '[data-log-open]', function (e, el) {
+        var id = el.getAttribute('data-log-open');
+        state.open = state.open || {};
+        state.open[id] = !state.open[id];
+        App.render();
+      });
       U.on(root, 'click', '[data-lkind]', function (e, el) {
         state.kind = el.getAttribute('data-lkind');
         App.render();

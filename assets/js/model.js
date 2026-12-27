@@ -346,16 +346,30 @@
     setDeviceName: function (n) {
       try { localStorage.setItem('masarif.device', n || 'أنا'); } catch (e) {}
     },
-    log: function (kind, action, summary) {
+    log: function (kind, action, summary, details) {
       if (!M.canWrite()) return;
       if (M.isMember()) return;   // السجل بيتكتب على السيرفر مع كل عملية
       M.db.log = M.db.log || [];
-      M.db.log.unshift({
+      var e = {
         id: U.uid('log'), at: new Date().toISOString(),
         kind: kind || 'txn', action: action || '', summary: summary || '', by: M.actorName()
-      });
+      };
+      if (details && details.length) e.details = details;
+      M.db.log.unshift(e);
       if (M.db.log.length > 3000) M.db.log.length = 3000;
       M.persist();
+    },
+    /* تفاصيل حركة تتخزن في السجل — عشان السطر الجماعي يبقى قابل للفتح */
+    txnDetail: function (t) {
+      var label = { expense: 'مصروف', income: 'دخل', loan: 'سلفة', transfer: 'تحويل', cardpay: 'سداد كارت', collect: 'تحصيل' }[t.type] || t.type;
+      return {
+        type: label,
+        amount: U.num(t.amount),
+        date: t.date || '',
+        party: (t.thirdParty && t.thirdParty.name) || '',
+        item: t.partyItem || '',
+        note: t.note || ''
+      };
     },
     txnSummary: function (t) {
       var label = { expense: 'مصروف', income: 'دخل', loan: 'سلفة', transfer: 'تحويل', cardpay: 'سداد كارت', collect: 'تحصيل' }[t.type] || t.type;
@@ -953,14 +967,16 @@
       if (!M.canBulkDelete()) { M.denied(M.isMember() ? 'الحذف للمالك بس.' : 'ده للمالك بس.'); return null; }
       var uniq = [];
       (ids || []).forEach(function (id) { if (id && uniq.indexOf(id) === -1) uniq.push(id); });
-      var gone = [];
+      var gone = [], details = [];
       uniq.forEach(function (id) {
+        var t = M.txn(id);
+        if (t) details.push(M.txnDetail(t));
         var g = M.removeTxn(id, { batch: true });
         if (g) gone.push(g);
       });
       if (!gone.length) return { count: 0, summary: '' };
       M.persist();
-      M.log('txn', 'حذف', gone.length + ' حركة (بالاختيار)');
+      M.log('txn', 'حذف', gone.length + ' حركة (بالاختيار)', details);
       M.op({ op: 'txn_bulk_delete', ids: uniq, kind: 'txn', action: 'حذف', summary: gone.length + ' حركة (بالاختيار)' });
       return { count: gone.length, summary: gone.length + ' حركة' };
     },
