@@ -637,7 +637,12 @@
           return '<button type="button" class="chip ' + (f.type === c[0] ? 'active' : '') + '" data-dtype="' + c[0] + '">' + c[1] + '</button>';
         }).join('') + '</div>' +
         '<div class="search"><span>' + U.icon('search', 16) + '</span><input class="input" id="d-q" placeholder="دوّر على اسم طرف…" value="' + U.esc(f.q) + '"></div>' +
-        '<label class="switch" style="white-space:nowrap"><input type="checkbox" id="d-allmonths"' + (f.allMonths ? ' checked' : '') + '><span class="track"></span><span class="sw-lbl">كل الشهور</span></label>' +
+        '<div class="monthnav">' +
+        '<button type="button" class="mn-btn" data-d-m="-1" aria-label="الشهر السابق">' + U.icon('chevronRight', 16) + '</button>' +
+        '<button type="button" class="mn-val mn-open" data-d-pick aria-haspopup="dialog" title="اختار الشهر">' + U.monthLabel(M.state.month) + U.icon('calendar', 15) + '</button>' +
+        '<button type="button" class="mn-btn" data-d-m="1" aria-label="الشهر التالي">' + U.icon('chevronLeft', 16) + '</button>' +
+        '</div>' +
+        '<button type="button" class="chip ' + (f.allMonths ? 'active' : '') + '" data-d-allmonths>كل الشهور</button>' +
         '</div>' +
         '<div class="row wrap" style="margin-top:12px;gap:16px;font-size:12.5px;color:var(--ink-2)">' +
         '<span>' + U.icon('users', 14) + ' <b>' + recv.length + '</b> طرف</span>' +
@@ -709,12 +714,19 @@
         var again = document.querySelector('#d-q');
         if (again) { again.focus(); try { again.setSelectionRange(again.value.length, again.value.length); } catch (e2) {} }
       };
-      var am = root.querySelector('#d-allmonths');
-      if (am) am.onchange = function () {
+      U.on(root, 'click', '[data-d-m]', function (e, el) {
         window.__debtFilter = window.__debtFilter || { type: 'all', q: '', allMonths: true };
-        window.__debtFilter.allMonths = !!am.checked;
+        M.state.month = U.shiftMonth(M.state.month, U.num(el.getAttribute('data-d-m')));
+        M.state.day = null;
+        window.__debtFilter.allMonths = false;
         App.render();
-      };
+      });
+      U.on(root, 'click', '[data-d-pick]', function () { App.monthPicker(); });
+      U.on(root, 'click', '[data-d-allmonths]', function () {
+        window.__debtFilter = window.__debtFilter || { type: 'all', q: '', allMonths: true };
+        window.__debtFilter.allMonths = !window.__debtFilter.allMonths;
+        App.render();
+      });
     }
   };
 
