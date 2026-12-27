@@ -157,12 +157,15 @@
             return '<option value="' + t.key + '"' + (VH.payTypeOf(d.pay) === t.key ? ' selected' : '') + '>' + t.label + '</option>';
           }).join('') + '</select></div>' +
           '<div class="field"><label for="f-pay">الحساب</label>' +
-          '<div class="row" style="gap:8px;align-items:center">' +
-          '<select id="f-pay" class="select grow">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select>' +
-          '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" style="width:96px" value="' + U.esc(d.fee) + '">' +
+          '<div class="row" style="gap:8px;align-items:flex-end">' +
+          '<div class="grow"><select id="f-pay" class="select">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select></div>' +
+          '<div style="width:112px">' +
+          '<label for="f-fee" class="lbl-sm" style="display:block;margin-bottom:4px">عمولة</label>' +
+          '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" value="' + U.esc(d.fee) + '">' +
+          '</div>' +
           '</div>' +
           '<div class="inline-note" id="pay-note"></div>' +
-          '<div class="hint" style="margin-top:4px">العمولة اختيارية (0 لو مفيش) — بتتخصم من الحساب لوحده.</div></div>';
+          '<div class="hint" style="margin-top:4px">العمولة اختيارية — سيبها فاضية أو 0 لو مفيش. بتتخصم من الحساب لوحدها وبتتسجل مصروف في «عمولات بنكية».</div></div>';
       h += amountField(d);
       if (d.type === 'expense') {
         h += '<div class="field span2" style="padding:12px 14px;background:var(--surface-2);border-radius:12px;border:1px solid var(--line)">' +
@@ -205,11 +208,14 @@
         }) + '</div>';
       } else {
         h += '<div class="field"><label for="f-from">من حساب</label>' +
-          '<div class="row" style="gap:8px;align-items:center">' +
-          '<select id="f-from" class="select grow">' + VH.accountOptions(d.from) + '</select>' +
-          '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" style="width:96px" value="' + U.esc(d.fee) + '">' +
+          '<div class="row" style="gap:8px;align-items:flex-end">' +
+          '<div class="grow"><select id="f-from" class="select">' + VH.accountOptions(d.from) + '</select></div>' +
+          '<div style="width:112px">' +
+          '<label for="f-fee" class="lbl-sm" style="display:block;margin-bottom:4px">عمولة</label>' +
+          '<input id="f-fee" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="عمولة" aria-label="عمولة" value="' + U.esc(d.fee) + '">' +
           '</div>' +
-          '<div class="hint" style="margin-top:4px">العمولة اختيارية (0 لو مفيش) — بتتخصم من الحساب المصدر.</div></div>';
+          '</div>' +
+          '<div class="hint" style="margin-top:4px">العمولة اختيارية — سيبها فاضية أو 0 لو مفيش. بتتخصم من الحساب المصدر، والمستقبل بيستلم المبلغ بس.</div></div>';
         if (d.type === 'transfer') {
           h += '<div class="field"><label for="f-to">إلى حساب</label><select id="f-to" class="select">' + VH.accountOptions(d.to) + '</select></div>';
         } else if (!M.db.cards.length) {
