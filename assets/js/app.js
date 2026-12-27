@@ -13,6 +13,7 @@
     { id: 'cards', label: 'كريدت كارد', icon: 'card' },
     { id: 'cats', label: 'تصنيفات الحركات', icon: 'grid' },
     { id: 'budget', label: 'الميزانية', icon: 'target' },
+    { id: 'debt', label: 'المديونية', icon: 'user' },
     { id: 'reports', label: 'التقارير', icon: 'chart' },
     { id: 'log', label: 'السجل', icon: 'clock' },
     { id: 'settings', label: 'الإعدادات', icon: 'settings' }
