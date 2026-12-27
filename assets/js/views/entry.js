@@ -148,7 +148,6 @@
       h += '<div class="field span2"><label for="f-note">البيان / الوصف</label><input id="f-note" class="input" placeholder="مثال: سوبر ماركت" value="' + U.esc(d.note) + '"></div>';
       h += '<div class="field"><label for="f-qty">الكمية</label><input id="f-qty" class="input" type="number" inputmode="decimal" step="any" min="0" value="' + U.esc(d.qty) + '"></div>';
       h += '<div class="field"><label for="f-price">سعر الوحدة</label><input id="f-price" class="input" type="number" inputmode="decimal" step="any" min="0" placeholder="0" value="' + U.esc(d.price) + '"></div>';
-      h += amountField(d);
       h += noPay
         ? '<div class="field span2">' + VH.noTargetsBox({
             title: d.type === 'income' ? 'مفيش حساب تستلم فيه الفلوس' : 'مفيش حساب تدفع منه',
@@ -158,6 +157,7 @@
             return '<option value="' + t.key + '"' + (VH.payTypeOf(d.pay) === t.key ? ' selected' : '') + '>' + t.label + '</option>';
           }).join('') + '</select></div>' +
           '<div class="field"><label for="f-pay">الحساب</label><select id="f-pay" class="select">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select><div class="inline-note" id="pay-note"></div></div>';
+      h += amountField(d);
       if (d.type === 'expense') {
         h += '<div class="field span2" style="padding:12px 14px;background:var(--surface-2);border-radius:12px;border:1px solid var(--line)">' +
           '<label class="switch"><input type="checkbox" id="f-3p"' + (d.third ? ' checked' : '') + '><span class="track"></span><span class="sw-lbl">الحركة دي مستحق عند طرف تالت (مش مصروفك الشخصي)</span></label>' +
