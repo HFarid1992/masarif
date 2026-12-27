@@ -630,7 +630,7 @@
       var showRecv = f.type === 'all' || f.type === 'recv';
       var showOwe = f.type === 'all' || f.type === 'owe';
 
-      var chips = [['all', 'الكل'], ['recv', 'عند آخرين'], ['owe', 'عليّ']];
+      var chips = [['all', 'الكل'], ['recv', 'مستحق عند آخرين'], ['owe', 'مستحق عليك']];
       var bar = '<div class="card" style="margin-bottom:16px"><div class="card-pad">' +
         '<div class="filters">' +
         '<div class="pill-tabs">' + chips.map(function (c) {
