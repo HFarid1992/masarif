@@ -936,13 +936,12 @@
           return VH.can('tx_transfer');
         });
 
-      return '<div class="card" style="margin-bottom:16px"><div class="card-pad">' +
-        '<div class="filters">' +
+      /* ---------- شريط الفلتر: سطر واحد زي الدفتر ---------- */
+      var bar = '<div class="led-logbar">' +
         '<div class="pill-tabs">' + chips.map(function (c) {
           return '<button class="chip ' + (f.type === c[0] ? 'active' : '') + '" data-ftype="' + c[0] + '">' + c[1] + '</button>';
         }).join('') + '</div>' +
-        /* قايمة واحدة للحسابات والكروت — الشيبس فوق بتفلتر النوع */
-        '<select class="select" id="f-src" style="min-width:160px">' + (function () {
+        '<select class="select" id="f-src" style="min-width:150px">' + (function () {
           var out = '<option value="all">كل الحسابات والكروت</option>';
           M.accountsOrdered().forEach(function (a) {
             out += '<option value="acc:' + a.id + '"' + (f.src === 'acc:' + a.id ? ' selected' : '') + '>' + U.esc(a.name) + (a.kind === 'cash' ? ' · خزنة' : '') + (a.last4 ? ' ••' + U.esc(a.last4) : '') + '</option>';
@@ -952,18 +951,45 @@
           });
           return out;
         })() + '</select>' +
-        '<div class="search"><span>' + U.icon('search', 16) + '</span><input class="input" id="f-q" placeholder="دوّر على بيان أو صنف…" value="' + U.esc(f.q) + '"></div>' +
-        '</div>' +
-        '<div class="row wrap" style="margin-top:12px;gap:16px;font-size:12.5px;color:var(--ink-2)">' +
-        '<span>' + U.icon('list', 14) + ' <b>' + list.length + '</b> حركة</span>' +
-        '</div>' +
-        '</div></div>' +
-        '<div class="card">' +
+        '<div class="search grow"><span>' + U.icon('search', 16) + '</span><input class="input" id="f-q" placeholder="دوّر على بيان أو صنف…" value="' + U.esc(f.q) + '"></div>' +
+        '<span class="led-count">' + list.length + ' حركة</span>' +
+        '</div>';
+
+      /* ---------- جدول الدفتر ---------- */
+      var rows = list.map(function (t) {
+        var cat = M.category(t.categoryId);
+        var title = t.note || (cat ? cat.name : (t.partyItem || ((VH.TYPE_LABEL && VH.TYPE_LABEL[t.type]) || 'حركة')));
+        var day = String(t.date || '').slice(0, 10);
+        var dd = day.slice(8, 10);
+        var mm = U.monthLabel(day.slice(0, 7)).replace(/\s*\d{4}$/, '');
+        return '<tr class="led-tx-row" data-txn="' + U.esc(t.id) + '" data-date="' + U.esc(day) + '">' +
+          (canSel ? '<td class="sel-cell"><label class="sel-box" title="اختار الحركة"><input type="checkbox" data-sel="' + U.esc(t.id) + '"' + (sel[t.id] ? ' checked' : '') + '><span class="sel-tick"></span></label></td>' : '') +
+          '<td class="num" style="color:var(--ink-3);white-space:nowrap">' + mm + ' ' + dd + '</td>' +
+          '<td><span class="led-title">' + U.esc(title) + '</span> ' + VH.typeBadge(t) +
+            (t.thirdParty ? ' <span class="small muted">· ' + U.esc(t.thirdParty.name) + '</span>' : '') + '</td>' +
+          '<td style="color:var(--ink-3)">' + U.esc(M.txnSourceName(t)) + '</td>' +
+          '<td style="color:var(--ink-3)">' + U.esc(cat ? cat.name : '—') + '</td>' +
+          '<td class="num" style="text-align:left">' + VH.signedAmount(t) + '</td>' +
+          '</tr>';
+      }).join('');
+
+      var head = '<tr>' +
+        (canSel ? '<th style="width:34px"></th>' : '') +
+        '<th style="width:96px">التاريخ</th><th>البيان</th><th style="width:150px">الحساب</th><th style="width:130px">الصنف</th><th style="width:110px;text-align:left">المبلغ</th></tr>';
+
+      var foot = '<div class="led-foot">' +
+        '<span>مصاريف الشهر <b style="color:var(--money-out)">' + U.money(exp) + '</b></span>' +
+        '<span>دخل الشهر <b style="color:var(--money-in)">' + U.money(inc) + '</b></span>' +
+        '<span>الصافي <b>' + U.money(inc - exp) + '</b></span>' +
+        '</div>';
+
+      return bar +
+        '<div class="led-table-wrap">' +
         (canSel && list.length ? selBar(selCount, list.length) : '') +
-        '<div class="list">' +
-        (list.length ? list.map(function (t) { return VH.txnRow(t, canSel ? { selectable: true, selected: !!sel[t.id] } : null); }).join('')
-          : VH.empty({ icon: 'receipt', title: 'مفيش حركات مطابقة', text: VH.can('add_txn') ? 'جرّب تغيّر الفلتر أو أضف حركة جديدة.' : 'جرّب تغيّر الفلتر.', action: VH.can('add_txn') ? '<button class="btn btn-primary btn-sm" data-goto="add">＋ إضافة حركة</button>' : '' })) +
-        '</div></div>';
+        (list.length
+          ? '<table class="tb led-tx"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>' + foot
+          : '<div class="led-empty">' + VH.empty({ icon: 'receipt', title: 'مفيش حركات مطابقة', text: VH.can('add_txn') ? 'جرّب تغيّر الفلتر أو أضف حركة جديدة.' : 'جرّب تغيّر الفلتر.', action: VH.can('add_txn') ? '<button class="btn btn-primary btn-sm" data-goto="add">＋ إضافة حركة</button>' : '' }) + '</div>') +
+        '</div>';
     },
 
     mount: function (root) {
@@ -990,7 +1016,7 @@
       U.on(root, 'change', '[data-sel]', function (e, el) {
         var id = el.getAttribute('data-sel');
         if (el.checked) sel[id] = 1; else delete sel[id];
-        var row = el.closest('.list-row');
+        var row = el.closest('.led-tx-row, .list-row');
         if (row) row.classList.toggle('is-sel', el.checked);
         syncSel();
       });
@@ -1001,7 +1027,7 @@
           b.checked = on;
           var id = b.getAttribute('data-sel');
           if (on) sel[id] = 1; else delete sel[id];
-          var row = b.closest('.list-row');
+          var row = b.closest('.led-tx-row, .list-row');
           if (row) row.classList.toggle('is-sel', on);
         });
         syncSel();

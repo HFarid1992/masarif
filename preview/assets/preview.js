@@ -54,6 +54,8 @@
   window.PV = PV;
 
   store.getItem = function (k) {
+    /* المعاينة دايمًا غامقة: مفيش تبديل مظهر جوه المعاينة */
+    if (String(k) === REAL + 'theme.v1') return 'dark';
     return isAppKey(k) ? nativeGet(toSandbox(k)) : nativeGet(k);
   };
   store.setItem = function (k, v) {
@@ -87,6 +89,8 @@
       if (nativeGet(DEMO_FLAG)) return false;
       var cash = M.cashAccount();
       if (!cash) return false;
+      var bank = M.addAccount({ name: 'حساب CIB', kind: 'bank', opening: 28400, color: '#3c5aa8' });
+      var wallet = M.addAccount({ name: 'محفظة فودافون', kind: 'wallet', opening: 6650, color: '#a63a6b' });
       var names = ['إيجار', 'أكل وشرب', 'مواصلات', 'كهربا', 'نت', 'موبايل', 'هدوم', 'دوا'];
       var ids = names.map(function (n) { var c = M.addCategory(n, 'expense'); return c && c.id; }).filter(Boolean);
       var incCat = (M.categories('income')[0] || {}).id;
@@ -143,11 +147,22 @@
   }
 
   /* ---------- تشغيل: بعد ما التطبيق يقوم ---------- */
+  /* المعاينة غامقة دايمًا — بنثبّتها قبل الرسم وبعد ما التطبيق يقوم */
+  function forceDark() {
+    try {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      document.documentElement.style.colorScheme = 'dark';
+      nativeSet(NS + 'theme.v1', 'dark');
+    } catch (e) {}
+  }
+  forceDark();
+
   var tries = 0;
   var timer = setInterval(function () {
     tries++;
     if (window.App && window.App.ready && window.M && M.db) {
       clearInterval(timer);
+      forceDark();
       wire();
       var hadData = M.db.transactions && M.db.transactions.length > 0;
       if (!hadData && seedDemo()) {
