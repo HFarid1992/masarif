@@ -113,7 +113,6 @@
         AuthUI.hide();
         App.buildChrome();
         App.route();
-        App.footnote();
         var boot = document.getElementById('boot');
         if (boot) { boot.classList.add('hide'); setTimeout(function () { if (boot.parentNode) boot.remove(); }, 320); }
         if (fresh && r.ad.kind === 'supabase') App.offerLocalImport();
@@ -121,15 +120,6 @@
         console.error(e);
         AuthUI.error('مش قادر أحمّل بياناتك', e.message || String(e), function () { location.reload(); });
       });
-    },
-
-    footnote: function () {
-      var f = document.getElementById('footnote');
-      if (!f) return;
-      if (!App.isRemote()) { f.textContent = 'بياناتك محفوظة على جهازك — اعمل نسخة احتياطية من الإعدادات.'; return; }
-      f.textContent = App.canEdit()
-        ? 'بياناتك على Supabase ومربوطة بحسابك — بتتزامن على كل أجهزتك.'
-        : 'حسابك للاطلاع فقط — بتشوف بيانات صاحب الحساب من غير تعديل.';
     },
 
     /* أول دخول على حساب فاضي: لو فيه بيانات قديمة على الجهاز، اعرض نقلها */

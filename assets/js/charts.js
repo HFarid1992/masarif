@@ -15,6 +15,8 @@
   function donut(items, opts) {
     opts = opts || {};
     var total = U.sum(items, function (i) { return i.amount; });
+    /* الرقم اللي في النص = إجمالي الشهر الحقيقي (لو اتبعت)، مش مجموع الشرائح */
+    var center = U.num(opts.total) > 0 ? U.num(opts.total) : total;
     var size = 168, r = 62, sw = 22, c = 2 * Math.PI * r;
     if (!total) {
       return '<div class="chart"><svg viewBox="0 0 ' + size + ' ' + size + '"><circle cx="84" cy="84" r="' + r + '" fill="none" stroke="' + cssv('--chart-track', '#f2f6f4') + '" stroke-width="' + sw + '"/></svg></div>';
@@ -32,15 +34,16 @@
     return '<div class="chart"><svg viewBox="0 0 ' + size + ' ' + size + '" role="img" aria-label="توزيع المصاريف">' +
       '<circle cx="84" cy="84" r="' + r + '" fill="none" stroke="' + cssv('--chart-track', '#f2f6f4') + '" stroke-width="' + sw + '"/>' + parts +
       '<text x="84" y="80" text-anchor="middle" class="dn-k">' + U.esc(opts.centerLabel || 'إجمالي') + '</text>' +
-      '<text x="84" y="100" text-anchor="middle" class="dn-v">' + U.moneyShort(total) + '</text>' +
+      '<text x="84" y="100" text-anchor="middle" class="dn-v">' + U.money(center, { bare: true }) + '</text>' +
       '</svg></div>';
   }
 
   function bars(series, opts) {
     opts = opts || {};
-    var W = 560, H = 210, padR = 8, padL = 8, padT = 14, padB = 34;
+    var W = 560, H = 224, padR = 8, padL = 8, padT = 22, padB = 34;
     var innerW = W - padL - padR, innerH = H - padT - padB;
-    var max = Math.max(1, U.sum(series, function (s) { return Math.max(s.income, s.expense); }));
+    /* المقياس = أكبر شهر في الفترة، مش مجموع الشهور (كان بيخلي كل عمود سُدس طوله) */
+    var max = Math.max(1, Math.max.apply(null, series.map(function (s) { return Math.max(U.num(s.income), U.num(s.expense)); }).concat([0])));
     var n = series.length || 1;
     var slot = innerW / n;
     var bw = Math.min(26, slot / 3.2);
@@ -61,6 +64,9 @@
       var x1 = cx - bw - 2, x2 = cx + 2;
       barsHtml += '<rect x="' + x1.toFixed(1) + '" y="' + (padT + innerH - hi).toFixed(1) + '" width="' + bw + '" height="' + hi.toFixed(1) + '" rx="4" fill="' + incColor + '"><title>' + U.esc(s.label) + ' — ' + U.esc(incLabel) + ' ' + U.money(s.income) + '</title></rect>';
       barsHtml += '<rect x="' + x2.toFixed(1) + '" y="' + (padT + innerH - he).toFixed(1) + '" width="' + bw + '" height="' + he.toFixed(1) + '" rx="4" fill="' + expColor + '"><title>' + U.esc(s.label) + ' — ' + U.esc(expLabel) + ' ' + U.money(s.expense) + '</title></rect>';
+      /* الرقم فوق كل عمود — بنكتبه بس لو العمود طالع فوق الصفر */
+      if (U.num(s.income) > 0) barsHtml += '<text x="' + x1.toFixed(1) + '" y="' + (padT + innerH - hi - 4).toFixed(1) + '" text-anchor="middle" class="bar-v">' + U.esc(U.money(s.income, { bare: true })) + '</text>';
+      if (U.num(s.expense) > 0) barsHtml += '<text x="' + x2.toFixed(1) + '" y="' + (padT + innerH - he - 4).toFixed(1) + '" text-anchor="middle" class="bar-v">' + U.esc(U.money(s.expense, { bare: true })) + '</text>';
       barsHtml += '<text x="' + cx.toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" class="bar-x">' + U.esc(s.label) + '</text>';
     });
     return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="مقارنة الدخل والمصروف">' + grid + barsHtml + '</svg></div>';

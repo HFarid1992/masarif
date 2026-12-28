@@ -63,13 +63,6 @@
       if (pInc) kpis += VH.kpi({ label: day ? 'دخل اليوم' : 'دخل الشهر', value: s.income, icon: 'arrowDown', hint: deltaHtml(s.income, prev.income, false) });
       if (pExp) kpis += VH.kpi({ label: day ? 'مصاريف اليوم' : 'مصاريف الشهر', value: s.expense, icon: 'arrowUp', cls: 'neg', hint: deltaHtml(s.expense, prev.expense, true) });
       if (pInc && pExp) kpis += VH.kpi({ label: 'الصافي', value: s.net, hint: s.net > 0 ? '<span style="color:var(--money-in)">وفرت الشهر ده</span>' : s.net < 0 ? '<span style="color:var(--money-out)">مصروفك أكتر من دخلك</span>' : '<span class="muted">لسه مفيش حركات الشهر ده</span>' });
-      /* سطرين منفصلين: «عليك» للكروت، و«ليك» للي عند الناس — مش مجموعين في رقم واحد */
-      var oweCards = pCards ? t.cardsDue : 0;
-      var oweToMe = pLoan ? t.receivable : 0;
-      var oweBits = [];
-      if (oweCards > 0) oweBits.push('عليك ' + U.money(oweCards));
-      if (oweToMe > 0) oweBits.push('ليك ' + U.money(oweToMe));
-      var oweLine = oweBits.length ? '<div class="cash-owe">' + oweBits.join(' · ') + '</div>' : '';
 
       /* كارت الكاش: صغير زي الباقي، والسهم بيفتح التفصيل في بوب-أوفر (مش جوه الكارت) */
       if (pAcc && accs.length) kpis +=
@@ -82,7 +75,6 @@
           '</div>' +
           '<div class="kpi-val' + (totalCash < 0 ? ' neg' : '') + '">' + U.money(totalCash) + '</div>' +
           '<div class="cash-sub2">منهم ' + U.money(handCash, { bare: true }) + ' كاش في إيدك</div>' +
-          oweLine +
         '</div>';
       if (kpis) html += '<div class="grid kpis" style="margin-bottom:16px">' + kpis + '</div>';
 
@@ -97,17 +89,25 @@
       }
 
       /* الرسوم */
-      var donutCard = '', barsCard = '';
+      var donutCard = '';
 
       if (pExp) {
-        var cats = M.rollupMain('expense', m).filter(function (r) { return r.total > 0; }).slice(0, 6).map(function (r) {
+        var allCats = M.rollupMain('expense', m).filter(function (r) { return r.total > 0; });
+        var cats = allCats.slice(0, 6).map(function (r) {
           return { id: r.id, name: r.name, color: r.color, amount: r.total, items: r.items.filter(function (i) { return i.amount > 0; }) };
         });
+        /* الشرائح لازم تجمع مصروف الشهر كله: أول ٦ فئات + شريحة «باقي الفئات»
+           بالفرق الحقيقي (بما فيه المصاريف اللي من غير فئة) */
+        var covered = cats.reduce(function (s2, c) { return s2 + c.amount; }, 0);
+        var restAmt = Math.round((s.expense - covered) * 100) / 100;
+        if (restAmt > 0.004) {
+          cats = cats.concat([{ id: '__rest', name: 'باقي الفئات', color: '#7d8b86', amount: restAmt, items: [], isRest: true }]);
+        }
         donutCard = '<div class="card">' +
           VH.cardHead('المصروف على إيه؟', U.monthLabel(m) + (day ? ' · الشهر كله' : ''), VH.can('reports') ? '<button class="btn btn-sm btn-ghost" data-goto="reports">التقارير</button>' : '') +
           '<div class="card-pad">' +
           (cats.length
-            ? '<div class="donut-wrap">' + Charts.donut(cats, { centerLabel: 'مصروف الشهر' }) +
+            ? '<div class="donut-wrap">' + Charts.donut(cats, { centerLabel: 'مصروف الشهر', total: s.expense }) +
             '<div class="legend grow">' + cats.map(function (c) {
               var open = VH.catOpen(c.id);
               return '<div class="legend-item">' +
@@ -126,25 +126,8 @@
           '</div></div>';
       }
 
-      if (pExp || pInc) {
-        var series = M.monthlySeries(6).map(function (x) {
-          return { label: U.monthLabel(x.key), income: pInc ? x.income : 0, expense: pExp ? x.expense : 0 };
-        });
-        var hasBars = series.some(function (x) { return x.income || x.expense; });
-        barsCard = '<div class="card">' +
-          VH.cardHead(pInc ? 'دخل الشهر ومصاريف الشهر' : 'مصاريف الشهر',
-            (pInc ? 'أخضر: دخل الشهر · ' : '') + 'أحمر: مصاريف الشهر') +
-          '<div class="card-pad">' + (hasBars
-            ? Charts.bars(series, { incomeColor: 'var(--brand-ink)', expenseColor: 'var(--legend-expense)', incomeLabel: 'دخل الشهر', expenseLabel: 'مصاريف الشهر' }) + '<div class="bars-legend" style="justify-content:center;margin-top:6px">' +
-            (pInc ? '<span style="color:var(--brand-ink)"><i style="background:var(--brand-ink)"></i>دخل الشهر</span>' : '') +
-            (pExp ? '<span style="color:var(--legend-expense)"><i style="background:var(--legend-expense)"></i>مصاريف الشهر</span>' : '') + '</div>'
-            : VH.empty({ icon: 'chart', title: 'لسه مفيش أرقام', text: 'أول ما تسجل حركات، هنا هتشوف مقارنة الدخل والمصروف على 6 شهور.' })) +
-          '</div></div>';
-      }
-
-      if (donutCard || barsCard) {
-        html += '<div class="grid g-2" style="margin-bottom:16px">' + donutCard + barsCard + '</div>';
-      }
+      /* رسم الست شهور مكانه صفحة التقارير بس — هنا بنسيب توزيع المصروف */
+      if (donutCard) html += '<div style="margin-bottom:16px">' + donutCard + '</div>';
 
       /* الحركات + الوضع المالي */
       var recent = M.db.transactions.slice(0, 7);

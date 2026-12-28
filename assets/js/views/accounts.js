@@ -41,7 +41,6 @@
         VH.kpi({ label: 'الخزنة (كاش)', value: cash ? M.accountBalance(cash.id) : 0, icon: 'cash', cls: 'dark', hint: '<span>بيتخصم منها كل مصروف كاش</span>' }) +
         VH.kpi({ label: 'حسابات بنكية', value: t.banks, icon: 'bank', hint: '<span>' + M.db.accounts.filter(function (a) { return a.kind === 'bank'; }).length + ' حساب</span>' }) +
         VH.kpi({ label: 'محافظ إلكترونية', value: t.wallets, icon: 'phone', hint: '<span>' + M.db.accounts.filter(function (a) { return a.kind === 'wallet'; }).length + ' محفظة</span>' }) +
-        VH.kpi({ label: 'إجمالي الفلوس', value: t.accountsTotal, icon: 'wallet', hint: '<span>قبل خصم مستحقات الكروت</span>' }) +
         '</div>';
 
       html += '<div class="card"><div class="card-head"><div><h3>أرصدتك</h3><div class="hint">الرصيد = رصيد افتتاحي + دخل + تحصيل + تحويل داخل − مصروف − تحويل خارج</div></div>' +
@@ -304,13 +303,13 @@
           '<div class="tile-bal">' + U.money(u) + '</div></div>' +
           '<div style="text-align:left"><div class="tile-sub">المتاح</div><div style="font-weight:700;font-size:15px;color:var(--brand)">' + U.money(avail) + '</div></div></div>' +
           '<div class="progress ' + (p > 85 ? 'over' : p > 65 ? 'warn' : '') + '" style="margin-top:8px"><i style="width:' + p + '%"></i></div>' +
-          '<div class="row-between small muted" style="margin-top:4px"><span>من حد ' + U.money(c.limit) + '</span><span>' + Math.round(p) + '%</span></div></div>' +
+          '<div class="row-between small muted" style="margin-top:4px"><span>من حد ' + U.money(c.limit) + '</span></div></div>' +
 
           '<div class="divider"></div>' +
           '<div class="kv"><span class="k">' + U.icon('calendar', 13) + ' كشف الحساب</span><span class="v">' + U.fmtDate(stDay) + '</span></div>' +
           '<div class="kv"><span class="k">' + U.icon('clock', 13) + ' موعد السداد</span><span class="v">' + U.fmtDate(dueDay) + ' <span class="due-chip ' + dueCls + '">' + (dDue === 0 ? 'النهاردة' : 'باقي ' + dDue + ' يوم') + '</span></span></div>' +
           '<div class="kv"><span class="k">أقل مبلغ سداد (' + (c.minPercent || 5) + '%)</span><span class="v num">' + (minPay ? U.money(minPay) : '<span class="muted">—</span>') + '</span></div>' +
-          '<div class="kv"><span class="k">الأقساط الشهرية</span><span class="v num">' + U.money(instMonthly) + (insts.length ? ' <span class="small muted">(' + insts.length + ')</span>' : '') + '</span></div>' +
+          (instMonthly > 0 ? '<div class="kv"><span class="k">الأقساط الشهرية</span><span class="v num">' + U.money(instMonthly) + (insts.length ? ' <span class="small muted">(' + insts.length + ')</span>' : '') + '</span></div>' : '') +
           (insts.length ? '<div class="mini-table">' + insts.map(function (i) {
             return '<div class="kv"><span class="k">• ' + U.esc(i.label) + '</span><span class="v">' + U.money(i.monthly) + ' × ' + i.monthsLeft + ' شهر ' + (ro ? '' : '<button class="icon-btn" style="width:22px;height:22px" data-del-inst="' + c.id + '|' + i.id + '">' + U.icon('x', 12) + '</button>') + '</span></div>';
           }).join('') + '</div>' : '') +

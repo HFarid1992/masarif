@@ -41,7 +41,7 @@
                   '<button type="button" class="icon-btn" style="width:18px;height:18px" data-del-cat="' + k.id + '" title="حذف">' + U.icon('x', 11) + '</button>' : '') +
                 '</span>';
             }).join('') + '</div>'
-          : '<div class="small muted" style="margin:6px 14px 0 0">مفيش بنود جوه الصنف ده</div>') +
+          : '') +
         '</div>';
     }
 
@@ -51,9 +51,6 @@
       var addForm = canEdit
         ? '<form data-add-cat="' + kind + '" class="row wrap" style="gap:8px;margin:0 0 14px">' +
           '<input class="input grow" name="name" placeholder="اسم جديد…" style="height:40px">' +
-          '<select class="select" name="parent" style="width:190px;height:40px"><option value="">صنف رئيسي جديد</option>' +
-          mains.map(function (m) { return '<option value="' + m.id + '">بند جوه: ' + U.esc(m.name) + '</option>'; }).join('') +
-          '</select>' +
           '<button class="btn btn-sm btn-primary" type="submit">＋ ضيف</button></form>'
         : '';
       return '<div style="margin-bottom:16px"><div class="lbl-sm" style="margin-bottom:8px">' + label + '</div>' +
@@ -88,7 +85,7 @@
 
       html += '<div class="card">' + VH.cardHead('ميزانية كل فئة', (VH.can('budgets') ? 'اكتب السقف الشهري — بيتحفظ لوحده' : 'سقف شهري لكل فئة')) +
         '<div class="table-wrap"><table class="tb"><thead><tr>' +
-        '<th>الفئة</th><th>الميزانية</th><th>المصروف</th><th>الباقي</th><th style="width:30%">الاستهلاك</th><th></th>' +
+        '<th>الفئة</th><th>الميزانية</th><th>المصروف</th><th style="width:30%">الاستهلاك</th><th></th>' +
         '</tr></thead><tbody>';
 
       function budgetRow(c, b, spent, isSub, toggle) {
@@ -103,12 +100,11 @@
             ? '<input class="input" style="height:36px;width:110px;font-size:13px" type="number" step="any" min="0" value="' + b + '" data-budget="' + c.id + '">'
             : '<span class="num">' + U.money(b) + '</span>') + '</td>' +
           '<td class="num exp">' + U.money(spent) + '</td>' +
-          '<td class="num ' + (over ? 'exp' : '') + '">' + (b ? U.money(b - spent) : '—') + '</td>' +
           '<td>' + (b
             ? '<div class="progress ' + (over ? 'over' : p > 80 ? 'warn' : '') + '"><i style="width:' + Math.min(100, p) + '%"></i></div>' +
               '<div class="small muted" style="margin-top:3px">' + Math.round(p) + '%' + (over ? ' — تعديت الميزانية' : '') + '</div>'
             : '<span class="small muted">بدون سقف</span>') + '</td>' +
-          '<td><span class="badge ' + (over ? 'out' : b ? 'soft' : '') + '">' + (over ? 'زيادة' : b ? 'تمام' : '—') + '</span></td>' +
+          '<td>' + (over ? '<span class="badge out">زيادة</span>' : '') + '</td>' +
           '</tr>';
       }
       M.mainCats('expense').forEach(function (mn) {
@@ -121,10 +117,7 @@
         });
       });
 
-      html += '</tbody></table></div>' +
-        '<div class="card-pad" style="border-top:1px solid var(--line-2)"><div class="row-between"><span class="small muted">إجمالي الميزانية ' + U.money(totalBudget) + ' · المصروف ' + U.money(totalSpent) + '</span>' +
-        '<span class="small">' + (remain >= 0 ? 'باقي ' + U.money(remain) : 'تعديت بـ ' + U.money(-remain)) + '</span></div></div>' +
-        '</div>';
+      html += '</tbody></table></div></div>';
 
       return html;
     },
@@ -206,20 +199,10 @@
         monthRows + '</tbody></table></div></div>' +
         '</div>';
 
-      html += '<div class="grid g-2-1">' +
-        '<div class="stack">' +
-        '<div class="card">' + VH.cardHead('مصاريف ' + U.monthLabel(m) + ' حسب الفئة', 'المقارنة بالشهر اللي فات') +
+      html += '<div class="card">' + VH.cardHead('مصاريف ' + U.monthLabel(m) + ' حسب الفئة', 'المقارنة بالشهر اللي فات') +
         '<div class="table-wrap"><table class="tb"><thead><tr><th>الفئة</th><th>المبلغ</th><th>النسبة</th><th>الشهر السابق</th><th>التغيير</th></tr></thead><tbody>' +
         (catRows || '<tr><td colspan="5"><div class="empty" style="padding:26px">مفيش مصاريف الشهر ده</div></td></tr>') +
-        '</tbody></table></div></div>' +
-        '<div class="card">' + VH.cardHead('أكبر مصاريف الشهر', '') + '<div class="list">' +
-        (M.inMonth(m).filter(function (t) { return t.type === 'expense' && M.personalAmount(t) > 0; }).sort(function (a, b) { return M.personalAmount(b) - M.personalAmount(a); }).slice(0, 5).map(function (t) {
-          return VH.txnRow(t, { noActions: true });
-        }).join('') || '<div class="empty" style="padding:24px">مفيش مصاريف</div>') +
-        '</div></div>' +
-        '</div>' +
-
-        '</div>';
+        '</tbody></table></div></div>';
 
       return html;
     },
@@ -277,7 +260,8 @@
       e.preventDefault();
     var kind = el.getAttribute('data-add-cat');
     var name = (el.querySelector('[name=name]').value || '').trim();
-    var parent = el.querySelector('[name=parent]').value || null;
+    var parentEl = el.querySelector('[name=parent]');
+    var parent = parentEl ? (parentEl.value || null) : null;
       var inName = el.querySelector('[name=name]');
       if (!name) { U.toast('اكتب الاسم', 'err'); return; }
       var scope0 = M.db.categories.filter(function (x) {
@@ -680,9 +664,6 @@
 
       var recvCard = !showRecv ? '' : '<div class="card">' +
         VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها — مستحقات وسلف') +
-        (recv.length ? '<div class="duo-total">' +
-          '<div class="dt"><span class="dt-lbl">مستحق عند آخرين</span><b>' + U.money(totalOwed) + '</b></div>' +
-          '</div>' : '') +
         '<div class="list">' + (rows || VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>';
 
       /* مستحق عليك: الحاجة الوحيدة اللي البرنامج بيعرفها في الاتجاه ده هي
@@ -766,7 +747,6 @@
   var SETTINGS_SECS = [
     { key: 'data', name: 'البيانات والنسخ الاحتياطي', desc: 'تصدير واستيراد ومسح', icon: 'download' },
     { key: 'security', name: 'الأمان والقفل التلقائي', desc: 'قفل تلقائي وباسورد', icon: 'lock' },
-    { key: 'sync', name: 'التخزين والمزامنة', desc: 'الجهاز أو Supabase', icon: 'transfer' },
     { key: 'users', name: 'المستخدمون والصلاحيات', desc: 'مين يفتح التطبيق', icon: 'users' },
     { key: 'about', name: 'عن التطبيق', desc: 'الإصدار والتفاصيل', icon: 'info' }
   ];
@@ -854,11 +834,11 @@
       /* ---------- عن التطبيق (صفحة لوحدها) ---------- */
       html += '\u0001about\u0001' + '<div class="card"><div class="card-pad"><div class="setting-row" style="border-bottom:0"><div><div class="s-t">عن التطبيق</div>' +
         '<div class="s-s">الإصدار ' + U.esc(App.version()) + ' · تاريخ الإصدار ' + U.esc((window.APP_VERSION || {}).released || '—') + '</div></div>' +
-        '<button class="btn btn-sm" data-goto="about">افتح</button></div></div></div>';
+        '</div></div></div>';
 
       /* ---------- التخزين والمزامنة ---------- */
       if (remote) {
-        html += '\u0001sync\u0001' + '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: متزامن') +
+        html += '\u0001about\u0001' + '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: متزامن') +
           '<div class="card-pad">' +
           '<div class="setting-row"><div><div class="s-t">متزامن مع Supabase</div>' +
           '<div class="s-s">بياناتك على قاعدة بياناتك، وبتتزامن على كل الأجهزة اللي تدخل بنفس الحساب.</div></div>' +
@@ -869,7 +849,7 @@
           '<div class="help" style="margin-top:10px">لو فصلت، التطبيق هيرجع يخزّن على الجهاز ده بس (بياناتك على السحابة مش بتتمسح).</div>' +
           '</div></div>';
       } else {
-        html += '\u0001sync\u0001' + '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: على الجهاز') +
+        html += '\u0001about\u0001' + '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: على الجهاز') +
           '<div class="card-pad">' +
           '<div class="setting-row"><div><div class="s-t">محفوظ على الجهاز</div>' +
           '<div class="s-s">البيانات محفوظة في المتصفح على الجهاز ده بس. عشان تشوفها من الموبايل كمان وتبقى عليها يوزر، وصّل Supabase.</div></div>' +
@@ -888,7 +868,7 @@
             '<div class="s-s">الباسورد بيتاح بعد ربط Supabase — في الوضع المحلي مفيش حساب ولا باسورد أصلاً.</div></div>' +
             '<span class="badge">مش متاح</span></div>' +
             '<div class="help">عشان تضيف مستخدمين وتحدد كل واحد يشوف إيه، لازم تكون متزامن مع Supabase. دلوقتي بياناتك على الجهاز ده بس، ومفيش مستخدمين تانيين.</div>' +
-          '<div class="row" style="margin-top:12px"><button class="btn btn-sm" data-goto-sec="sync">افتح التخزين والمزامنة</button></div></div></div>';
+          '<div class="row" style="margin-top:12px"><button class="btn btn-sm" data-goto-sec="about">افتح التخزين والمزامنة</button></div></div></div>';
       }
       if (remote) {
         html += '\u0001users\u0001' + '<div class="card">' + VH.cardHead('المستخدمون والصلاحيات', 'اللي يقدروا يفتحوا التطبيق — وكل واحد بيشوف إيه') +
@@ -908,7 +888,8 @@
       var bits = html.split('\u0001');
       var secMap = {}, secOrder = [];
       for (var bi = 1; bi < bits.length; bi += 2) {
-        secMap[bits[bi]] = bits[bi + 1] || '';
+        /* نفس القسم ممكن يتكتب أكتر من مرة (زي «عن التطبيق» اللي فيه التخزين والمزامنة) */
+        secMap[bits[bi]] = (secMap[bits[bi]] || '') + (bits[bi + 1] || '');
         secOrder.push(bits[bi]);
       }
       var cur = M.state.settingsSec || '';

@@ -23,7 +23,7 @@
     });
     out += '<option value="__new"' + (selected === '__new' ? ' selected' : '') + '>＋ صنف جديد…</option>';
     /* الصنف اختياري — «بدون صنف» آخر اختيار عشان اللي عنده أصناف يفضل زي ما هو */
-    return out + '<option value=""' + (selected === '' ? ' selected' : '') + '>بدون صنف (اختياري)</option>';
+    return out + '<option value=""' + (selected === '' ? ' selected' : '') + '>بدون صنف</option>';
   }
   /* بنود الصنف المختار — فاضية لو مفيش بنود (ساعتها الخانة بتختفي والحركة بتتسجل على الرئيسي) */
   function itemOptions(mainId, selected) {
@@ -326,12 +326,9 @@
       syncCatDraft(d);
 
       var editing = M.state.editingId ? M.txn(M.state.editingId) : null;
-      return '<div class="grid g-2-1">' +
-        '<div class="card">' +
+      return '<div class="card">' +
         VH.cardHead(editing ? 'تعديل حركة' : 'حركة جديدة', editing ? 'عدّل البيانات واحفظ' : 'املأ الخانات والسعر والإجمالي بيتحسبوا لوحدهم') +
         '<div class="card-pad"><form id="entry-form" autocomplete="off">' + renderForm(d) + '</form></div>' +
-        '</div>' +
-        '<div class="stack">' + summaryCard() + tipCard() + '</div>' +
         '</div>';
     },
 
@@ -385,10 +382,11 @@
         if (kind === 'acc') {
           var bal = M.accountBalance(payId);
           var feeV = U.num((form.querySelector('#f-fee') || {}).value);
-          note.innerHTML = 'الرصيد الحالي ' + U.money(bal) + ((amt || feeV) ? ' — هيبقى <b>' + U.money(bal - amt - feeV) + '</b> بعد الحركة' + (feeV ? ' (منها عمولة ' + U.money(feeV) + ')' : '') : '');
+          /* الرصيد الحالي مكتوب في القايمة نفسها — هنا بنقول بس هيبقى كام بعد الحركة */
+          note.innerHTML = (amt || feeV) ? 'هيبقى <b>' + U.money(bal - amt - feeV) + '</b> بعد الحركة' + (feeV ? ' (منها عمولة ' + U.money(feeV) + ')' : '') : '';
         } else {
           var used = M.cardUsed(payId), avail = M.cardAvailable(payId);
-          note.innerHTML = 'المتاح على الكارت ' + U.money(avail) + (amt ? ' — هيبقى <b>' + U.money(avail - amt) + '</b> بعد الحركة' : '');
+          note.innerHTML = amt ? 'هيبقى متاح <b>' + U.money(avail - amt) + '</b> بعد الحركة' : '';
         }
       }
 
@@ -897,30 +895,13 @@
 
     render: function () {
       var f = M.state.txFilter;
-      var all = f.allMonths ? M.db.transactions.slice() : M.inMonth(M.state.month, null, M.state.day || null);
+      var all = M.inMonth(M.state.month, null, M.state.day || null);
       /* النوع المختار (خزنة/بنك/محفظة/كارت) بيفلتر لوحده لحد ما يختار حساب معيّن */
-      var typeIds = null;
-      if (f.src === 'all' && f.srcType && f.srcType !== 'all') {
-        typeIds = { acc: [], card: [] };
-        if (f.srcType === 'card') {
-          typeIds.card = M.db.cards.map(function (c) { return c.id; });
-        } else {
-          M.db.accounts.forEach(function (a) {
-            var kind = a.kind === 'wallet' ? 'wallet' : (a.kind === 'cash' ? 'cash' : 'bank');
-            if (kind === f.srcType) typeIds.acc.push(a.id);
-          });
-        }
-      }
       var list = all.filter(function (t) {
         if (f.type !== 'all' && t.type !== f.type) return false;
         if (f.src !== 'all') {
-          if (f.src === 'cash') { var ca = M.cashAccount(); if (!ca || t.accountId !== ca.id) return false; }
-          else if (f.src.indexOf('acc:') === 0 && t.accountId !== f.src.slice(4) && t.toAccountId !== f.src.slice(4)) return false;
+          if (f.src.indexOf('acc:') === 0 && t.accountId !== f.src.slice(4) && t.toAccountId !== f.src.slice(4)) return false;
           else if (f.src.indexOf('card:') === 0 && t.cardId !== f.src.slice(5) && t.toCardId !== f.src.slice(5)) return false;
-        } else if (typeIds) {
-          if (f.srcType === 'card') {
-            if (typeIds.card.indexOf(t.cardId) === -1 && typeIds.card.indexOf(t.toCardId) === -1) return false;
-          } else if (typeIds.acc.indexOf(t.accountId) === -1 && typeIds.acc.indexOf(t.toAccountId) === -1) return false;
         }
         if (f.q) {
           var q = f.q.trim();
@@ -960,40 +941,21 @@
         '<div class="pill-tabs">' + chips.map(function (c) {
           return '<button class="chip ' + (f.type === c[0] ? 'active' : '') + '" data-ftype="' + c[0] + '">' + c[1] + '</button>';
         }).join('') + '</div>' +
-        '<select class="select" id="f-src-type" style="min-width:140px">' +
-        '<option value="all"' + (f.srcType === 'all' || !f.srcType ? ' selected' : '') + '>كل الأنواع</option>' +
-        (M.db.accounts.some(function (a) { return a.kind === 'cash'; }) ? '<option value="cash"' + (f.srcType === 'cash' ? ' selected' : '') + '>الخزنة</option>' : '') +
-        (M.db.accounts.some(function (a) { return a.kind === 'bank'; }) ? '<option value="bank"' + (f.srcType === 'bank' ? ' selected' : '') + '>حسابات بنكية</option>' : '') +
-        (M.db.accounts.some(function (a) { return a.kind === 'wallet'; }) ? '<option value="wallet"' + (f.srcType === 'wallet' ? ' selected' : '') + '>محافظ إلكترونية</option>' : '') +
-        (M.db.cards.length ? '<option value="card"' + (f.srcType === 'card' ? ' selected' : '') + '>كريدت كارد</option>' : '') +
-        '</select>' +
-        '<select class="select" id="f-src" style="min-width:150px">' + (function () {
-          var t = f.srcType || 'all', out = '<option value="all">الكل</option>';
-          if (t === 'all' || t === 'cash') {
-            M.accountsOrdered().filter(function (a) { return a.kind === 'cash'; }).forEach(function (a) {
-              out += '<option value="cash"' + (f.src === 'cash' ? ' selected' : '') + '>' + U.esc(a.name) + ' · خزنة</option>';
-            });
-          }
-          if (t === 'all' || t === 'bank' || t === 'wallet') {
-            M.accountsOrdered().filter(function (a) { return a.kind !== 'cash' && (t === 'all' || a.kind === t); }).forEach(function (a) {
-              out += '<option value="acc:' + a.id + '"' + (f.src === 'acc:' + a.id ? ' selected' : '') + '>' + U.esc(a.name) + (a.last4 ? ' ••' + U.esc(a.last4) : '') + '</option>';
-            });
-          }
-          if (t === 'all' || t === 'card') {
-            M.cardsOrdered().forEach(function (c) {
-              out += '<option value="card:' + c.id + '"' + (f.src === 'card:' + c.id ? ' selected' : '') + '>' + U.esc(c.name) + (c.last4 ? ' ••' + U.esc(c.last4) : '') + '</option>';
-            });
-          }
+        /* قايمة واحدة للحسابات والكروت — الشيبس فوق بتفلتر النوع */
+        '<select class="select" id="f-src" style="min-width:160px">' + (function () {
+          var out = '<option value="all">كل الحسابات والكروت</option>';
+          M.accountsOrdered().forEach(function (a) {
+            out += '<option value="acc:' + a.id + '"' + (f.src === 'acc:' + a.id ? ' selected' : '') + '>' + U.esc(a.name) + (a.kind === 'cash' ? ' · خزنة' : '') + (a.last4 ? ' ••' + U.esc(a.last4) : '') + '</option>';
+          });
+          M.cardsOrdered().forEach(function (c) {
+            out += '<option value="card:' + c.id + '"' + (f.src === 'card:' + c.id ? ' selected' : '') + '>' + U.esc(c.name) + (c.last4 ? ' ••' + U.esc(c.last4) : '') + '</option>';
+          });
           return out;
         })() + '</select>' +
         '<div class="search"><span>' + U.icon('search', 16) + '</span><input class="input" id="f-q" placeholder="دوّر على بيان أو صنف…" value="' + U.esc(f.q) + '"></div>' +
-        '<label class="switch" style="white-space:nowrap"><input type="checkbox" id="f-allmonths"' + (f.allMonths ? ' checked' : '') + '><span class="track"></span><span class="sw-lbl">كل الشهور</span></label>' +
         '</div>' +
         '<div class="row wrap" style="margin-top:12px;gap:16px;font-size:12.5px;color:var(--ink-2)">' +
         '<span>' + U.icon('list', 14) + ' <b>' + list.length + '</b> حركة</span>' +
-        (VH.can('tx_expense') ? '<span>مصروف: <b class="exp">' + U.money(exp) + '</b></span>' : '') +
-        (VH.can('tx_income') ? '<span>دخل: <b class="inc">' + U.money(inc) + '</b></span>' : '') +
-        (VH.can('tx_income') && VH.can('tx_expense') ? '<span>الصافي: <b>' + U.money(inc - exp) + '</b></span>' : '') +
         '</div>' +
         '</div></div>' +
         '<div class="card">' +
@@ -1067,17 +1029,8 @@
         M.state.selTxns = {};
         App.render();
       });
-      var srcType = root.querySelector('#f-src-type');
-      if (srcType) srcType.onchange = function () {
-        f.srcType = srcType.value;
-        f.src = 'all';
-        M.state.selTxns = {};
-        App.render();
-      };
       var src = root.querySelector('#f-src');
       if (src) src.onchange = function () { f.src = src.value; M.state.selTxns = {}; App.render(); };
-      var allm = root.querySelector('#f-allmonths');
-      if (allm) allm.onchange = function () { f.allMonths = allm.checked; M.state.selTxns = {}; App.render(); };
       var q = root.querySelector('#f-q');
       if (q) {
         var t;
