@@ -682,7 +682,6 @@
         VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها — مستحقات وسلف') +
         (recv.length ? '<div class="duo-total">' +
           '<div class="dt"><span class="dt-lbl">مستحق عند آخرين</span><b>' + U.money(totalOwed) + '</b></div>' +
-          '<div class="dt pay"><span class="dt-lbl">مستحق عليّا</span><b>' + U.money(totalCredit) + '</b></div>' +
           '</div>' : '') +
         '<div class="list">' + (rows || VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>';
 

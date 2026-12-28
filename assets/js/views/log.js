@@ -104,4 +104,44 @@
       }, 260));
     }
   };
+
+  /* ====================== صفحة السجلات: تابين في صفحة واحدة ====================== */
+  /* «سجل الحركات» (الحركات نفسها) + «سجل البرنامج» (كل تغيير حصل في التطبيق) */
+  var TABS = [
+    { id: 'txn', label: 'سجل الحركات', icon: 'list' },
+    { id: 'app', label: 'سجل البرنامج', icon: 'clock' }
+  ];
+
+  Views.logs = {
+    title: 'السجلات',
+    icon: 'list',
+    sub: function () { return 'كل حركاتك وتغييرات البرنامج في مكان واحد'; },
+
+    render: function () {
+      var tab = App.logsTab();
+      var seg = '<div class="segmented logs-tabs" role="tablist">' + TABS.map(function (t) {
+        var on = t.id === tab;
+        return '<button type="button" class="seg ' + (on ? 'active' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-ltab="' + t.id + '">' +
+          U.icon(t.icon, 15) + '<span>' + t.label + '</span></button>';
+      }).join('') + '</div>';
+      var body = tab === 'app' ? Views.log.render() : Views.transactions.render();
+      return seg + '<div id="logs-body">' + body + '</div>';
+    },
+
+    mount: function (root) {
+      var tab = App.logsTab();
+      U.on(root, 'click', '[data-ltab]', function (e, el) {
+        var t = el.getAttribute('data-ltab');
+        if (t === App.logsTab()) return;
+        App.setLogsTab(t);
+        /* الرابط بيفضل مظبوط مع التاب المفتوح (من غير رسم تاني) عشان الريفريش يفضل على نفس التاب */
+        try { history.replaceState(null, '', '#/' + (t === 'app' ? 'log' : 'transactions')); } catch (err) {}
+        App.render();
+      });
+      var body = root.querySelector('#logs-body');
+      if (!body) return;
+      if (tab === 'app') Views.log.mount(body);
+      else Views.transactions.mount(body);
+    }
+  };
 })();

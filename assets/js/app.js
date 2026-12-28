@@ -14,11 +14,12 @@
     { id: 'cats', label: 'تصنيفات الحركات', icon: 'grid' },
     { id: 'budget', label: 'الميزانية', icon: 'target' },
     { id: 'reports', label: 'التقارير', icon: 'chart' },
-    { id: 'transactions', label: 'سجل الحركات', icon: 'list' },
-    { id: 'log', label: 'سجل البرنامج', icon: 'clock' },
+    { id: 'logs', label: 'السجلات', icon: 'list' },
     { id: 'settings', label: 'الإعدادات', icon: 'settings' }
   ];
-  var MONTH_VIEWS = { dashboard: 1, transactions: 1, budget: 1, reports: 1 };
+  var MONTH_VIEWS = { dashboard: 1, logs: 1, budget: 1, reports: 1 };
+  /* الروابط القديمة بتفضل شغالة: سجل الحركات وسجل البرنامج بقوا تابين جوه صفحة السجلات */
+  var LOG_ALIAS = { transactions: 'txn', log: 'app' };
 
   var App = {
     current: 'dashboard',
@@ -37,6 +38,7 @@
       switch (id) {
         case 'add': return p.add_txn;
         case 'transactions': return anyTxn;
+        case 'logs': return anyTxn || !!p.log;
         case 'accounts': return p.accounts;
         case 'cards': return p.cards;
         case 'budget': return p.budgets;
@@ -62,9 +64,14 @@
     },
 
     go: function (view) {
+      if (LOG_ALIAS[view]) { App.setLogsTab(LOG_ALIAS[view]); view = 'logs'; }
       if (!Views[view] || !App.allowed(view)) view = 'dashboard';
       location.hash = '#/' + view;
     },
+
+    /* تاب صفحة السجلات: txn (سجل الحركات) أو app (سجل البرنامج) */
+    logsTab: function () { return M.state.logsTab === 'app' ? 'app' : 'txn'; },
+    setLogsTab: function (t) { M.state.logsTab = (t === 'app' ? 'app' : 'txn'); },
 
     /* ---------------- التشغيل ---------------- */
     boot: function () {
@@ -214,12 +221,15 @@
     route: function () {
       if (!App.ready) return;
       var h = (location.hash || '').replace(/^#\/?/, '');
+      /* #/transactions و #/log لسه بيفتحوا — بس جوه صفحة السجلات على التاب بتاعهم */
+      if (LOG_ALIAS[h]) { App.setLogsTab(LOG_ALIAS[h]); h = 'logs'; }
       var view = Views[h] ? h : 'dashboard';
       if (!App.allowed(view)) view = 'dashboard';
       /* كل صفحة بتفتح على حالتها الأساسية: نخرج من أي قسم/تاب/تعديل جوه الصفحة اللي كنا فيها */
       if (App.current && App.current !== view) App.resetViewState();
       /* «تعديل حركة» بيفتح صفحة الإضافة — بنرجّع التعديل بعد تصفير الحالة عشان الحفظ يعدّل مش يضيف */
       if (view === 'add' && App._pendingEdit) M.state.editingId = App._pendingEdit;
+      if (view === 'logs' && !M.state.logsTab) App.setLogsTab('txn');
       App._pendingEdit = null;
       App.current = view;
       App.render();
@@ -404,7 +414,7 @@
 
     /* اليوم المختار بيفلتر الداشبورد والحركات — الشهر لوحده باقي زي ما هو */
     dayActive: function () {
-      return !!(M.state.day && (App.current === 'dashboard' || App.current === 'transactions'));
+      return !!(M.state.day && (App.current === 'dashboard' || (App.current === 'logs' && App.logsTab() === 'txn')));
     },
     periodLabel: function () {
       if (!App.dayActive()) return U.monthLabel(M.state.month);
@@ -429,7 +439,7 @@
       M.state.month = d.slice(0, 7);
       M.state.day = monthOnly ? null : d;
       App.render();
-      if (!monthOnly && App.current === 'transactions') {
+      if (!monthOnly && App.current === 'logs' && App.logsTab() === 'txn') {
         var row = document.querySelector('[data-date="' + d + '"]');
         if (row) {
           try { row.scrollIntoView({ block: 'center' }); } catch (e) {}
@@ -444,6 +454,8 @@
       if (!tb) return;
       var v = Views[App.current];
       var showMonth = MONTH_VIEWS[App.current];
+      /* سجل البرنامج مش مربوط بشهر — الشهر بيظهر في تاب الحركات بس */
+      if (App.current === 'logs' && App.logsTab() !== 'txn') showMonth = false;
       tb.innerHTML =
         '<div><div class="page-title">' + U.esc(v.title) + '</div>' +
         '<div class="page-sub">' + U.esc(typeof v.sub === 'function' ? v.sub() : (v.sub || '')) + '</div></div>' +
@@ -490,13 +502,13 @@
       if (!tab) return;
       var items = [
         { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
-        { id: 'transactions', label: 'الحركات', icon: 'list' },
+        { id: 'logs', label: 'السجلات', icon: 'list' },
         { id: 'cards', label: 'كريدت كارد', icon: 'card' },
         { id: '__more', label: 'المزيد', icon: 'more' }
       ];
 
       if (!App.can('cards')) items = items.filter(function (n) { return n.id !== 'cards'; });
-      if (!App.allowed('transactions')) items = items.filter(function (n) { return n.id !== 'transactions'; });
+      if (!App.allowed('logs')) items = items.filter(function (n) { return n.id !== 'logs'; });
       tab.innerHTML = items.map(function (n) {
         return '<button class="tab ' + (App.current === n.id ? 'active' : '') + '" data-tab="' + n.id + '">' + U.icon(n.icon, 21) + '<span>' + n.label + '</span></button>';
       }).join('');
@@ -514,7 +526,7 @@
     },
 
     moreSheet: function () {
-      var rest = App.nav().filter(function (n) { return ['dashboard', 'transactions', 'cards', 'add'].indexOf(n.id) === -1; });
+      var rest = App.nav().filter(function (n) { return ['dashboard', 'logs', 'cards', 'add'].indexOf(n.id) === -1; });
       U.modal({
         title: 'المزيد',
         body: '<div class="list" style="margin:0 -20px">' + rest.map(function (n) {

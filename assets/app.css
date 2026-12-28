@@ -486,6 +486,11 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
 .seg.active.exp{color:var(--danger)}
 .seg.active.inc{color:var(--income)}
 
+/* صفحة السجلات: تابين في صفحة واحدة */
+.logs-tabs{max-width:440px;margin-bottom:14px}
+.logs-tabs .seg{padding:10px 12px}
+@media (max-width:600px){.logs-tabs{max-width:none}.logs-tabs .seg{font-size:12.5px;gap:5px}}
+
 /* switch */
 .switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;user-select:none}
 .switch input{position:absolute;opacity:0;width:0;height:0}
