@@ -16,15 +16,16 @@
   --brand-soft:#e5f3ef;
   --brand-soft-2:#d3ebe5;
   --income:#0e7c6b;
-  --expense:#cf4a4a;
-  --cash-red:#d64545;   /* أحمر كارت الخزنة: الشريط والخلية والحدود والتنت كلهم من نفس الدرجة */
+  --expense:var(--red);
+  --red:#cf4a4a;          /* درجة الأحمر الواحدة في البرنامج كله (اختارها المستخدم) */
+  --cash-red:var(--red);   /* أحمر كارت الخزنة: الشريط والخلية والحدود والتنت كلهم من نفس الدرجة */
   /* ألوان الفلوس النصية — المرجع هو أعمدة التقارير */
   --money-in:#0e7c6b;
-  --money-out:#f08b8b;
-  --legend-expense:#f08b8b;   /* ليجند الرسم: معكوس عن لون العمود */
+  --money-out:var(--red);
+  --legend-expense:var(--red);   /* ليجند الرسم: معكوس عن لون العمود */
   --warn:#b7791f;
   --warn-soft:#fdf4e3;
-  --danger:#c53030;
+  --danger:var(--red);
   --danger-soft:#fdecec;
   --shadow-sm:0 1px 2px rgba(15,31,27,.06),0 1px 3px rgba(15,31,27,.04);
   --shadow-md:0 4px 16px rgba(15,31,27,.07),0 1px 3px rgba(15,31,27,.05);
@@ -58,7 +59,7 @@
   --focus-ring:rgba(14,124,107,.13);
   --chart-grid:#eef2f0; --chart-track:#f2f6f4;
   --chart-label:#8b9a95; --chart-value:#0f1f1b;
-  --chart-income:#0e7c6b; --chart-expense:#e2726f;
+  --chart-income:#0e7c6b; --chart-expense:var(--red);
   --tile-cash-a:#f2faf7; --tile-cash-b:#ffffff;
   --welcome-a:#f2faf7; --welcome-b:#ffffff;
   --select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235a6b66' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -82,14 +83,14 @@
   --brand-soft:#123029;
   --brand-soft-2:#1a4a3f;
   --income:#4ad0b0;
-  --cash-red:#d64545;
-  --expense:#f08b8b;
+  --cash-red:var(--red);
+  --expense:var(--red);
   --money-in:#46d3b4;
-  --money-out:#cf4a4a;
-  --legend-expense:#cf4a4a;   /* ليجند الرسم: معكوس عن لون العمود */
+  --money-out:var(--red);
+  --legend-expense:var(--red);   /* ليجند الرسم: معكوس عن لون العمود */
   --warn:#e0b062;
   --warn-soft:#2f2711;
-  --danger:#f08b8b;
+  --danger:var(--red);
   --danger-soft:#3a1e1e;
   --shadow-sm:0 1px 2px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.42);
   --shadow-md:0 6px 20px rgba(0,0,0,.5),0 1px 3px rgba(0,0,0,.42);
@@ -116,7 +117,7 @@
   --focus-ring:rgba(74,208,176,.24);
   --chart-grid:#28332f; --chart-track:#202a27;
   --chart-label:#8a9a95; --chart-value:#e6eeeb;
-  --chart-income:#3ecfa6; --chart-expense:#f08b8b;
+  --chart-income:#3ecfa6; --chart-expense:var(--red);
   --tile-cash-a:#172f28; --tile-cash-b:#17201e;
   --welcome-a:#172f28; --welcome-b:#17201e;
   --select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a7b6b1' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -178,6 +179,38 @@ input,select,textarea{font-family:inherit}
 .nav-item:hover{background:var(--surface-2);color:var(--ink)}
 .nav-item.active{background:var(--brand-soft);color:var(--brand-dark)}
 .nav-item.active svg{opacity:1}
+
+/* ---------- زرار تصغير القائمة الجانبية (زي الأوت لوك) ---------- */
+.sb-toggle{
+  display:flex;align-items:center;gap:9px;width:100%;
+  padding:8px 12px;margin:0 0 6px;border-radius:11px;
+  border:1px solid transparent;background:none;color:var(--ink-3);
+  font-size:12.5px;font-weight:600;cursor:pointer;text-align:right;
+  transition:background .15s,color .15s;
+}
+.sb-toggle:hover{background:var(--surface-2);color:var(--ink)}
+.sb-toggle svg{flex:0 0 18px}
+.sb-ico{display:inline-flex}
+.sb-ico-out{display:none}
+html.sb-collapsed .sb-ico-in{display:none}
+html.sb-collapsed .sb-ico-out{display:inline-flex}
+
+html.sb-collapsed .app{--sidebar:78px}
+html.sb-collapsed .sidebar{padding:20px 11px 24px;align-items:center}
+html.sb-collapsed .brand{flex-direction:column;gap:9px;padding:2px 0 12px;align-items:center}
+html.sb-collapsed .brand-txt,
+html.sb-collapsed .nav-label,
+html.sb-collapsed .nav-item span,
+html.sb-collapsed .sb-toggle .sb-lbl,
+html.sb-collapsed .side-card,
+html.sb-collapsed .sync-badge #sync-text,
+html.sb-collapsed .sb-version,
+html.sb-collapsed .user-chip .u-mail{display:none}
+html.sb-collapsed .nav{width:100%;align-items:center;margin-top:2px}
+html.sb-collapsed .nav-item{justify-content:center;padding:11px 0;width:44px}
+html.sb-collapsed .sb-toggle{justify-content:center;padding:9px 0;width:44px;margin:0 0 4px}
+html.sb-collapsed .sync-badge{justify-content:center;padding:10px 0 0}
+html.sb-collapsed .user-chip{justify-content:center;padding:0}
 .side-card{
   margin-top:auto;background:linear-gradient(155deg,var(--brand-grad-c),var(--brand-grad-b));
   color:#fff;border-radius:var(--r-lg);padding:14px 15px;
@@ -269,8 +302,8 @@ input,select,textarea{font-family:inherit}
 .grow{flex:1;min-width:0}
 .muted{color:var(--ink-3)}
 /* أسماء البنود في كارت المديونية: لون النص الأساسي — أبيض في الوضع الغامق (كانت رمادي باهت) */
-.debt-item-name{color:var(--ink)}
-[data-theme="dark"] .debt-item-name{color:#fff}
+.debt-item-name{color:var(--red)}
+[data-theme="dark"] .debt-item-name{color:var(--red)}
 .small{font-size:12px}
 .mono{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
 
@@ -501,6 +534,16 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
 .list-t{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .list-s{font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .list-amt{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.list-s2{margin-top:2px;font-size:12px;color:var(--ink-3)}
+.amt-exp{color:var(--red);font-weight:800;font-size:13.5px;font-variant-numeric:tabular-nums}
+
+/* ---------- المديونية: «مستحق عليك» و«مستحق عند آخرين» جنب بعض (٦٠/٤٠) بنفس الارتفاع ---------- */
+.debt-pair{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:stretch;margin-bottom:16px}
+.debt-pair > .card{margin-bottom:0;display:flex;flex-direction:column;min-width:0}
+.debt-pair > .card > .list{flex:1}
+.debt-one > .card{margin-bottom:16px}
+@media (max-width:1100px){.debt-pair{grid-template-columns:1fr 1fr}}
+@media (max-width:860px){.debt-pair{grid-template-columns:1fr;gap:0}.debt-pair > .card{margin-bottom:16px}}
 
 /* ---------- empty ---------- */
 .empty{text-align:center;padding:44px 20px;color:var(--ink-3)}
@@ -895,5 +938,5 @@ html[data-theme="light"] .brand-mark img.ico-dark{display:none}
 .duo-total .dt.pay{align-items:flex-start;text-align:left}
 .duo-total .dt-lbl{font-size:12px;color:var(--ink-3);font-weight:600}
 .duo-total .dt b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
-.duo-total .dt.pay b{color:var(--expense)}
+.duo-total .dt.pay b{color:var(--red)}
 @media (max-width:520px){.duo-total{padding:10px 14px;gap:8px}.duo-total .dt b{font-size:14px}}

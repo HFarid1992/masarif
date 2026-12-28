@@ -49,7 +49,7 @@
       var y = padT + (innerH / 3) * g;
       grid += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="' + cssv('--chart-grid', '#eef2f0') + '" stroke-width="1"/>';
     }
-    var expColor = opts.expenseColor || cssv('--chart-expense', '#e2726f');
+    var expColor = opts.expenseColor || cssv('--chart-expense', '#cf4a4a');
     var incColor = opts.incomeColor || cssv('--chart-income', '#0e7c6b');
     var incLabel = opts.incomeLabel || 'دخل';
     var expLabel = opts.expenseLabel || 'مصروف';

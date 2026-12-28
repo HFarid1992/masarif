@@ -160,7 +160,7 @@
       if (pCards) {
         var dues = M.cardsOrdered().map(function (c) {
           var due = U.nextDayOfMonth(c.dueDay);
-          return { card: c, due: due, days: U.daysBetween(U.todayISO(), due), used: M.cardUsed(c.id), min: M.cardMinPayment(c.id) };
+          return { card: c, due: due, days: U.daysBetween(U.todayISO(), due), used: M.cardUsed(c.id), min: M.cardMinPayment(c.id), inst: M.cardInstallmentsMonthly(c.id) };
         }).sort(function (a, b) { return a.days - b.days; }).slice(0, 3);
 
         side += '<div class="card">' +
@@ -172,7 +172,9 @@
             return '<div class="list-row" style="padding:11px 20px">' +
               '<div class="list-ico" style="background:' + (d.card.color || '#5b45a8') + '1a;color:' + (d.card.color || '#5b45a8') + '">' + U.icon('card', 16) + '</div>' +
               '<div class="list-main"><div class="list-t">' + U.esc(d.card.name) + '</div>' +
-              '<div class="list-s">سداد ' + U.fmtDate(d.due) + (d.min ? ' · أقل مبلغ ' + U.money(d.min) : '') + '</div></div>' +
+              '<div class="list-s">سداد ' + U.fmtDate(d.due) + '</div>' +
+              '<div class="list-s2">الإجمالي <b class="amt-exp">' + U.money(d.used) + '</b>' +
+                (d.inst ? ' <span class="muted small">+ أقساط ' + U.money(d.inst) + '</span>' : '') + '</div></div>' +
               '<span class="due-chip ' + cls + '">' + lbl + '</span></div>';
           }).join('')
             : VH.empty({ icon: 'card', title: 'مفيش كروت مسجلة', text: VH.can('edit_cards') ? 'ضيف كروتك عشان تتابع مواعيد السداد.' : 'مفيش كروت مسجلة.', action: VH.can('edit_cards') ? '<button class="btn btn-sm" data-goto="cards">الكروت</button>' : '' })) +

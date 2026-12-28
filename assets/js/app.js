@@ -283,6 +283,17 @@
         '</div>';
     },
 
+    /* تصغير القائمة الجانبية لصور بس (زي الأوت لوك) — الحالة محفوظة في المتصفح */
+    sbCollapsed: function () {
+      return !!(document.documentElement && document.documentElement.classList.contains('sb-collapsed'));
+    },
+    toggleSidebar: function () {
+      var on = !App.sbCollapsed();
+      document.documentElement.classList.toggle('sb-collapsed', on);
+      try { localStorage.setItem('masarif.sidebar.v1', on ? '1' : '0'); } catch (e) {}
+      App.buildSidebar();
+    },
+
     buildSidebar: function () {
       if (!App.ready) return;
       var sb = document.getElementById('sidebar');
@@ -298,8 +309,12 @@
         '<div class="brand-txt"><div class="brand-name">مصاريفي</div><div class="brand-sub">مصاريف ودخل بالجنيه</div></div>' +
         themeBtn() +
         '</div>' +
+        '<button type="button" class="sb-toggle" data-sb-toggle title="' + (App.sbCollapsed() ? 'كبّر القائمة' : 'صغّر القائمة') + '" aria-label="' + (App.sbCollapsed() ? 'كبّر القائمة' : 'صغّر القائمة') + '">' +
+          '<span class="sb-ico sb-ico-in">' + U.icon('chevronLeft', 17) + '</span>' +
+          '<span class="sb-ico sb-ico-out">' + U.icon('chevronRight', 17) + '</span>' +
+          '<span class="sb-lbl">' + (App.sbCollapsed() ? 'كبّر القائمة' : 'صغّر القائمة') + '</span></button>' +
         '<div class="nav">' + App.nav().map(function (n) {
-          return '<button class="nav-item ' + (App.current === n.id ? 'active' : '') + '" data-nav="' + n.id + '">' + U.icon(n.icon, 19) + '<span>' + n.label + '</span></button>';
+          return '<button class="nav-item ' + (App.current === n.id ? 'active' : '') + '" data-nav="' + n.id + '" title="' + n.label + '">' + U.icon(n.icon, 19) + '<span>' + n.label + '</span></button>';
         }).join('') + '</div>' +
         App.userChip() +
         '<div class="sync-badge"><span class="dot ' + (M.adapter && M.adapter.kind === 'supabase' ? 'ok' : 'warn') + '"></span>' +
@@ -309,6 +324,7 @@
       if (!sb._bound) {
         sb._bound = true;
         U.on(sb, 'click', '[data-nav]', function (e, el) { App.go(el.getAttribute('data-nav')); });
+        U.on(sb, 'click', '[data-sb-toggle]', function () { App.toggleSidebar(); });
       }
     },
 

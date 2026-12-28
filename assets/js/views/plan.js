@@ -202,7 +202,7 @@
         '<div class="card">' + VH.cardHead('دخل الشهر ومصاريف الشهر', 'أخضر: دخل الشهر · أحمر: مصاريف الشهر') + '<div class="card-pad">' + bars +
         '<div class="bars-legend" style="justify-content:center;margin-top:6px"><span style="color:var(--brand-ink)"><i style="background:var(--brand-ink)"></i>دخل الشهر</span><span style="color:var(--legend-expense)"><i style="background:var(--legend-expense)"></i>مصاريف الشهر</span></div></div></div>' +
         '<div class="card">' + VH.cardHead('ملخص الشهور', 'الشهر الحالي ' + U.monthLabel(m)) +
-        '<div class="table-wrap"><table class="tb"><thead><tr><th>الشهر</th><th style="color:var(--money-in)">دخل الشهر</th><th style="color:var(--money-out)">مصاريف الشهر</th><th>الصافي</th></tr></thead><tbody>' +
+        '<div class="table-wrap"><table class="tb"><thead><tr><th>الشهر</th><th style="color:var(--money-in)">دخل الشهر</th><th style="color:var(--red)">مصاريف الشهر</th><th>الصافي</th></tr></thead><tbody>' +
         monthRows + '</tbody></table></div></div>' +
         '</div>';
 
@@ -658,9 +658,9 @@
           '<div class="list-main"><div class="list-t">' +
           (items.length ? '<button type="button" class="chev' + (open ? ' open' : '') + '" data-recv-toggle="' + U.esc(r.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="بنود ' + U.esc(r.name) + '">' + U.icon('down', 14) + '</button>' : '') +
           U.esc(r.name) + '</div>' +
-          '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) +
+          '<div class="list-s">إجمالي <b class="amt-exp">' + U.money(r.owed) + '</b> · اتحصّل ' + U.money(r.collected) +
             (r.credit > 0 ? ' · زيادة محصّلة ' + U.money(r.credit) : '') + '</div></div>' +
-          '<div style="text-align:left"><div class="list-amt t-info"' + (r.remaining > 0 ? '' : ' style="color:var(--expense)"') + '>' + U.money(r.remaining > 0 ? r.remaining : r.credit) + '</div>' +
+          '<div style="text-align:left"><div class="list-amt" style="color:var(--red)">' + U.money(r.remaining > 0 ? r.remaining : r.credit) + '</div>' +
           (r.remaining > 0
             ? '<span class="badge info">باقي</span>'
             : (r.credit > 0 ? '<span class="badge exp">ليه عندك</span>' : '<span class="badge inc">خلص</span>')) +
@@ -678,25 +678,28 @@
               : '') + '</div>' : '');
       }).join('');
 
-      var html = bar + (showRecv ? '<div class="card" style="margin-bottom:16px">' +
+      var recvCard = !showRecv ? '' : '<div class="card">' +
         VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها — مستحقات وسلف') +
         (recv.length ? '<div class="duo-total">' +
           '<div class="dt"><span class="dt-lbl">مستحق عند آخرين</span><b>' + U.money(totalOwed) + '</b></div>' +
           '<div class="dt pay"><span class="dt-lbl">مستحق عليّا</span><b>' + U.money(totalCredit) + '</b></div>' +
           '</div>' : '') +
-        '<div class="list">' + (rows || VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>' : '');
+        '<div class="list">' + (rows || VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>';
 
       /* مستحق عليك: الحاجة الوحيدة اللي البرنامج بيعرفها في الاتجاه ده هي
          رصيد الطرف الدائن (لو اتحصّل منه أكتر من اللي عليه) */
       var owe = recv.filter(function (r) { return U.num(r.credit) > 0; });
-      if (showOwe) html += '<div class="card">' + VH.cardHead('مستحق عليك', 'فلوس عليك لحد') +
+      var oweCard = !showOwe ? '' : '<div class="card">' + VH.cardHead('مستحق عليك', 'فلوس عليك لحد') +
         '<div class="list">' + (owe.length ? owe.map(function (r) {
           return '<div class="list-row" style="padding:11px 20px"><div class="list-ico exp">' + VH.initial(r.name) + '</div>' +
             '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
             '<div class="list-s">زيادة محصّلة — بقت ليه عندك</div></div>' +
-            '<div style="text-align:left"><div class="list-amt" style="color:var(--expense)">' + U.money(r.credit) + '</div>' +
+            '<div style="text-align:left"><div class="list-amt" style="color:var(--red)">' + U.money(r.credit) + '</div>' +
             '<span class="badge exp">عليك</span></div></div>';
         }).join('') : VH.empty({ icon: 'user', title: 'مفيش عليك حاجة مسجلة', text: 'البرنامج بيسجل اللي ليك عند الناس (سلف ومستحقات). ولو حصّلت من حد أكتر من اللي عليه، الزيادة بتظهر هنا كفلوس عليك ليه.' })) + '</div></div>';
+
+      /* الكارتين جنب بعض بعرض الصفحة: ٦٠٪ للمستحقات و٤٠٪ للي عليك، والاتنين بنفس الارتفاع */
+      var html = bar + '<div class="' + (recvCard && oweCard ? 'debt-pair' : 'debt-one') + '">' + recvCard + oweCard + '</div>';
 
       return html;
     },
