@@ -239,3 +239,19 @@ html.sb-collapsed .app{--sidebar:72px}
   .led-donut .donut,.led-donut svg{max-width:170px}
   .led-cat{grid-template-columns:8px minmax(52px,84px) 62px 30px 1fr;gap:8px}
 }
+
+/* ---------- صفوف الكروت بتاخد عرض الصف كله، أعمدة متساوية، ومفيش فراغ في الآخر ---------- */
+.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));}
+.g-3,.g-cards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));}
+@media (max-width:1100px){
+  .g-3,.g-cards{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));}
+}
+@media (max-width:860px){
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}
+  .g-3,.g-cards{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));}
+}
+
+/* كارت الخزنة الغامق: النص يبان في الوضع الفاتح كمان (كان أبيض على أبيض) */
+.kpi.cash .kpi-lbl,.kpi.cash .kpi-val,.kpi.dark .kpi-lbl,.kpi.dark .kpi-val{color:var(--ink)!important;}
+.kpi.cash .kpi-hint,.kpi.dark .kpi-hint{color:var(--ink-2)!important;}
+.kpi.cash .kpi-ico,.kpi.dark .kpi-ico{background:var(--surface-2)!important;color:var(--ink-2)!important;}
