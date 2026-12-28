@@ -17,7 +17,7 @@
     { id: 'logs', label: 'السجلات', icon: 'list' },
     { id: 'settings', label: 'الإعدادات', icon: 'settings' }
   ];
-  var MONTH_VIEWS = { dashboard: 1, logs: 1, budget: 1, reports: 1 };
+  var MONTH_VIEWS = { dashboard: 1, logs: 1, budget: 1, reports: 1, debt: 1 };
   /* الروابط القديمة بتفضل شغالة: سجل الحركات وسجل البرنامج بقوا تابين جوه صفحة السجلات */
   var LOG_ALIAS = { transactions: 'txn', log: 'app' };
 
@@ -402,6 +402,12 @@
       }, 0);
     },
 
+    /* الصفحة اللي ليها فلتر شهر جوه الصفحة (المديونية) بتاخد نفس إشارة تغيير الشهر */
+    monthChanged: function () {
+      var v = Views[App.current];
+      if (v && typeof v.onMonthChange === 'function') v.onMonthChange();
+    },
+
     /* اليوم المختار بيفلتر الداشبورد والحركات — الشهر لوحده باقي زي ما هو */
     dayActive: function () {
       return !!(M.state.day && (App.current === 'dashboard' || (App.current === 'logs' && App.logsTab() === 'txn')));
@@ -428,6 +434,7 @@
       var a = document.querySelector('[data-mpick]'); if (a) a.setAttribute('aria-expanded', 'false');
       M.state.month = d.slice(0, 7);
       M.state.day = monthOnly ? null : d;
+      App.monthChanged();
       App.render();
       if (!monthOnly && App.current === 'logs' && App.logsTab() === 'txn') {
         var row = document.querySelector('[data-date="' + d + '"]');
@@ -465,6 +472,7 @@
         U.on(tb, 'click', '[data-m]', function (e, el) {
           M.state.month = U.shiftMonth(M.state.month, U.num(el.getAttribute('data-m')));
           M.state.day = null;
+          App.monthChanged();
           App.render();
         });
         U.on(tb, 'click', '[data-mclear]', function () { App.clearDay(); });

@@ -621,11 +621,6 @@
           return '<button type="button" class="chip ' + (f.type === c[0] ? 'active' : '') + '" data-dtype="' + c[0] + '">' + c[1] + '</button>';
         }).join('') + '</div>' +
         '<div class="search"><span>' + U.icon('search', 16) + '</span><input class="input" id="d-q" placeholder="دوّر على اسم طرف…" value="' + U.esc(f.q) + '"></div>' +
-        '<div class="monthnav">' +
-        '<button type="button" class="mn-btn" data-d-m="-1" aria-label="الشهر السابق">' + U.icon('chevronRight', 16) + '</button>' +
-        '<button type="button" class="mn-val mn-open" data-d-pick aria-haspopup="dialog" title="اختار الشهر">' + U.monthLabel(M.state.month) + U.icon('calendar', 15) + '</button>' +
-        '<button type="button" class="mn-btn" data-d-m="1" aria-label="الشهر التالي">' + U.icon('chevronLeft', 16) + '</button>' +
-        '</div>' +
         '<button type="button" class="chip ' + (f.allMonths ? 'active' : '') + '" data-d-allmonths>كل الشهور</button>' +
         '</div>' +
         '<div class="row wrap" style="margin-top:12px;gap:16px;font-size:12.5px;color:var(--ink-2)">' +
@@ -684,6 +679,13 @@
       return html;
     },
 
+    /* منتقي الشهر بتاع المديونية هو نفسه اللي في التوب بار في باقي الصفحات:
+       أول ما الشهر يتغير من هناك، الصفحة تفلتر على الشهر ده بدل «كل الشهور» */
+    onMonthChange: function () {
+      window.__debtFilter = window.__debtFilter || { type: 'all', q: '', allMonths: true };
+      window.__debtFilter.allMonths = false;
+    },
+
     mount: function (root) {
       U.on(root, 'click', '[data-recv-toggle]', function (e, el) {
         var name = el.getAttribute('data-recv-toggle');
@@ -704,14 +706,6 @@
         var again = document.querySelector('#d-q');
         if (again) { again.focus(); try { again.setSelectionRange(again.value.length, again.value.length); } catch (e2) {} }
       };
-      U.on(root, 'click', '[data-d-m]', function (e, el) {
-        window.__debtFilter = window.__debtFilter || { type: 'all', q: '', allMonths: true };
-        M.state.month = U.shiftMonth(M.state.month, U.num(el.getAttribute('data-d-m')));
-        M.state.day = null;
-        window.__debtFilter.allMonths = false;
-        App.render();
-      });
-      U.on(root, 'click', '[data-d-pick]', function () { App.monthPicker(); });
       U.on(root, 'click', '[data-d-allmonths]', function () {
         window.__debtFilter = window.__debtFilter || { type: 'all', q: '', allMonths: true };
         window.__debtFilter.allMonths = !window.__debtFilter.allMonths;
