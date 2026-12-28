@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="assets/app.css?v=1.26.95">
 <link rel="stylesheet" href="assets/ledger.css?v=pv1">
 <script>/* حالة تصغير القائمة قبل أول رسم */ (function(){try{if(localStorage.getItem('masarif.sidebar.v1')==='1')document.documentElement.classList.add('sb-collapsed');}catch(e){}})();</script>
-<script>/* المظهر قبل أول رسم — عشان مايحصلش وميض */ (function(){try{var s=localStorage.getItem('masarif.theme.v1');var m=(s==='dark'||s==='light')?s:((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');document.documentElement.setAttribute('data-theme',m);document.documentElement.style.colorScheme=m;}catch(e){}})();</script>
+<script>/* المعاينة دايمًا غامقة — زي اللي هو شايفه في التطبيق */ (function(){try{var s=localStorage.getItem('masarif.theme.v1');var m=(s==='dark'||s==='light')?s:'dark';document.documentElement.setAttribute('data-theme',m);document.documentElement.style.colorScheme=m;}catch(e){}})();</script>
 </head>
 <body>
 
