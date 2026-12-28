@@ -678,7 +678,16 @@
               : '') + '</div>' : '');
       }).join('');
 
-      var recvCard = !showRecv ? '' : '<div class="card">' +
+      /* الكارت اللي مفيش جواه حاجة مش بيتعرض في وضع «الكل»، والتاني بياخد العرض كله.
+         لو الاتنين فاضيين بنسيب كارت «مستحق عند آخرين» بالحالة الفاضية بتاعته عشان الصفحة ما تبقاش فاضية. */
+      var oweList = recv.filter(function (r) { return U.num(r.credit) > 0; });
+      var hasRecv = !!rows;
+      var hasOwe = oweList.length > 0;
+      var allMode = showRecv && showOwe;
+      var showRecvCard = showRecv && !(allMode && !hasRecv && hasOwe);
+      var showOweCard = showOwe && !(allMode && !hasOwe);
+
+      var recvCard = !showRecvCard ? '' : '<div class="card">' +
         VH.cardHead('مستحق عند آخرين', 'فلوس حد مدينك بيها — مستحقات وسلف') +
         (recv.length ? '<div class="duo-total">' +
           '<div class="dt"><span class="dt-lbl">مستحق عند آخرين</span><b>' + U.money(totalOwed) + '</b></div>' +
@@ -687,8 +696,8 @@
 
       /* مستحق عليك: الحاجة الوحيدة اللي البرنامج بيعرفها في الاتجاه ده هي
          رصيد الطرف الدائن (لو اتحصّل منه أكتر من اللي عليه) */
-      var owe = recv.filter(function (r) { return U.num(r.credit) > 0; });
-      var oweCard = !showOwe ? '' : '<div class="card">' + VH.cardHead('مستحق عليك', 'فلوس عليك لحد') +
+      var owe = oweList;
+      var oweCard = !showOweCard ? '' : '<div class="card">' + VH.cardHead('مستحق عليك', 'فلوس عليك لحد') +
         '<div class="list">' + (owe.length ? owe.map(function (r) {
           return '<div class="list-row" style="padding:11px 20px"><div class="list-ico exp">' + VH.initial(r.name) + '</div>' +
             '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
@@ -697,8 +706,10 @@
             '<span class="badge exp">عليك</span></div></div>';
         }).join('') : VH.empty({ icon: 'user', title: 'مفيش عليك حاجة مسجلة', text: 'البرنامج بيسجل اللي ليك عند الناس (سلف ومستحقات). ولو حصّلت من حد أكتر من اللي عليه، الزيادة بتظهر هنا كفلوس عليك ليه.' })) + '</div></div>';
 
-      /* الكارتين جنب بعض بعرض الصفحة: ٦٠٪ للمستحقات و٤٠٪ للي عليك، والاتنين بنفس الارتفاع */
-      var html = bar + '<div class="' + (recvCard && oweCard ? 'debt-pair' : 'debt-one') + '">' + recvCard + oweCard + '</div>';
+      /* كارتين جنب بعض بعرض الصفحة: ٦٠٪ للمستحقات و٤٠٪ للي عليك، والاتنين بنفس الارتفاع.
+         وكارت واحد بس بياخد العرض كله. */
+      var cardCount = (recvCard ? 1 : 0) + (oweCard ? 1 : 0);
+      var html = bar + '<div class="' + (cardCount === 2 ? 'debt-pair' : 'debt-one') + '">' + recvCard + oweCard + '</div>';
 
       return html;
     },
