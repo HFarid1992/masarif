@@ -483,7 +483,7 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
 .seg{flex:1;border:0;background:none;border-radius:10px;padding:9px 10px;font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:6px}
 .seg:hover{color:var(--ink)}
 .seg.active{background:var(--surface);color:var(--brand-dark);box-shadow:var(--shadow-sm)}
-.seg.active.exp{color:var(--danger)}
+.seg.active.exp{color:var(--income)}   /* جوه «حركة جديدة»: مصروف بنفس لون دخل (طلب المستخدم) */
 .seg.active.inc{color:var(--income)}
 
 /* صفحة السجلات: تابين في صفحة واحدة */
