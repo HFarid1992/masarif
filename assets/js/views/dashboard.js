@@ -128,7 +128,7 @@
 
       if (pExp || pInc) {
         var series = M.monthlySeries(6).map(function (x) {
-          return { label: U.monthLabel(x.key, true), income: pInc ? x.income : 0, expense: pExp ? x.expense : 0 };
+          return { label: U.monthLabel(x.key), income: pInc ? x.income : 0, expense: pExp ? x.expense : 0 };
         });
         var hasBars = series.some(function (x) { return x.income || x.expense; });
         barsCard = '<div class="card">' +

@@ -168,21 +168,17 @@
             var selItem = itemSel ? itemSel.value : '';
             var base = selItem ? (((rec.byItem || []).filter(function (x) { return (x.key || x.name) === selItem; })[0] || rec).remaining) : rec.remaining;
             var extra = Math.round((v - base) * 100) / 100;
-            function go() {
-              var r = M.collectFrom(partyName, v, m.querySelector('#pc-acc').value, m.querySelector('#pc-date').value, selItem);
+            function go(overOpts) {
+              var r = M.collectFrom(partyName, v, m.querySelector('#pc-acc').value, m.querySelector('#pc-date').value, selItem, overOpts);
               close();
               U.toast(VH.collectMsg(r), r && r.collected ? 'ok' : 'err');
               App.render();
             }
             if (extra > 0) {
-              U.confirm({
-                title: 'المبلغ أكبر من المديونية',
-                message: 'المبلغ أكبر من المديونية بـ' + U.money(extra) + ' — الـ' + U.money(extra) + ' هيبقوا ليه عندك.',
-                okText: 'تمام، كمّل',
-                cancelText: 'أعدّل الرقم'
-              }).then(function (ok) {
-                if (ok) { go(); return; }
-                try { amt.focus(); amt.select(); } catch (e2) {}
+              /* مفيش خصم تلقائي من أي بند — المستخدم بيختار الزيادة تتعامل إزاي */
+              VH.overChoice({ party: partyName, extra: extra, selectedKey: selItem, items: rec.byItem || [] }).then(function (choice) {
+                if (!choice) { try { amt.focus(); amt.select(); } catch (e2) {} return; }
+                go(choice);
               });
               return;
             }
@@ -192,12 +188,76 @@
       });
     },
 
+    /* الزيادة في التحصيل: المستخدم بيختار بنفسه تتعامل إزاي — مفيش خصم تلقائي من أي بند.
+       o = { party, extra, selectedKey, items:[{key,name,remaining}] }
+       بترجع Promise بـ null (إلغاء، مفيش حاجة بتتسجل) أو {mode:'item',overTo} / {mode:'cash'} / {mode:'credit'} */
+    overChoice: function (o) {
+      return new Promise(function (resolve) {
+        var others = (o.items || []).filter(function (it) {
+          return U.num(it.remaining) > 0 && (it.key || it.name) !== o.selectedKey;
+        });
+        var settled = false;
+        function done(v) { if (settled) return; settled = true; resolve(v); }
+
+        var rows = '';
+        if (others.length) {
+          rows += '<label class="ovc-row" for="ovc-item-r">' +
+            '<input type="radio" id="ovc-item-r" name="ovc" value="item">' +
+            '<span class="ovc-txt"><b>أخصمها من بند تاني</b>' +
+            '<span class="ovc-sub">تتقفل على بند مفتوح تاني لنفس الطرف — انت اللي تختاره</span></span></label>' +
+            '<div class="ovc-pick"><label class="ovc-pick-lbl" for="ovc-item">البند اللي تتخصم منه</label>' +
+            '<select id="ovc-item" class="select" disabled>' +
+            others.map(function (it) {
+              return '<option value="' + U.esc(it.key || it.name) + '">' + U.esc(it.name || 'بدون بند') + ' — باقي ' + U.money(it.remaining) + '</option>';
+            }).join('') + '</select></div>';
+        }
+        rows += '<label class="ovc-row">' +
+          '<input type="radio" name="ovc" value="cash">' +
+          '<span class="ovc-txt"><b>كاش فقط</b>' +
+          '<span class="ovc-sub">الكاش يزيد بالمبلغ كله، ومن غير أي رصيد للطرف</span></span></label>' +
+          '<label class="ovc-row">' +
+          '<input type="radio" name="ovc" value="credit" checked>' +
+          '<span class="ovc-txt"><b>رصيد للطرف</b>' +
+          '<span class="ovc-sub">الزيادة تبقى ليه عندك وتظهر في «مستحق عليّا» (السلوك الحالي)</span></span></label>';
+
+        U.modal({
+          title: 'الزيادة في التحصيل',
+          body: '<div class="ovc">' +
+            '<div class="ovc-head">المبلغ أكبر من الباقي على البند بـ <b class="t-info">' + U.money(o.extra) + '</b>. الكاش هيزيد بالمبلغ كله — الزيادة تتعامل إزاي؟</div>' +
+            rows + '</div>',
+          footer: '<button class="btn btn-ghost" data-no>إلغاء</button><button class="btn btn-primary" data-yes>كمّل التحصيل</button>',
+          onMount: function (m, close) {
+            var sel = m.querySelector('#ovc-item');
+            function mode() { var r = m.querySelector('input[name="ovc"]:checked'); return r ? r.value : ''; }
+            m.querySelectorAll('input[name="ovc"]').forEach(function (r) {
+              r.onchange = function () { if (sel) sel.disabled = mode() !== 'item'; };
+            });
+            m.querySelector('[data-no]').onclick = function () { close(); };
+            m.querySelector('[data-yes]').onclick = function () {
+              var md = mode();
+              if (!md) { U.toast('اختار الزيادة تتعامل إزاي', 'err'); return; }
+              if (md === 'item' && (!sel || !sel.value)) { U.toast('اختار البند اللي تتخصم منه', 'err'); return; }
+              done(md === 'item' ? { overMode: 'item', overTo: sel.value } : { overMode: md });
+              close();
+            };
+          },
+          onClose: function () { done(null); }
+        });
+      });
+    },
+
     /* نافذة الرصيد الافتتاحي — بتتفتح لوحدها بعد رجوع الافتراضيات، أو من كارت الخزنة */
-    /* رسالة التحصيل: بتقول الأرقام بوضوح — قد إيه قفل المديونية وقد إيه بقى ليه عندك */
+    /* رسالة التحصيل: بتقول الأرقام بوضوح — قد إيه قفل المديونية وقد إيه بقى رصيد وقد إيه زيادة كاش */
     collectMsg: function (r) {
       if (!r || !r.collected) return 'مفيش حاجة اتحصّلت';
-      if (r.over > 0) return 'اتحصّل ' + U.money(r.collected) + ' — ' + U.money(r.applied) + ' قفلوا المديونية و' + U.money(r.over) + ' بقوا ليه عندك';
-      return 'اتحصّل ' + U.money(r.collected);
+      var out = 'اتحصّل ' + U.money(r.collected);
+      var bits = [];
+      if (U.num(r.over) > 0 || U.num(r.overCash) > 0) {
+        if (U.num(r.applied) > 0) bits.push(U.money(r.applied) + ' قفلوا المديونية');
+        if (U.num(r.over) > 0) bits.push(U.money(r.over) + ' بقوا رصيد ليه عندك');
+        if (U.num(r.overCash) > 0) bits.push(U.money(r.overCash) + ' زيادة كاش بس');
+      }
+      return bits.length ? out + ' — ' + bits.join(' و') : out;
     },
 
     askOpening: function (accId) {

@@ -152,7 +152,7 @@
 
       var hasBars = series.some(function (x) { return x.income || x.expense; });
       var bars = hasBars
-        ? Charts.bars(series.map(function (x) { return { label: U.monthLabel(x.key, true), income: x.income, expense: x.expense }; }),
+        ? Charts.bars(series.map(function (x) { return { label: U.monthLabel(x.key), income: x.income, expense: x.expense }; }),
             { incomeColor: 'var(--brand-ink)', expenseColor: 'var(--legend-expense)', incomeLabel: 'دخل الشهر', expenseLabel: 'مصاريف الشهر' })
         : VH.empty({ icon: 'chart', title: 'لسه مفيش أرقام', text: 'سجّل حركات وهتلاقي هنا مقارنة الشهور.' });
 

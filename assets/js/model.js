@@ -1071,8 +1071,13 @@
     },
 
     /* ---------- حسابات ---------- */
-    /* تحصيل من طرف: على بند معيّن، أو على الطرف كله من الأقدم للأحدث */
-    collectFrom: function (partyName, amount, accountId, date, itemName) {
+    /* تحصيل من طرف: على بند معيّن، أو على الطرف كله من الأقدم للأحدث.
+       opts.overMode بيحدد الزيادة عن المديونية تتعامل إزاي — المستخدم هو اللي بيختار:
+         'credit' (الافتراضي) = تبقى رصيد ليه عندك
+         'cash'            = كاش بس، من غير أي رصيد للطرف
+         'item'            = تتخصم من بند تاني مفتوح لنفس الطرف (opts.overTo)
+       الكاش بيزيد بالمبلغ المحصّل كله في الحالات التلاتة. */
+    collectFrom: function (partyName, amount, accountId, date, itemName, opts) {
       var amt = Math.round(U.num(amount) * 100) / 100;
       if (amt <= 0) return { collected: 0, count: 0, over: 0, applied: 0 };
       /* itemName ممكن يكون: 'item:<اسم البند>' أو 'txn:<id الحركة>' (حركة قديمة من غير بند)
@@ -1088,23 +1093,53 @@
         return M.remainingOf(t) > 0;
       }).sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : 1; });
       var left = amt, count = 0, applied = 0, last = null;
-      list.forEach(function (t) {
-        if (left <= 0) return;
-        var take = Math.min(M.remainingOf(t), left);
-        if (take <= 0) return;
-        M.collect(t.id, take, accountId, date);
-        left = Math.round((left - take) * 100) / 100;
-        applied = Math.round((applied + take) * 100) / 100;
-        count++;
-        last = t;
-      });
-      /* الزيادة عن المديونية: بتدخل الحساب كمان، وبتقلب رصيد الطرف لصالحه */
-      var over = 0;
-      if (left > 0 && last) {
-        var t2 = M.collect(last.id, left, accountId, date, { allowOver: true, note: 'زيادة تحصيل من ' + partyName + ' — بقت ليه عندك' });
-        if (t2) { over = left; count++; }
+      function takeFrom(list2, amount2) {
+        var l = amount2;
+        list2.forEach(function (t) {
+          if (l <= 0) return;
+          var take = Math.min(M.remainingOf(t), l);
+          if (take <= 0) return;
+          M.collect(t.id, take, accountId, date);
+          l = Math.round((l - take) * 100) / 100;
+          applied = Math.round((applied + take) * 100) / 100;
+          count++;
+          last = t;
+        });
+        return l;
       }
-      return { collected: Math.round((applied + over) * 100) / 100, count: count, over: over, applied: applied };
+      left = takeFrom(list, left);
+
+      /* الزيادة عن المديونية — بتتعامل حسب اختيار المستخدم */
+      var over = 0, overCash = 0;
+      var mode = (opts && opts.overMode) || 'credit';
+      if (left > 0 && last) {
+        if (mode === 'item' && opts && opts.overTo) {
+          var sel2 = String(opts.overTo || '');
+          var target = M.db.transactions.filter(function (t) {
+            if (!t.thirdParty || t.thirdParty.name !== partyName) return false;
+            if (sel2.indexOf('txn:') === 0) { if (t.id !== sel2.slice(4)) return false; }
+            else if (sel2.indexOf('item:') === 0) { if (t.partyItem !== sel2.slice(5)) return false; }
+            else if (t.partyItem !== sel2) return false;
+            return M.remainingOf(t) > 0;
+          }).sort(function (a, b) { return String(a.date) < String(b.date) ? -1 : 1; });
+          left = takeFrom(target, left);
+        }
+        if (left > 0 && mode === 'cash') {
+          /* كاش بس: حركة تحصيل من غير ربط ببند — الكاش بيزيد والطرف ما لوش رصيد جديد */
+          var tCash = M.addTxn({
+            type: 'collect', date: date || U.todayISO(), amount: left,
+            accountId: accountId,
+            note: 'زيادة تحصيل من ' + partyName + ' — كاش فقط'
+          });
+          if (tCash) { overCash = left; count++; }
+          left = 0;
+        } else if (left > 0) {
+          /* الافتراضي (أو الفاضل بعد البند المختار): تبقى رصيد ليه عندك */
+          var t2 = M.collect(last.id, left, accountId, date, { allowOver: true, note: 'زيادة تحصيل من ' + partyName + ' — بقت ليه عندك' });
+          if (t2) { over = left; count++; }
+        }
+      }
+      return { collected: Math.round((applied + over + overCash) * 100) / 100, count: count, over: over, overCash: overCash, applied: applied };
     },
     addAccount: function (a) {
       if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');

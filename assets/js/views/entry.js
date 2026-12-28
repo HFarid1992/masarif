@@ -752,18 +752,17 @@
       var row0 = rec0 ? (rec0.byItem || []).filter(function (i) { return (i.key || i.name) === d.collectItem; })[0] : null;
       var base0 = row0 ? row0.remaining : (rec0 ? rec0.remaining : 0);
       var extra0 = Math.round((amount - base0) * 100) / 100;
-      var doCollect = function () {
-        var res = M.collectFrom(d.collectRef, amount, acc, date, d.collectItem || '');
+      var doCollect = function (overOpts) {
+        var res = M.collectFrom(d.collectRef, amount, acc, date, d.collectItem || '', overOpts);
         if (!res || !res.collected) { U.toast('مفيش حاجة اتحصّلت — مفيش باقي على ' + d.collectRef + '.', 'err'); return; }
         afterSave(VH.collectMsg(res), { type: 'collect', date: date }, d);
       };
       if (extra0 > 0) {
-        U.confirm({
-          title: 'المبلغ أكبر من المديونية',
-          message: 'المبلغ أكبر من المديونية بـ' + U.money(extra0) + ' — الـ' + U.money(extra0) + ' هيبقوا ليه عندك.',
-          okText: 'تمام، كمّل',
-          cancelText: 'أعدّل الرقم'
-        }).then(function (ok) { if (ok) doCollect(); });
+        /* مفيش خصم تلقائي من أي بند — المستخدم بيختار الزيادة تتعامل إزاي */
+        VH.overChoice({ party: d.collectRef, extra: extra0, selectedKey: d.collectItem, items: (rec0 && rec0.byItem) || [] }).then(function (choice) {
+          if (!choice) { U.toast('اتلغى التحصيل — مفيش حاجة اتسجلت', ''); return; }
+          doCollect(choice);
+        });
         return;
       }
       doCollect();

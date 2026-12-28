@@ -540,6 +540,19 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
 .modal-body{padding:4px 20px 18px;overflow:auto}
 .modal-foot{display:flex;gap:10px;justify-content:flex-start;padding:0 20px calc(20px + env(safe-area-inset-bottom))}
 .modal-foot .btn{flex:1}
+/* اختيار الزيادة في التحصيل: كارت لكل اختيار — الخصم من بند تاني بيتطلب اختيار البند صريح */
+.ovc-head{font-size:13px;color:var(--ink-2);line-height:1.85;margin-bottom:12px}
+.ovc-head b{color:var(--ink)}
+.ovc-row{display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;background:var(--surface)}
+.ovc-row:hover{border-color:var(--brand-soft-2);background:var(--card-hover)}
+.ovc-row input{margin-top:3px;accent-color:var(--brand);flex:none}
+.ovc-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ovc-txt b{font-size:13.5px}
+.ovc-sub{font-size:11.5px;color:var(--ink-3);line-height:1.6}
+.ovc-pick{margin:-2px 0 10px 0;padding-inline-start:26px}
+.ovc-pick-lbl{display:block;font-size:11.5px;color:var(--ink-3);margin:0 2px 5px}
+.ovc-pick select{width:100%}
+.ovc-pick select:disabled{opacity:.5}
 
 /* ---------- toast ---------- */
 .toast-root{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:80;align-items:center;pointer-events:none}

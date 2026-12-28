@@ -108,6 +108,45 @@ ok('الصافي = الإجمالي − المتحصّل', near(zRec.net, zRec.o
 [zA, zB].forEach(t => M.removeTxn(t.id));
 M.db.transactions.filter(t => t.type === 'collect' && (t.refTxnId === zA.id || t.refTxnId === zB.id)).forEach(t => M.removeTxn(t.id));
 
+console.log('\n— الزيادة في التحصيل: المستخدم بيختار (بند تاني / كاش بس / رصيد) —');
+function overParty(nm) {
+  M.addParty(nm);
+  M.addTxn({ type: 'expense', date: U.todayISO(), categoryId: 'cat-other', note: 'أ', amount: 1000, accountId: cash.id, payKind: 'account', thirdParty: { name: nm, owed: 1000, collected: 0 }, partyItem: 'بند أ' });
+  M.addTxn({ type: 'expense', date: U.todayISO(), categoryId: 'cat-other', note: 'ب', amount: 500, accountId: cash.id, payKind: 'account', thirdParty: { name: nm, owed: 500, collected: 0 }, partyItem: 'بند ب' });
+}
+function overRec(nm) { return M.receivables().find(r => r.name === nm); }
+function overClean(nm) {
+  M.db.transactions.filter(t => (t.thirdParty && t.thirdParty.name === nm) || (t.type === 'collect' && String(t.note || '').indexOf(nm) > -1)).map(t => t.id).forEach(id => M.removeTxn(id));
+}
+
+overParty('شركة اختيار ١');
+const c1 = M.accountBalance(cash.id);
+const res1 = M.collectFrom('شركة اختيار ١', 1200, cash.id, U.todayISO(), 'item:بند أ', { overMode: 'item', overTo: 'item:بند ب' });
+const r1 = overRec('شركة اختيار ١');
+ok('خصم من بند تاني: البند التاني اتخصم بالزيادة', near(r1.byItem.find(i => i.name === 'بند ب').remaining, 300), r1.byItem.map(i => [i.name, i.remaining]));
+ok('خصم من بند تاني: مفيش رصيد للطرف', near(r1.credit, 0), r1.credit);
+ok('خصم من بند تاني: الكاش زاد بالمبلغ كله', near(M.accountBalance(cash.id), c1 + 1200), [M.accountBalance(cash.id), c1 + 1200]);
+overClean('شركة اختيار ١');
+
+overParty('شركة اختيار ٢');
+const c2 = M.accountBalance(cash.id);
+M.collectFrom('شركة اختيار ٢', 1200, cash.id, U.todayISO(), 'item:بند أ', { overMode: 'cash' });
+const r2 = overRec('شركة اختيار ٢');
+ok('كاش بس: الكاش زاد بالمبلغ كله', near(M.accountBalance(cash.id), c2 + 1200), [M.accountBalance(cash.id), c2 + 1200]);
+ok('كاش بس: مفيش رصيد للطرف', near(r2.credit, 0) && near(r2.collected, 1000), [r2.credit, r2.collected]);
+ok('كاش بس: البند التاني ما اتلمسش', near(r2.byItem.find(i => i.name === 'بند ب').remaining, 500), r2.byItem.map(i => [i.name, i.remaining]));
+ok('كاش بس: حركة التحصيل الزيادة مش مربوطة ببند', M.db.transactions.some(t => t.type === 'collect' && !t.refTxnId && near(t.amount, 200) && String(t.note || '').indexOf('كاش فقط') > -1));
+overClean('شركة اختيار ٢');
+
+overParty('شركة اختيار ٣');
+const c3 = M.accountBalance(cash.id);
+M.collectFrom('شركة اختيار ٣', 1200, cash.id, U.todayISO(), 'item:بند أ');
+const r3 = overRec('شركة اختيار ٣');
+ok('رصيد (الافتراضي): الزيادة بقت رصيد ليه', near(r3.credit, 200), r3.credit);
+ok('رصيد (الافتراضي): البند التاني ما اتلمسش', near(r3.byItem.find(i => i.name === 'بند ب').remaining, 500), r3.byItem.map(i => [i.name, i.remaining]));
+ok('رصيد (الافتراضي): الكاش زاد بالمبلغ كله', near(M.accountBalance(cash.id), c3 + 1200), [M.accountBalance(cash.id), c3 + 1200]);
+overClean('شركة اختيار ٣');
+
 console.log('\n— حركة قديمة من غير بند: بند لوحدها —');
 M.addParty('Archibloom');
 const cashAcc = M.cashAccount().id;
