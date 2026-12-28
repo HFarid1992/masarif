@@ -1,55 +1,90 @@
-/* معاينة اتجاه «دفتر الحساب» — قراءة فقط
+/* ============================================================
+   معاينة اتجاه «دفتر الحساب» — صندوق رمل (sandbox)
    ------------------------------------------------------------
-   القواعد:
-   1) مفيش أي كتابة على التخزين: أي setItem/removeItem على مفاتيح masarif.* بيترمي.
-   2) مفيش أي اتصال بأي قاعدة بيانات: التخزين البديل بيقرا نسخة الجهاز بس.
-   3) لو مفيش بيانات محفوظة على الجهاز، بنعرض بيانات تجريبية في الذاكرة (مش بتتحفظ).
-*/
+   القواعد اللي الكود ده مسؤول عنها:
+   1) كل قراءة وكتابة للتطبيق بتمر من مكان واحد (اللّفافة اللي تحت)،
+      وأي مفتاح بيبدأ بـ masarif. بيتحوّل لمفتاح جوه مساحة المعاينة
+      masarif.pv. — يعني مفيش أي كتابة على بياناته الحقيقية.
+   2) أول فتحة: بناخد نسخة من بياناته الحقيقية ونحطها في الصندوق.
+      بعد كده التطبيق شغال على النسخة بس.
+   3) «نسخة جديدة من بياناتي» = ياخد نسخة جديدة من الحقيقي (لو اتغيّر).
+      «فضّي المعاينة» = يمسح نسخة الصندوق ويبدأ فاضي.
+   4) مفيش أي اتصال بقاعدة بيانات: الإعدادات في المعاينة local.
+   ============================================================ */
 (function () {
   'use strict';
 
-  var PREFIX = 'masarif.';
-  var blocked = 0;
+  var NS = 'masarif.pv.';        /* مساحة المعاينة */
+  var REAL = 'masarif.';         /* مساحة التطبيق الحقيقي */
+  var BASE_KEY = NS + 'base.v1'; /* بصمة النسخة اللي اتعملت منها */
+  var DEMO_FLAG = NS + 'demo.v1';
 
-  /* ---------- 1) قفل الكتابة على التخزين ---------- */
-  try {
-    var ls = window.localStorage;
-    var _set = ls.setItem.bind(ls);
-    var _rm = ls.removeItem.bind(ls);
-    ls.setItem = function (k, v) { if (String(k).indexOf(PREFIX) === 0) { blocked++; return; } return _set(k, v); };
-    ls.removeItem = function (k) { if (String(k).indexOf(PREFIX) === 0) { blocked++; return; } return _rm(k); };
-    ls.clear = function () { blocked++; };
-  } catch (e) { /* متصفح منع التخزين أصلاً */ }
-  window.__pvBlocked = function () { return blocked; };
-  window.PREVIEW = { readOnly: true };
+  var store = window.localStorage;
+  var nativeGet = store.getItem.bind(store);
+  var nativeSet = store.setItem.bind(store);
+  var nativeDel = store.removeItem.bind(store);
+  var nativeKey = store.key.bind(store);
 
-  /* ---------- 2) تخزين بديل: قراءة من الجهاز، وحفظ بيترمي ---------- */
-  function readDb() {
-    try {
-      var raw = localStorage.getItem('masarif.db.v1');
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) { return null; }
-  }
+  var stats = { realReads: 0, realWrites: 0, sandboxWrites: 0, sandboxDeletes: 0 };
 
-  var readOnlyAdapter = {
-    kind: 'local',
-    readOnly: true,
-    load: function () { return Promise.resolve(readDb()); },
-    save: function () { return Promise.resolve(true); },
-    clear: function () { return Promise.resolve(true); }
+  /* مفاتيح الصندوق بتعدّي زي ما هي (عشان اللّفافة تبقى آمنة لو اتنادت مرتين) */
+  function isSandboxKey(k) { return String(k).indexOf(NS) === 0; }
+  function isAppKey(k) { return !isSandboxKey(k) && String(k).indexOf(REAL) === 0; }
+  function toSandbox(k) { return NS + String(k).slice(REAL.length); }
+
+  /* ---------- اللّفافة: المكان الوحيد اللي بيلمس التخزين ---------- */
+  var PV = {
+    NS: NS,
+    stats: stats,
+    /* قراءة من الحقيقي — بتتسجّل، ومش بتتكتب */
+    realRead: function (key) { stats.realReads++; return nativeGet(key); },
+    /* مفاتيح الصندوق */
+    keys: function () {
+      var out = [];
+      for (var i = 0; i < store.length; i++) {
+        var k = nativeKey(i);
+        if (k && k.indexOf(NS) === 0) out.push(k);
+      }
+      return out;
+    },
+    clearSandbox: function () {
+      PV.keys().forEach(function (k) { nativeDel(k); stats.sandboxDeletes++; });
+    }
   };
+  window.PV = PV;
 
-  if (window.Store && Store.create) {
-    Store.create = function () { return Promise.resolve(readOnlyAdapter); };
-  }
-  if (window.Store && Store.saveConfig) {
-    Store.saveConfig = function () { return {}; };
+  store.getItem = function (k) {
+    return isAppKey(k) ? nativeGet(toSandbox(k)) : nativeGet(k);
+  };
+  store.setItem = function (k, v) {
+    if (isAppKey(k)) { stats.sandboxWrites++; return nativeSet(toSandbox(k), v); }
+    return nativeSet(k, v);
+  };
+  store.removeItem = function (k) {
+    if (isAppKey(k)) { stats.sandboxDeletes++; return nativeDel(toSandbox(k)); }
+    return nativeDel(k);
+  };
+  /* مسح الكل = الصندوق بس. الحقيقي ما بيتلمسش. */
+  store.clear = function () { PV.clearSandbox(); };
+
+  /* ---------- نسخة أول فتحة ---------- */
+  function copyFromReal(force) {
+    var real = PV.realRead('masarif.db.v1');
+    if (!real) return false;
+    if (!force && nativeGet(NS + 'db.v1')) return false;
+    nativeSet(NS + 'db.v1', real);
+    nativeSet(BASE_KEY, JSON.stringify({ at: new Date().toISOString(), bytes: real.length }));
+    nativeDel(DEMO_FLAG);
+    return true;
   }
 
-  /* ---------- 3) بيانات تجريبية لو الجهاز فاضي ---------- */
+  var firstCopy = copyFromReal(false);
+
+  /* ---------- بيانات تجريبية لو مفيش حاجة أصلاً (مش بتتحفظ في الحقيقي) ---------- */
   function seedDemo() {
     try {
       if (!window.M || !M.db || (M.db.transactions && M.db.transactions.length)) return false;
+      if (nativeGet(DEMO_FLAG)) return false;
       var cash = M.cashAccount();
       if (!cash) return false;
       var names = ['إيجار', 'أكل وشرب', 'مواصلات', 'كهربا', 'نت', 'موبايل', 'هدوم', 'دوا'];
@@ -76,6 +111,7 @@
       M.addParty('شركة النور');
       M.addTxn({ type: 'expense', date: '2026-12-11', categoryId: ids[1], amount: 5000, accountId: cash.id, payKind: 'account', note: 'توريد أ', partyItem: 'توريد أ', thirdParty: { name: 'شركة النور', owed: 5000, collected: 0 } });
       M.db.budgets = [{ categoryId: ids[0], amount: 4000 }, { categoryId: ids[1], amount: 4000 }];
+      nativeSet(DEMO_FLAG, '1');
       return true;
     } catch (e) {
       if (window.console) console.warn('preview demo seed failed', e);
@@ -83,20 +119,42 @@
     }
   }
 
+  /* ---------- شريط المعاينة: نص الحالة والأزرار ---------- */
   function note(txt) {
     var n = document.getElementById('pv-note');
-    if (n && txt) n.textContent = txt;
+    if (n) n.textContent = txt || '';
   }
 
+  function wire() {
+    var reset = document.querySelector('[data-pv-reset]');
+    var clear = document.querySelector('[data-pv-clear]');
+    if (reset) reset.addEventListener('click', function () {
+      if (!window.confirm('نجيب نسخة جديدة من بياناتك الحقيقية؟ أي حاجة سجلتها في المعاينة هتتشال.')) return;
+      var ok = copyFromReal(true);
+      window.location.reload();
+      if (!ok) note(' · مفيش بيانات محفوظة على الجهاز');
+    });
+    if (clear) clear.addEventListener('click', function () {
+      if (!window.confirm('تفضّي المعاينة كلها وتبدأ من الصفر؟ بياناتك الحقيقية مش هتتأثر.')) return;
+      PV.clearSandbox();
+      nativeSet(DEMO_FLAG, '1');   /* مفيش بيانات تجريبية بعد التفريغ */
+      window.location.reload();
+    });
+  }
+
+  /* ---------- تشغيل: بعد ما التطبيق يقوم ---------- */
   var tries = 0;
   var timer = setInterval(function () {
     tries++;
     if (window.App && window.App.ready && window.M && M.db) {
       clearInterval(timer);
+      wire();
       var hadData = M.db.transactions && M.db.transactions.length > 0;
       if (!hadData && seedDemo()) {
-        note(' · مفيش بيانات محفوظة على الجهاز، اللي شايفه بيانات تجريبية');
+        note(' · مفيش بيانات على الجهاز، اللي شايفه بيانات تجريبية');
         try { App.route(); } catch (e) {}
+      } else if (firstCopy) {
+        note(' · المعاينة شغالة على نسخة من بياناتك');
       }
       return;
     }

@@ -127,3 +127,20 @@ html.sb-collapsed .app{--sidebar:72px}
   .pv-strip{font-size:11.5px;padding:5px 10px;min-height:30px}
   .page-title{font-size:18px}
 }
+
+/* ---------- شريط المعاينة: نص + أزرار ---------- */
+.pv-strip{justify-content:space-between;gap:14px;text-align:right;flex-wrap:wrap}
+.pv-txt{flex:1 1 340px;min-width:0}
+.pv-actions{display:flex;gap:6px;flex-wrap:wrap}
+.pv-btn{
+  font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;
+  padding:4px 9px;border-radius:5px;border:1px solid var(--brand-soft-2);
+  background:transparent;color:var(--brand-ink);
+}
+.pv-btn:hover{background:var(--brand-soft-2)}
+@media (max-width:700px){
+  .pv-strip{justify-content:center;text-align:center;gap:8px}
+  .pv-txt{flex:1 1 100%}
+  .pv-actions{flex:1 1 100%;justify-content:center}
+  .pv-btn{font-size:11px;padding:3px 8px}
+}
