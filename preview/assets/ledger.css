@@ -1,0 +1,239 @@
+/* ============================================================
+   اتجاه «دفتر الحساب» — طبقة تصميم فوق app.css
+   الفكرة: خطوط رفيعة بدل الكروت المستديرة، عمود أرقام ثابت،
+   وسطور دفتر بدل البطاقات. نفس المتغيّرات ونفس الأحمر الواحد.
+   ============================================================ */
+
+/* ---------- شريط المعاينة ---------- */
+.pv-strip{
+  position:sticky;top:0;z-index:130;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  min-height:34px;padding:6px 14px;
+  font-size:12.5px;line-height:1.5;text-align:center;
+  background:var(--brand-soft);color:var(--brand-ink);
+  border-bottom:1px solid var(--brand-soft-2);
+}
+.pv-strip b{font-weight:700}
+#pv-note{color:var(--warn-ink)}
+
+/* ---------- هيكل الصفحة ---------- */
+.app{--sidebar:236px}
+.sidebar{top:34px;height:calc(100vh - 34px);border-left:1px solid var(--line);background:transparent;backdrop-filter:none}
+html.sb-collapsed .app{--sidebar:72px}
+.brand{padding:2px 6px 14px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.brand-mark{width:36px;height:36px;flex:0 0 36px;border-radius:10px}
+.nav{gap:2px}
+.nav-item{border-radius:8px;padding:9px 10px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.nav-item:hover{background:var(--surface-2);color:var(--ink)}
+.nav-item.active{background:var(--brand-soft);color:var(--brand-ink);box-shadow:inset -2px 0 0 var(--brand)}
+.sb-toggle{border-radius:8px;color:var(--ink-3)}
+.side-card,.user-chip{border-radius:8px;border:1px solid var(--line);background:transparent}
+
+.main{padding:20px 26px 72px;max-width:1320px}
+.topbar{margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--line);align-items:center}
+.page-title{font-size:20px;font-weight:700;letter-spacing:-.2px}
+.page-sub{font-size:12px;color:var(--ink-3)}
+
+/* ---------- الكروت بقت أقسام دفتر: خط رفيع، مفيش ظل ولا دوران ---------- */
+.card{
+  background:transparent;border:1px solid var(--line);border-radius:0;
+  box-shadow:none;margin-bottom:0;
+}
+.card-pad{padding:14px 16px}
+.card-head{padding:11px 16px;border-bottom:1px solid var(--line);align-items:baseline}
+.card-t{font-size:13.5px;font-weight:700;letter-spacing:-.1px}
+.card-sub,.card-head .small{font-size:11.5px;color:var(--ink-3)}
+
+/* ---------- أرقام الدفتر ---------- */
+.led-num{font-variant-numeric:tabular-nums;letter-spacing:-.4px}
+.led-money{font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.4px}
+.led-money.in{color:var(--money-in)}
+.led-money.out{color:var(--money-out)}
+.led-label{font-size:12px;color:var(--ink-3);font-weight:600}
+.led-rule{height:1px;background:var(--line);border:0;margin:0}
+
+/* ---------- شبكة الصفحة: عمود رئيسي + عمود أرقام ---------- */
+.led-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0;border-top:1px solid var(--line)}
+.led-main{min-width:0;padding-left:22px;border-left:1px solid var(--line)}
+.led-side{min-width:0;padding-right:22px;padding-top:2px}
+.led-sec{padding:14px 0 18px;border-bottom:1px solid var(--line)}
+.led-sec:last-child{border-bottom:0}
+.led-sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+.led-sec-title{font-size:13.5px;font-weight:700}
+.led-sec-sub{font-size:11.5px;color:var(--ink-3)}
+
+/* سطور كشف الشهر */
+.led-rows{display:block}
+.led-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line-2)}
+.led-row:last-child{border-bottom:0}
+.led-row .k{font-size:13px;color:var(--ink-2);font-weight:600}
+.led-row .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.6px}
+.led-row.big .v{font-size:23px}
+.led-row .hint{font-size:11px;color:var(--ink-3);font-weight:500}
+
+/* بلوكات العمود الجانبي */
+.led-block{padding:12px 0;border-bottom:1px solid var(--line)}
+.led-block:first-child{padding-top:2px}
+.led-block:last-child{border-bottom:0}
+.led-block-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+.led-block-title{font-size:12.5px;font-weight:700;color:var(--ink-2)}
+.led-big{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.7px}
+.led-list{display:block}
+.led-line{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 0;font-size:12.5px;color:var(--ink-2)}
+.led-line .n{display:flex;align-items:center;gap:6px;min-width:0}
+.led-line .n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.led-line .a{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+
+/* ---------- جداول الدفتر ---------- */
+.tb{width:100%;border-collapse:collapse;font-size:12.5px}
+.tb thead th{
+  text-align:right;font-size:11px;font-weight:600;color:var(--ink-3);
+  padding:7px 10px;border-bottom:1px solid var(--line);background:transparent;white-space:nowrap;
+}
+.tb tbody td{padding:9px 10px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+.tb tbody tr:hover td{background:var(--surface-2)}
+.tb tbody tr:last-child td{border-bottom:0}
+.tb .num{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.table-wrap{overflow-x:auto;border:0}
+.led-group td{
+  background:transparent;font-size:11.5px;color:var(--ink-3);font-weight:600;
+  padding:8px 10px 4px;border-bottom:1px solid var(--line);
+}
+.led-foot{display:flex;align-items:baseline;justify-content:flex-start;gap:22px;flex-wrap:wrap;padding:10px 10px 2px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-3)}
+.led-foot b{font-size:13.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* ---------- الأرصدة والحركات في العمود الجانبي ---------- */
+.led-acc{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0}
+.led-acc .nm{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-2);min-width:0}
+.led-acc .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.led-acc .amt{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ---------- الأزرار والشرائح ---------- */
+.btn{border-radius:7px}
+.btn-sm{font-size:12px;padding:6px 10px;border-radius:6px}
+.btn-primary{border-radius:7px}
+.chip{border-radius:7px;font-size:12px;padding:6px 11px}
+.pill-tabs{gap:5px}
+.select,.input{border-radius:7px}
+.badge{border-radius:5px}
+
+/* ---------- الموبايل ---------- */
+@media (max-width:1000px){
+  .led-grid{grid-template-columns:minmax(0,1fr)}
+  .led-main{padding-left:0;border-left:0}
+  .led-side{padding-right:0;border-top:1px solid var(--line);padding-top:14px}
+  .main{padding:14px 14px 120px;max-width:none}
+  .sidebar{top:0;height:auto}
+  .pv-strip{font-size:11.5px;padding:5px 10px;min-height:30px}
+  .page-title{font-size:18px}
+}
+
+/* ---------- شريط المعاينة: نص + أزرار ---------- */
+.pv-strip{justify-content:space-between;gap:14px;text-align:right;flex-wrap:wrap}
+.pv-txt{flex:1 1 340px;min-width:0}
+.pv-actions{display:flex;gap:6px;flex-wrap:wrap}
+.pv-btn{
+  font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;
+  padding:4px 9px;border-radius:5px;border:1px solid var(--brand-soft-2);
+  background:transparent;color:var(--brand-ink);
+}
+.pv-btn:hover{background:var(--brand-soft-2)}
+@media (max-width:700px){
+  .pv-strip{justify-content:center;text-align:center;gap:8px}
+  .pv-txt{flex:1 1 100%}
+  .pv-actions{flex:1 1 100%;justify-content:center}
+  .pv-btn{font-size:11px;padding:3px 8px}
+}
+
+/* ---------- سطور الفئات + الدونات ---------- */
+.led-cat-wrap{display:flex;align-items:center;gap:26px}
+.led-cats{flex:1 1 auto;min-width:0}
+.led-donut{flex:0 0 196px;display:flex;justify-content:center}
+.led-cat{display:grid;grid-template-columns:10px minmax(64px,104px) 76px 36px 1fr;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line-2)}
+.led-cat:last-child{border-bottom:0}
+.led-cat .nm{font-size:12.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.led-cat .track{height:3px;background:var(--chart-track);border-radius:2px;overflow:hidden}
+.led-cat .track i{display:block;height:100%;border-radius:2px}
+.led-cat .amt{font-size:12.5px;font-variant-numeric:tabular-nums;font-weight:600;text-align:left;color:var(--ink)}
+.led-cat .pc{font-size:11px;color:var(--ink-3);text-align:left;font-variant-numeric:tabular-nums}
+.led-block .dot,.led-cat .dot,.led-acc .dot,.led-line .dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px;display:inline-block}
+@media (max-width:1000px){
+  .led-cat-wrap{flex-direction:column;align-items:stretch;gap:14px}
+  .led-donut{flex:none;order:-1}
+  .led-cat{grid-template-columns:10px minmax(58px,90px) 70px 34px 1fr}
+}
+
+/* ---------- شريط فلتر السجلات ---------- */
+.led-logbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 0 12px;border-bottom:1px solid var(--line);margin-bottom:0}
+.led-logbar .pill-tabs{flex:0 1 auto}
+.led-logbar .search{flex:1 1 200px;min-width:160px}
+.led-count{font-size:12px;color:var(--ink-3);white-space:nowrap}
+.led-table-wrap{border:0}
+.led-tx td{vertical-align:middle}
+.led-tx .led-title{font-weight:600;color:var(--ink)}
+.led-tx tbody tr{cursor:pointer}
+.led-tx .sel-cell{width:34px;padding-left:0}
+.led-empty{padding:20px 0}
+/* التابين: نص بخط سفلي بدل الكبسولة */
+.segmented.logs-tabs{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;gap:18px;display:flex;margin-bottom:14px}
+.logs-tabs .seg{background:transparent;border:0;border-radius:0;padding:9px 2px;color:var(--ink-3);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px;box-shadow:none}
+.logs-tabs .seg.active{color:var(--ink);box-shadow:inset 0 -2px 0 var(--brand)}
+.logs-tabs .seg:hover{color:var(--ink)}
+@media (max-width:1000px){
+  .led-logbar{padding-bottom:10px;gap:8px}
+  .led-tx th:nth-child(4),.led-tx td:nth-child(4){display:none}
+  .led-tx th:nth-child(3),.led-tx td:nth-child(3){display:none}
+  .led-foot{gap:14px;font-size:11.5px}
+}
+
+/* ---------- جدول السجلات: أعمدة ثابتة عشان مايحصلش تشتيت ---------- */
+.led-tx{table-layout:fixed;width:100%}
+.led-tx th,.led-tx td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.led-tx .led-title{font-weight:600}
+.led-logbar .select{flex:0 0 auto;width:auto;max-width:240px}
+.led-logbar .search{flex:1 1 220px;min-width:150px}
+.led-tx .badge{margin-right:6px}
+.led-tx tr.led-tx-row{cursor:pointer}
+.led-tx tr.led-tx-row.is-sel td{background:var(--brand-soft)}
+.led-tx tr.led-tx-row:hover td{background:var(--surface-2)}
+/* شريط التحديد: خط رفيع بدل الشريط الملوّن */
+.sel-bar,.selbar{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;padding:6px 0!important;margin:0!important}
+
+/* ---------- الأرقام والبطاقات: نفس لغة الدفتر ---------- */
+.kpi{background:transparent;border:1px solid var(--line);border-radius:0;box-shadow:none;padding:13px 15px}
+.kpi .kpi-val{font-size:21px;letter-spacing:-.5px;margin-top:6px}
+.kpi .kpi-ico{width:24px;height:24px;border-radius:6px;background:transparent;color:var(--ink-3)}
+.kpi.cash,.kpi.dark{background:transparent!important;border-color:var(--line);color:var(--ink)}
+.kpi.cash .kpi-lbl,.kpi.cash .kpi-hint,.kpi.cash .cash-sub2{color:var(--ink-3)}
+.kpi.cash .kpi-val{color:var(--ink);text-align:right;margin-top:6px}
+.kpi.cash .kpi-val.neg{color:var(--money-out)}
+.tile{background:transparent;border:1px solid var(--line);border-radius:0;box-shadow:none;padding:14px 16px}
+.tile.cash{background:transparent;border-color:var(--line)}
+.kind-ico{border-radius:6px}
+.kind-ico.bank,.kind-ico.cash{background:transparent;color:var(--ink-3)}
+.kpis{gap:0;border:1px solid var(--line);display:grid}
+.kpis .kpi{border:0;border-left:1px solid var(--line)}
+.kpis .kpi:last-child{border-left:0}
+
+/* ---------- صفوف الأصناف: سطور دفتر بدل كروت صغيرة ---------- */
+.cat-main{background:transparent;border:0;border-bottom:1px solid var(--line-2);border-radius:0;padding:9px 2px;margin-bottom:0}
+.cat-main:last-child{border-bottom:0}
+.cat-main .badge{border-radius:5px}
+.segmented{background:transparent;border:1px solid var(--line);border-radius:0;padding:3px}
+.segmented .seg{border-radius:0;font-size:12.5px}
+.segmented .seg.active{background:var(--brand-soft);color:var(--brand-ink);box-shadow:none}
+.logs-tabs{border:0;border-bottom:1px solid var(--line);padding:0}
+.logs-tabs .seg.active{background:transparent;box-shadow:inset 0 -2px 0 var(--brand)}
+
+/* ---------- الموبايل: شريط أنحف، والأرقام قبل الكشف ---------- */
+@media (max-width:1000px){
+  .pv-strip{min-height:26px;padding:4px 8px;font-size:10.5px;line-height:1.45;gap:4px}
+  .pv-txt{flex:1 1 100%}
+  .pv-actions{flex:0 0 auto}
+  .pv-btn{font-size:10px;padding:2px 7px}
+  .led-side{order:-1;border-top:0;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:4px}
+  .led-block{padding:9px 0}
+  .led-big{font-size:19px}
+  .led-donut .donut,.led-donut svg{max-width:170px}
+  .led-cat{grid-template-columns:8px minmax(52px,84px) 62px 30px 1fr;gap:8px}
+}
