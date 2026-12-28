@@ -4,7 +4,7 @@
   var U = window.U, M = window.M;
 
   var TYPE_LABEL = { expense: 'مصروف', income: 'دخل', loan: 'سلفة', transfer: 'تحويل', cardpay: 'سداد كارت', collect: 'تحصيل' };
-  var TYPE_CLASS = { expense: 'exp', income: 'inc', loan: 'col', transfer: 'tra', cardpay: 'pay', collect: 'col' };
+  var TYPE_CLASS = { expense: 'exp', income: 'inc', loan: 'exp', transfer: 'tra', cardpay: 'pay', collect: 'col' };
 
   var VH = {
     TYPE_LABEL: TYPE_LABEL,
@@ -24,7 +24,7 @@
         else { cls += ' t-info'; }
       }
       else if (t.type === 'income' || t.type === 'collect') { cls += ' inc'; sign = '+'; }
-      else if (t.type === 'loan') { cls += ' t-info'; }
+      else if (t.type === 'loan') { cls += ' exp'; }   /* السلفة فلوس طلعت من إيدك — أحمر زي المصروف */
       else if (t.type === 'transfer') { sign = ''; }
       else if (t.type === 'cardpay') { sign = ''; }
       return '<span class="' + cls + '"' + style + '>' + U.money(amt, { sign: sign }) + '</span>';

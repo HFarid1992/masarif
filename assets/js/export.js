@@ -238,7 +238,7 @@
       return { name: x.name, owed: x.owed, collected: x.collected, remaining: x.remaining };
     });
 
-    r.chart = r.summary.map(function (x) { return { label: U.monthLabel(x.key, true), income: x.income, expense: x.expense }; });
+    r.chart = r.summary.map(function (x) { return { label: U.monthLabel(x.key), income: x.income, expense: x.expense }; });
     return r;
   }
 
