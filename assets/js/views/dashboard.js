@@ -193,14 +193,17 @@
               '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
               '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) + '</div></div>' +
               '<div class="row" style="gap:6px;align-items:center">' +
-              '<div class="list-amt t-info"' + (r.credit > 0 ? ' style="color:var(--expense)"' : '') + '>' + U.money(r.credit > 0 ? r.credit : r.remaining) + (r.credit > 0 ? ' <span class="small muted">ليه عندك</span>' : '') + '</div>' +
+              '<div class="list-amt t-info"' + (r.remaining > 0 ? '' : ' style="color:var(--expense)"') + '>' + U.money(r.remaining > 0 ? r.remaining : r.credit) + '</div>' +
               (rows.length ? '<button type="button" class="chev' + (open ? ' open' : '') + '" data-toggle-party="' + U.esc(r.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="بنود ' + U.esc(r.name) + '">' + U.icon('down', 14) + '</button>' : '') +
               '</div></div>' +
               (open ? '<div style="padding:0 20px 10px 20px">' + rows.map(function (it) {
                 return '<div class="row-between" style="gap:10px;padding:3px 0;font-size:12.5px">' +
-                  '<span class="muted">' + U.esc(it.name || 'بدون بند') + '</span>' +
+                  '<span class="debt-item-name">' + U.esc(it.name || 'بدون بند') + '</span>' +
                   '<b class="' + (it.remaining > 0 ? '' : 'muted') + '">' + U.money(it.remaining) + '</b></div>';
               }).join('') +
+              (r.credit > 0 ? '<div class="row-between" style="gap:10px;padding:3px 0;font-size:12.5px">' +
+                '<span class="debt-item-name">زيادة محصّلة — بقت ليه عندك</span>' +
+                '<b class="exp">' + U.money(r.credit) + '</b></div>' : '') +
               (VH.can('add_txn') && VH.can('edit_txn') ? '<div class="row" style="gap:6px;margin-top:6px"><button class="btn btn-sm btn-ghost" data-collect-party="' + U.esc(r.name) + '">تحصيل من ' + U.esc(r.name) + '</button></div>' : '') +
               '</div>' : '');
           }).join('') : VH.empty({ icon: 'user', title: 'مفيش مستحقات', text: 'لما تسجل حركة لطرف تالت هتظهر هنا.' })) + '</div></div>';

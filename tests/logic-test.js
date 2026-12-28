@@ -94,6 +94,20 @@ ok('حركة التحصيل مربوطة بالبند الصح', M.db.transactio
 M.removeTxn(iA.id); M.removeTxn(iB.id);
 M.db.transactions.filter(t => t.type === 'collect' && (t.refTxnId === iA.id || t.refTxnId === iB.id)).forEach(t => M.removeTxn(t.id));
 
+console.log('\n— زيادة في التحصيل: ما تتخصمش من بند تاني —');
+M.addParty('شركة الزيادة');
+const zA = M.addTxn({ type: 'expense', date: U.todayISO(), categoryId: 'cat-other', note: 'توريد', amount: 1000, accountId: cash.id, payKind: 'account', thirdParty: { name: 'شركة الزيادة', owed: 1000, collected: 0 }, partyItem: 'توريد' });
+const zB = M.addTxn({ type: 'expense', date: U.todayISO(), categoryId: 'cat-other', note: 'شغل', amount: 500, accountId: cash.id, payKind: 'account', thirdParty: { name: 'شركة الزيادة', owed: 500, collected: 0 }, partyItem: 'شغل' });
+M.collectFrom('شركة الزيادة', 1003.54, cash.id, U.todayISO(), 'item:توريد');
+const zRec = M.receivables().find(r => r.name === 'شركة الزيادة');
+const zItems = zRec.byItem.reduce((s, i) => s + i.remaining, 0);
+ok('الزيادة ما اتخصمتش من البند التاني', near(zRec.remaining, 500), [zRec.remaining, zRec.byItem.map(i => [i.name, i.remaining])]);
+ok('مجموع البنود = مستحق الطرف', near(zItems, zRec.remaining), [zItems, zRec.remaining]);
+ok('الزيادة بتتسجل رصيد ليه عندك', near(zRec.credit, 3.54), zRec.credit);
+ok('الصافي = الإجمالي − المتحصّل', near(zRec.net, zRec.owed - zRec.collected), [zRec.net, zRec.owed - zRec.collected]);
+[zA, zB].forEach(t => M.removeTxn(t.id));
+M.db.transactions.filter(t => t.type === 'collect' && (t.refTxnId === zA.id || t.refTxnId === zB.id)).forEach(t => M.removeTxn(t.id));
+
 console.log('\n— حركة قديمة من غير بند: بند لوحدها —');
 M.addParty('Archibloom');
 const cashAcc = M.cashAccount().id;

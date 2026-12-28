@@ -658,17 +658,24 @@
           '<div class="list-main"><div class="list-t">' +
           (items.length ? '<button type="button" class="chev' + (open ? ' open' : '') + '" data-recv-toggle="' + U.esc(r.name) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="بنود ' + U.esc(r.name) + '">' + U.icon('down', 14) + '</button>' : '') +
           U.esc(r.name) + '</div>' +
-          '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) + '</div></div>' +
-          '<div style="text-align:left"><div class="list-amt t-info"' + (r.credit > 0 ? ' style="color:var(--expense)"' : '') + '>' + U.money(r.credit > 0 ? r.credit : r.remaining) + '</div>' +
+          '<div class="list-s">إجمالي ' + U.money(r.owed) + ' · اتحصّل ' + U.money(r.collected) +
+            (r.credit > 0 ? ' · زيادة محصّلة ' + U.money(r.credit) : '') + '</div></div>' +
+          '<div style="text-align:left"><div class="list-amt t-info"' + (r.remaining > 0 ? '' : ' style="color:var(--expense)"') + '>' + U.money(r.remaining > 0 ? r.remaining : r.credit) + '</div>' +
           (r.remaining > 0
             ? '<span class="badge info">باقي</span>'
             : (r.credit > 0 ? '<span class="badge exp">ليه عندك</span>' : '<span class="badge inc">خلص</span>')) +
+          (r.remaining > 0 && r.credit > 0 ? '<span class="badge exp">زيادة ' + U.money(r.credit) + '</span>' : '') +
           '</div></div>' +
           (open && items.length ? '<div style="padding:0 20px 10px 20px">' + items.map(function (it) {
             return '<div class="row-between" style="gap:10px;padding:3px 0;font-size:12.5px">' +
-              '<span class="muted">' + U.esc(it.name || 'بدون بند') + '</span>' +
+              '<span class="debt-item-name">' + U.esc(it.name || 'بدون بند') + '</span>' +
               '<b>' + U.money(it.remaining) + '</b></div>';
-          }).join('') + '</div>' : '');
+          }).join('') +
+            (r.credit > 0
+              ? '<div class="row-between debt-item-credit" style="gap:10px;padding:3px 0;font-size:12.5px">' +
+                '<span class="debt-item-name">زيادة محصّلة — بقت ليه عندك</span>' +
+                '<b class="exp">' + U.money(r.credit) + '</b></div>'
+              : '') + '</div>' : '');
       }).join('');
 
       var html = bar + (showRecv ? '<div class="card" style="margin-bottom:16px">' +
@@ -686,7 +693,7 @@
         '<div class="list">' + (owe.length ? owe.map(function (r) {
           return '<div class="list-row" style="padding:11px 20px"><div class="list-ico exp">' + VH.initial(r.name) + '</div>' +
             '<div class="list-main"><div class="list-t">' + U.esc(r.name) + '</div>' +
-            '<div class="list-s">اتحصّل منه أكتر من اللي عليه</div></div>' +
+            '<div class="list-s">زيادة محصّلة — بقت ليه عندك</div></div>' +
             '<div style="text-align:left"><div class="list-amt" style="color:var(--expense)">' + U.money(r.credit) + '</div>' +
             '<span class="badge exp">عليك</span></div></div>';
         }).join('') : VH.empty({ icon: 'user', title: 'مفيش عليك حاجة مسجلة', text: 'البرنامج بيسجل اللي ليك عند الناس (سلف ومستحقات). ولو حصّلت من حد أكتر من اللي عليه، الزيادة بتظهر هنا كفلوس عليك ليه.' })) + '</div></div>';

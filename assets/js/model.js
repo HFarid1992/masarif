@@ -832,11 +832,14 @@
         else banks += b;
       });
       var cardsDue = U.sum(M.db.cards, function (c) { return M.cardUsed(c.id); });
-      var recv = U.sum(M.receivables(), function (r) { return r.remaining; });
+      var recvAll = M.receivables();
+      /* المستحق عند الآخرين: البنود المفتوحة مطروح منها الزيادة المحصّلة على نفس الطرف */
+      var recv = U.sum(recvAll, function (r) { return Math.max(0, U.num(r.net)); });
+      var recvCredit = U.sum(recvAll, function (r) { return Math.max(0, -U.num(r.net)); });
       return {
         cash: cash, banks: banks, wallets: wallets,
         accountsTotal: cash + banks + wallets,
-        cardsDue: cardsDue, receivable: recv,
+        cardsDue: cardsDue, receivable: recv, receivableCredit: recvCredit,
         netWorth: cash + banks + wallets - cardsDue + recv
       };
     },
@@ -862,9 +865,22 @@
         map[n].items.push(t);
       });
       return Object.keys(map).map(function (k) {
-        map[k].remaining = Math.max(0, map[k].owed - map[k].collected);
-        /* الرصيد الدائن: لو اتحصّل أكتر من المديونية، الباقي بقى ليه عندك */
-        map[k].credit = Math.max(0, Math.round((map[k].collected - map[k].owed) * 100) / 100);
+        /* المستحق = مجموع اللي فاضل على كل حركة لوحدها (وبتتقفل عند الصفر)،
+           مش صافي الطرف كله. عشان لو اتحصّل على حركة أكتر من قيمتها،
+           الزيادة ما تتخصمش من بند تاني لسه مفتوح — بتتسجل زيادة لوحدها
+           (credit) وبتتعرض بشكل منفصل. كده مجموع البنود = مستحق الطرف بالظبط. */
+        var rem = 0, over = 0;
+        map[k].items.forEach(function (t) {
+          var owedI = t.type === 'loan' ? U.num(t.amount) : U.num(t.thirdParty && t.thirdParty.owed);
+          var colI = U.num(t.thirdParty && t.thirdParty.collected);
+          var d = Math.round((owedI - colI) * 100) / 100;
+          if (d > 0) rem += d; else over -= d;
+        });
+        map[k].remaining = Math.round(rem * 100) / 100;
+        /* الرصيد الدائن: الزيادة في التحصيل — بقت ليه عندك */
+        map[k].credit = Math.round(over * 100) / 100;
+        /* الصافي = المستحق − الزيادة (نفس رقم الطرف القديم: owed − collected) */
+        map[k].net = Math.round((map[k].remaining - map[k].credit) * 100) / 100;
         /* تفصيل بالبند: كل بند بالباقي عليه.
            والحركة القديمة اللي من غير بند بتتحسب بند لوحدها باسم البيان —
            عشان تتحصّل لوحدها زي أي بند متسمّى. */
