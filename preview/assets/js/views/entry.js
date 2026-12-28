@@ -964,18 +964,18 @@
         var mm = U.monthLabel(day.slice(0, 7)).replace(/\s*\d{4}$/, '');
         return '<tr class="led-tx-row" data-txn="' + U.esc(t.id) + '" data-date="' + U.esc(day) + '">' +
           (canSel ? '<td class="sel-cell"><label class="sel-box" title="اختار الحركة"><input type="checkbox" data-sel="' + U.esc(t.id) + '"' + (sel[t.id] ? ' checked' : '') + '><span class="sel-tick"></span></label></td>' : '') +
-          '<td class="num" style="color:var(--ink-3);white-space:nowrap">' + mm + ' ' + dd + '</td>' +
-          '<td><span class="led-title">' + U.esc(title) + '</span> ' + VH.typeBadge(t) +
+          '<td class="col-date num" style="color:var(--ink-3);white-space:nowrap">' + mm + ' ' + dd + '</td>' +
+          '<td class="col-desc"><span class="led-title">' + U.esc(title) + '</span> ' + VH.typeBadge(t) +
             (t.thirdParty ? ' <span class="small muted">· ' + U.esc(t.thirdParty.name) + '</span>' : '') + '</td>' +
-          '<td style="color:var(--ink-3)">' + U.esc(M.txnSourceName(t)) + '</td>' +
-          '<td style="color:var(--ink-3)">' + U.esc(cat ? cat.name : '—') + '</td>' +
-          '<td class="num" style="text-align:left">' + VH.signedAmount(t) + '</td>' +
+          '<td class="col-acc" style="color:var(--ink-3)">' + U.esc(M.txnSourceName(t)) + '</td>' +
+          '<td class="col-cat" style="color:var(--ink-3)">' + U.esc(cat ? cat.name : '—') + '</td>' +
+          '<td class="col-amt num" style="text-align:left">' + VH.signedAmount(t) + '</td>' +
           '</tr>';
       }).join('');
 
       var head = '<tr>' +
         (canSel ? '<th style="width:34px"></th>' : '') +
-        '<th style="width:96px">التاريخ</th><th>البيان</th><th style="width:150px">الحساب</th><th style="width:130px">الصنف</th><th style="width:110px;text-align:left">المبلغ</th></tr>';
+        '<th class="col-date" style="width:96px">التاريخ</th><th class="col-desc">البيان</th><th class="col-acc" style="width:150px">الحساب</th><th class="col-cat" style="width:130px">الصنف</th><th class="col-amt" style="width:110px;text-align:left">المبلغ</th></tr>';
 
       var foot = '<div class="led-foot">' +
         '<span>مصاريف الشهر <b style="color:var(--money-out)">' + U.money(exp) + '</b></span>' +

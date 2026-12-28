@@ -181,8 +181,10 @@ html.sb-collapsed .app{--sidebar:72px}
 .logs-tabs .seg:hover{color:var(--ink)}
 @media (max-width:1000px){
   .led-logbar{padding-bottom:10px;gap:8px}
-  .led-tx th:nth-child(4),.led-tx td:nth-child(4){display:none}
-  .led-tx th:nth-child(3),.led-tx td:nth-child(3){display:none}
+  .led-tx .col-acc,.led-tx .col-cat{display:none}
+  .led-tx .col-date{width:74px!important}
+  .led-tx .badge{display:none}          /* المبلغ بلونه بيوضّح النوع */
+  .led-tx .col-desc .small.muted{display:none}
   .led-foot{gap:14px;font-size:11.5px}
 }
 
