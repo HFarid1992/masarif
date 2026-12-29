@@ -40,13 +40,13 @@
     var cls = diff < 0 ? ' neg' : (diff > 0 ? ' pos' : ' ok');
     var lbl = diff < 0 ? 'الفرق ناقص' : (diff > 0 ? 'الفرق زايد' : 'الفرق');
     var strip = diff < 0
-      ? '<div class="cash-diff-strip neg"><span>' + (isCard ? 'مسجّل أكتر من اللي على الكارت' : 'مش مسجّل في البرنامج') + '</span><span>' + U.money(Math.abs(diff)) + '</span></div>'
+      ? '<div class="cash-diff-strip neg"><span>' + (isCard ? 'المتاح في البنك أقل من اللي البرنامج حاسبه' : 'مش مسجّل في البرنامج') + '</span><span>' + U.money(Math.abs(diff)) + '</span></div>'
       : diff > 0
-        ? '<div class="cash-diff-strip pos"><span>' + (isCard ? 'مش مسجّل على الكارت' : 'زيادة مش مسجّلة') + '</span><span>' + U.money(diff) + '</span></div>'
+        ? '<div class="cash-diff-strip pos"><span>' + (isCard ? 'المتاح في البنك أكتر من اللي البرنامج حاسبه' : 'زيادة مش مسجّلة') + '</span><span>' + U.money(diff) + '</span></div>'
         : '<div class="cash-diff-strip ok"><span>مطابق — مفيش فرق</span><span>' + U.money(0) + '</span></div>';
     return '<div class="cash-diff" data-recon-diff>' +
       '<div class="cd-cell"><div class="cd-l">الفعلي</div><div class="cd-v">' + U.money(act, { bare: true }) + '</div></div>' +
-      '<div class="cd-cell"><div class="cd-l">' + (isCard ? 'المستخدم' : 'المسجّل') + '</div><div class="cd-v">' + U.money(bal, { bare: true }) + '</div></div>' +
+      '<div class="cd-cell"><div class="cd-l">' + (isCard ? 'المتاح' : 'المسجّل') + '</div><div class="cd-v">' + U.money(bal, { bare: true }) + '</div></div>' +
       '<div class="cd-cell cd-diff' + cls + '"><div class="cd-l">' + lbl + '</div><div class="cd-v">' + U.money(Math.abs(diff), { bare: true }) + '</div></div>' +
       '</div>' + strip;
   }
@@ -61,13 +61,13 @@
     if (!diff) strip = '<div class="dd-strip ok"><span>مطابق — مفيش فرق</span><span>0 ج.م</span></div>';
     else {
       var pos = diff > 0, txt;
-      if (o.card) txt = pos ? 'مصاريف على الكارت مش مسجّلة' : 'المسجّل أكتر من اللي على الكارت';
+      if (o.card) txt = pos ? 'المتاح في البنك أكتر من اللي البرنامج حاسبه' : 'المتاح في البنك أقل من اللي البرنامج حاسبه';
       else txt = pos ? 'زيادة في البنك مش مسجّلة' : 'ناقص عن اللي في البنك';
       strip = '<div class="dd-strip' + (pos ? ' pos' : '') + '"><span>' + txt + '</span><span>' + U.money(Math.abs(diff), { bare: true }) + ' ج.م</span></div>';
     }
     return '<div class="denom-diff">' +
-      '<div class="dd-cell"><div class="dd-l">' + (o.card ? 'المستخدم المسجّل' : 'المسجّل') + '</div><div class="dd-v">' + U.money(o.before, { bare: true }) + '</div></div>' +
-      '<div class="dd-cell"><div class="dd-l">' + (o.card ? 'المستخدم الفعلي' : 'الفعلي') + '</div><div class="dd-v">' + U.money(o.actual, { bare: true }) + '</div></div>' +
+      '<div class="dd-cell"><div class="dd-l">' + (o.card ? 'المتاح' : 'المسجّل') + '</div><div class="dd-v">' + U.money(o.before, { bare: true }) + '</div></div>' +
+      '<div class="dd-cell"><div class="dd-l">الفعلي</div><div class="dd-v">' + U.money(o.actual, { bare: true }) + '</div></div>' +
       '<div class="dd-cell dd-diff' + cls + '"><div class="dd-l">الفرق</div><div class="dd-v">' + dTxt + '</div></div>' +
       '</div>' + strip;
   }
@@ -81,16 +81,17 @@
     var isCard = !!card;
     var ent = isCard ? card : acc;
     var id = ent.id;
-    var before = Math.round((isCard ? M.cardUsed(id) : M.accountBalance(id)) * 100) / 100;
+    /* على الكارت الرقم اللي بيتكتب هو «الرصيد الحالي» = المتاح، فالمقارنة بتبقى مع المتاح */
+    var before = Math.round((isCard ? M.cardAvailable(id) : M.accountBalance(id)) * 100) / 100;
     var saved = ent.recon ? U.num(ent.recon.actual) : null;
     U.modal({
       title: 'مطابقة الرصيد — ' + ent.name,
       body: '<form id="recon-form" class="form-grid" novalidate>' +
-        '<div class="field span2"><label for="recon-actual">' + (isCard ? 'المبلغ المستخدم على الكارت دلوقتي (زي ما البنك بيقوله)' : 'الرصيد الفعلي في البنك') + '</label>' +
+        '<div class="field span2"><label for="recon-actual">' + (isCard ? 'الرصيد الحالي على الكارت (زي ما البنك بيقوله)' : 'الرصيد الفعلي في البنك') + '</label>' +
         '<input id="recon-actual" class="input input-lg" type="number" inputmode="decimal" step="any" min="0" placeholder="0"' +
         (saved != null ? ' value="' + saved + '"' : '') + '>' +
         '<div class="hint">' + (isCard
-          ? 'الرقم بيتحفظ مع الكارت على طول، ومش بيغيّر المستخدم ولا الحد — الفرق هو اللي بتسجّله حركة عادية.'
+          ? 'الرقم بيتحفظ مع الكارت على طول وبيتقارن بالمتاح اللي البرنامج حاسبه، ومش بيغيّر المستخدم ولا الحد — الفرق هو اللي بتسجّله حركة عادية.'
           : 'الرقم بيتحفظ مع الحساب على طول، ومش بيغيّر الرصيد — الفرق هو اللي بتسجّله حركة عادية.') + '</div></div>' +
         '<div class="span2" data-recon-out></div>' +
         (saved != null ? '<div class="span2"><button type="button" class="btn btn-sm btn-ghost" data-recon-clear>مسح المطابقة</button></div>' : '') +
@@ -127,7 +128,7 @@
         m.querySelector('#recon-form').onsubmit = function (e) {
           e.preventDefault();
           if (String(input.value == null ? '' : input.value) === '') {
-            U.toast('اكتب الرصيد الفعلي الأول', 'err');
+            U.toast('اكتب ' + (isCard ? 'الرصيد الحالي' : 'الرصيد الفعلي') + ' الأول', 'err');
             input.focus();
             return;
           }
@@ -445,9 +446,9 @@
           '<button class="btn btn-sm btn-primary grow" data-pay-card="' + c.id + '">' + U.icon('check', 15) + ' سداد</button>' +
           '<button class="btn btn-sm grow" data-add-inst="' + c.id + '">＋ قسط</button>' +
           '</div>') +
-          /* مطابقة الرصيد على الكريدت كارد — نفس فكرة الحسابات، والرقم اللي بيتقارن هو المستخدم */
+          /* مطابقة الرصيد على الكريدت كارد — الرقم اللي بيتكتب هو الرصيد الحالي (المتاح) وبيتقارن بالمتاح */
           (ro ? '' : '<button class="btn btn-sm btn-ghost" data-recon-card="' + c.id + '" style="align-self:flex-start">' + U.icon('card', 14) + ' مطابقة الرصيد</button>') +
-          reconDiffHtml(c, u, true) + '</div>';
+          reconDiffHtml(c, avail, true) + '</div>';
       });
 
       html += '</div></div></div>';

@@ -350,6 +350,46 @@ async function main() {
   try { cr2 = JSON.parse(cardRes); } catch (e) { cr2 = {}; }
   check('نافذة الكارت بتفتح مرة واحدة وبتتحفظ', cr2.modals === 1 && cr2.created === true && cr2.limit === 20000, cr2);
 
+  /* ---- 7د. مطابقة الرصيد على الكارت بتتقارن بالمتاح (الرصيد الحالي) مش بالمستخدم ---- */
+  const cardReconRes = await evalJs(`(function(){
+    function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+    return (async function(){
+      try{
+        M.resetToDemo(); App.render(); await wait(340);
+        var c = M.addCard({ name: 'كارت مطابقة', limit: 43000 });
+        if (!c) return JSON.stringify({ err: 'card not created' });
+        M.addTxn({ type:'expense', date: U.todayISO(), categoryId:'cat-other', note:'مشتريات كارت',
+          amount: 30300, qty:1, unitPrice:30300, payKind:'card', cardId: c.id });
+        var used = M.cardUsed(c.id), avail = M.cardAvailable(c.id);
+        location.hash='#/cards'; await wait(520);
+        var btn = document.querySelector('[data-recon-card="'+c.id+'"]');
+        if (!btn) return JSON.stringify({ err: 'no recon button', used: used, avail: avail });
+        btn.click(); await wait(480);
+        var input = document.querySelector('#recon-actual');
+        var label = (document.querySelector('label[for=recon-actual]')||{}).textContent || '';
+        input.value = '12700';
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        await wait(260);
+        var outTxt = ((document.querySelector('[data-recon-out]')||{}).textContent || '').replace(/\\s+/g,' ').trim();
+        document.querySelector('#recon-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+        await wait(520);
+        var saved = (M.card(c.id).recon || {}).actual;
+        var usedAfter = M.cardUsed(c.id), availAfter = M.cardAvailable(c.id);
+        var tileTxt = ((document.querySelector('[data-recon-diff]')||{}).textContent || '').replace(/\\s+/g,' ').trim();
+        return JSON.stringify({ used: used, avail: avail, label: label, out: outTxt,
+          saved: saved, usedAfter: usedAfter, availAfter: availAfter, tile: tileTxt });
+      }catch(e){ return 'ERR '+e.message; }
+    })();
+  })()`, true);
+  let crc = {};
+  try { crc = JSON.parse(cardReconRes); } catch (e) { crc = {}; }
+  check('حد 43,000: المستخدم 30,300 والمتاح 12,700', Math.abs((crc.used||0)-30300)<0.01 && Math.abs((crc.avail||0)-12700)<0.01, crc);
+  check('خانة المطابقة على الكارت اسمها «الرصيد الحالي على الكارت»', /الرصيد الحالي/.test(crc.label||''), crc.label);
+  check('المقارنة بالمتاح: المتاح / الفعلي / الفرق', /المتاح/.test(crc.out||'') && /الفعلي/.test(crc.out||'') && /الفرق/.test(crc.out||''), crc.out);
+  check('كتابة 12,700 بتطلع فرق صفر (مطابق)', /مطابق/.test(crc.out||''), crc.out);
+  check('المطابقة بتتحفظ على الكارت من غير ما تغيّر المستخدم', Math.abs((crc.saved||0)-12700)<0.01 && Math.abs((crc.usedAfter||0)-30300)<0.01, crc);
+  check('بلوك الكارت بعد المطابقة بيورّي المتاح 12,700 وفرق صفر', /المتاح/.test(crc.tile||'') && /الفرق/.test(crc.tile||'') && /12,700/.test(crc.tile||''), crc.tile);
+
   /* ---- 8أ. الطرف التالت وبنده مبيتورّثوش لحركة جديدة ---- */
   const carryRes = await evalJs(`(function(){
     function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
