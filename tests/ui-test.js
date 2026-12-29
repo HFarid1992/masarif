@@ -66,7 +66,10 @@ async function main() {
   await sleep(400);
 
   const results = [];
-  const check = (name, cond, extra) => results.push({ name, ok: !!cond, extra });
+  const check = (name, cond, extra) => {
+    results.push({ name, ok: !!cond, extra });
+    if (process.env.UI_VERBOSE) console.error((cond ? '✓ ' : '✗ ') + name);
+  };
 
   /* ---- 1. إضافة مصروف من الواجهة ---- */
   const addRes = await evalJs(`(function(){
@@ -347,7 +350,139 @@ async function main() {
   try { cr2 = JSON.parse(cardRes); } catch (e) { cr2 = {}; }
   check('نافذة الكارت بتفتح مرة واحدة وبتتحفظ', cr2.modals === 1 && cr2.created === true && cr2.limit === 20000, cr2);
 
+  /* ---- 8أ. الطرف التالت وبنده مبيتورّثوش لحركة جديدة ---- */
+  const carryRes = await evalJs(`(function(){
+    function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+    return (async function(){
+      try{
+        M.resetToDemo(); App.render(); await wait(320);
+        location.hash='#/add'; await wait(420);
+        var seg = document.querySelector('.seg[data-type=loan]'); if (seg) seg.click();
+        await wait(380);
+        var cash = M.cashAccount();
+        var partyName = M.partyNames()[0];
+        var party = document.querySelector('#f-3p-name');
+        party.value = partyName; party.dispatchEvent(new Event('change',{bubbles:true}));
+        await wait(220);
+        document.querySelector('[data-new-loan-item]').click();
+        await wait(140);
+        document.querySelector('#f-new-loan-item').value = 'بند تجربة';
+        var amt = document.querySelector('#f-amount'); amt.value='500'; amt.dispatchEvent(new Event('input',{bubbles:true}));
+        var pay = document.querySelector('#f-pay'); pay.value='acc:'+cash.id; pay.dispatchEvent(new Event('change',{bubbles:true}));
+        document.querySelector('#entry-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+        await wait(520);
+        var loan = M.db.transactions[0];
+        var rec = M.receivables().filter(function(r){ return r.name === partyName; })[0];
+        var row = rec ? (rec.byItem||[]).filter(function(i){ return i.name === 'بند تجربة'; })[0] : null;
+        location.hash='#/add'; await wait(420);
+        var cb = document.querySelector('#f-3p');
+        var itemSel = document.querySelector('#f-loan-item');
+        return JSON.stringify({
+          loanOk: !!loan && loan.type==='loan' && loan.amount===500 && loan.partyItem==='بند تجربة',
+          itemBefore: row ? row.remaining : null,
+          thirdChecked: cb ? cb.checked : null,
+          thirdWrapHidden: !!(document.querySelector('#third-wrap')||{}).hidden,
+          partyVal: (document.querySelector('#f-3p-name')||{}).value,
+          itemVal: itemSel ? itemSel.value : 'no-select',
+          draftThird: !!(M.state.draft && M.state.draft.third),
+          draftParty: (M.state.draft && M.state.draft.thirdName) || '',
+          draftItem: (M.state.draft && M.state.draft.partyItem) || ''
+        });
+      }catch(e){ return 'ERR '+e.message; }
+    })();
+  })()`, true);
+  let qr = {};
+  try { qr = JSON.parse(carryRes); } catch (e) { qr = {}; }
+  check('السلفة بالبند اتسجلت', qr.loanOk === true, qr);
+  check('بند الطرف قبل الحركة اللي بعدها = 500', Math.abs((qr.itemBefore || 0) - 500) < 0.01, qr.itemBefore);
+  check('«مستحق عند طرف تالت» مش متورّثة في الحركة اللي بعدها', qr.thirdChecked !== true && qr.draftThird === false, qr);
+  check('الطرف التالت ما اتورّثش', qr.partyVal === '' && qr.draftParty === '', qr);
+  check('بند الطرف ما اتورّثش', qr.itemVal === '' && qr.draftItem === '', qr);
+  await shot('d-add-after-third', 1440, 1000, false, 1, true);
+
+  /* ---- 8ب. مصروف بعد سلفة على طرف مبيتحسبش على الطرف ---- */
+  const noCarryRes = await evalJs(`(function(){
+    function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+    return (async function(){
+      try{
+        var partyName = M.partyNames()[0];
+        var recBefore = M.receivables().filter(function(r){ return r.name === partyName; })[0];
+        var rowBefore = recBefore ? (recBefore.byItem||[]).filter(function(i){ return i.name === 'بند تجربة'; })[0] : null;
+        var cash = M.cashAccount();
+        location.hash='#/add'; await wait(400);
+        var seg = document.querySelector('.seg[data-type=expense]'); if (seg) seg.click();
+        await wait(380);
+        var cat = document.querySelector('#f-cat'); if (cat) { cat.value = 'cat-food'; cat.dispatchEvent(new Event('change',{bubbles:true})); }
+        await wait(200);
+        var amt = document.querySelector('#f-amount'); amt.value='120'; amt.dispatchEvent(new Event('input',{bubbles:true}));
+        var pay = document.querySelector('#f-pay'); pay.value='acc:'+cash.id; pay.dispatchEvent(new Event('change',{bubbles:true}));
+        document.querySelector('#entry-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+        await wait(520);
+        var t = M.db.transactions[0];
+        var recAfter = M.receivables().filter(function(r){ return r.name === partyName; })[0];
+        var rowAfter = recAfter ? (recAfter.byItem||[]).filter(function(i){ return i.name === 'بند تجربة'; })[0] : null;
+        return JSON.stringify({
+          type: t && t.type, amount: t && t.amount,
+          third: t ? (t.thirdParty == null ? 'null' : JSON.stringify(t.thirdParty)) : 'none',
+          item: t ? String(t.partyItem == null ? 'null' : t.partyItem) : 'none',
+          itemBefore: rowBefore ? rowBefore.remaining : null,
+          itemAfter: rowAfter ? rowAfter.remaining : null
+        });
+      }catch(e){ return 'ERR '+e.message; }
+    })();
+  })()`, true);
+  let ncr = {};
+  try { ncr = JSON.parse(noCarryRes); } catch (e) { ncr = {}; }
+  check('المصروف العادي اتسجل بمبلغه', ncr.type === 'expense' && ncr.amount === 120, ncr);
+  check('المصروف العادي مش مربوط بأي طرف تالت', ncr.third === 'null' && ncr.item === 'null', ncr);
+  check('بند الطرف ما اتغيرش بعد المصروف العادي', Math.abs((ncr.itemAfter || 0) - (ncr.itemBefore || 0)) < 0.01, ncr);
+
+  /* ---- 8ج. شيل «مستحق عند طرف تالت» من حركة موجودة ---- */
+  const unlinkRes = await evalJs(`(function(){
+    function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+    return (async function(){
+      try{
+        M.resetToDemo(); App.render(); await wait(320);
+        var cash = M.cashAccount();
+        var partyName = M.partyNames()[0];
+        var t = M.addTxn({ type:'expense', date: U.todayISO(), categoryId:'cat-other', note:'مستحق هيتشال',
+          amount:120, qty:1, unitPrice:120, payKind:'account', accountId: cash.id,
+          thirdParty:{ name: partyName, owed:120, collected:0 }, partyItem:'بند يتشال' });
+        var before = M.receivables().filter(function(r){ return r.name === partyName; })[0];
+        var beforeRem = before ? before.remaining : 0;
+        location.hash='#/transactions'; await wait(420);
+        App.editTxn(t.id); await wait(900);
+        var editing = M.state.editingId === t.id;
+        var cb = document.querySelector('#f-3p');
+        var wasChecked = cb ? cb.checked : null;
+        if (cb) { cb.checked = false; cb.dispatchEvent(new Event('change',{bubbles:true})); }
+        await wait(260);
+        var wrapHidden = !!(document.querySelector('#third-wrap')||{}).hidden;
+        document.querySelector('#entry-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+        await wait(520);
+        var saved = M.txn(t.id);
+        var after = M.receivables().filter(function(r){ return r.name === partyName; })[0];
+        return JSON.stringify({
+          editing: editing, wasChecked: wasChecked, wrapHidden: wrapHidden,
+          third: saved ? (saved.thirdParty == null ? 'null' : JSON.stringify(saved.thirdParty)) : 'gone',
+          item: saved ? String(saved.partyItem == null ? 'null' : saved.partyItem) : 'gone',
+          amount: saved && saved.amount,
+          beforeRem: beforeRem,
+          afterRem: after ? after.remaining : 0
+        });
+      }catch(e){ return 'ERR '+e.message; }
+    })();
+  })()`, true);
+  let ulr = {};
+  try { ulr = JSON.parse(unlinkRes); } catch (e) { ulr = {}; }
+  check('فورم التعديل فتح الحركة الصح ومتعلّمة «مستحق»', ulr.editing === true && ulr.wasChecked === true && Math.abs((ulr.beforeRem || 0) - 120) < 0.01, ulr);
+  check('إقفال «مستحق» بيخفي خانات الطرف', ulr.wrapHidden === true, ulr.wrapHidden);
+  check('الحفظ بيمسح الطرف والبند فعلاً', ulr.third === 'null' && ulr.item === 'null', ulr);
+  check('المديونية نقصت بمقدار الحركة', Math.abs((ulr.beforeRem - 120) - (ulr.afterRem || 0)) < 0.01, [ulr.beforeRem, ulr.afterRem]);
+  check('المبلغ نفسه ما اتغيرش', ulr.amount === 120, ulr.amount);
+
   /* ---- 8. سكرين شوت على بيانات نضيفة ---- */
+  if (process.env.UI_SKIP_SHOTS !== '1') {
   await evalJs("try{localStorage.removeItem('masarif.db.v1');}catch(e){}");
   await send('Page.reload');
   await sleep(1600);
@@ -380,6 +515,8 @@ async function main() {
   await sleep(600);
   await shot('m-modal-account', 390, 844, true, 2, false);
   await evalJs("document.querySelector('.modal-backdrop [data-close]').click()");
+
+  }
 
   const failed = results.filter((r) => !r.ok);
   console.log(JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results, errors }, null, 1));

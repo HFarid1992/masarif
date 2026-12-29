@@ -235,6 +235,22 @@ const editTarget = M.addTxn({ type: 'expense', date: U.todayISO(), categoryId: '
 M.updateTxn(editTarget.id, { amount: 75 });
 ok('تعديل مبلغ', M.txn(editTarget.id).amount === 75);
 
+console.log('\n— مسح الطرف التالت من حركة موجودة —');
+/* الفورم بيكتب thirdParty/partyItem = null لما تقفل «مستحق عند طرف تالت».
+   الباتش ده هو اللي لازم يشيل الحركة من المديونية فعلاً. */
+M.addParty('طرف يتشال');
+const unlink = M.addTxn({ type: 'expense', date: U.todayISO(), categoryId: 'cat-other', note: 'مستحق هيتشال',
+  amount: 300, accountId: cash.id, payKind: 'account',
+  thirdParty: { name: 'طرف يتشال', owed: 300, collected: 0 }, partyItem: 'بند يتشال' });
+const recvBefore = M.receivables().filter(r => r.name === 'طرف يتشال')[0];
+ok('الحركة محسوبة على الطرف قبل المسح', !!recvBefore && near(recvBefore.remaining, 300), recvBefore && recvBefore.remaining);
+ok('البند ظاهر على الطرف قبل المسح', !!recvBefore && recvBefore.byItem.some(i => i.name === 'بند يتشال'));
+M.updateTxn(unlink.id, { thirdParty: null, partyItem: null });
+ok('مسح الطرف بالباتش شاله من المديونية', !M.receivables().some(r => r.name === 'طرف يتشال'), M.receivables().map(r => r.name));
+ok('thirdParty و partyItem بقوا null على الحركة', M.txn(unlink.id).thirdParty === null && M.txn(unlink.id).partyItem === null);
+ok('المبلغ نفسه ما اتغيرش بعد المسح', near(M.txn(unlink.id).amount, 300), M.txn(unlink.id).amount);
+M.removeTxn(unlink.id);
+
 console.log('\n— الميزانية والتقارير —');
 M.setBudget('cat-food', 3000);
 ok('حفظ الميزانية', M.budgetFor('cat-food') === 3000);

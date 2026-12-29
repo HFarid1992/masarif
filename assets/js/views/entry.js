@@ -774,7 +774,11 @@
       t.historical = !!d.historical;
       if (M.state.editingId) {
         var old = M.txn(M.state.editingId);
-        if (t.type !== 'expense' && t.type !== 'loan') t.thirdParty = null;
+        /* updateTxn بيدمج الباتش: الحقل اللي مش موجود في الباتش بيفضل بقيمته القديمة.
+           عشان كده بنكتب null صريح لما الطرف التالت أو البند يتشالوا في الفورم،
+           وإلا الحركة تفضل محسوبة على الطرف وبنده بعد الحفظ. */
+        if (!t.thirdParty) t.thirdParty = null;
+        if (!t.partyItem) t.partyItem = null;
         /* نحافظ على المبالغ اللي اتحصّلت قبل كده */
         if (old && old.thirdParty && t.thirdParty) t.thirdParty.collected = U.num(old.thirdParty.collected);
         M.updateTxn(M.state.editingId, t);
@@ -816,29 +820,30 @@
   }
 
   /* بعد الحفظ: المبالغ والكمية والوصف بس هما اللي بيتفضّوا.
-     كل اختيار ليه معنى بيفضل زي ما هو — النوع والتاريخ والصنف (والبند) والحساب/الكارت/الطرف/المستحق. */
+     كل اختيار ليه معنى بيفضل زي ما هو — النوع والتاريخ والصنف والحساب/الكارت.
+     الطرف التالت و«مستحق» وبند الطرف مش بيتورّثوا: الحركة اللي بعدها مش شرط
+     تكون على نفس الطرف، ووراثتهم كانت بتخلي مصروف عادي يتحسب مديونية على الطرف. */
   function nextDraftAfterSave(d, t) {
     var next = blankDraft();
     if (d) {
       if (d.type) next.type = d.type;
       if (d.date) next.date = d.date;
-      next.third = !!d.third;
-      if (d.thirdName && d.thirdName !== '__new') next.thirdName = d.thirdName;
       if (d.pay) next.pay = d.pay;
       if (d.from) next.from = d.from;
       if (d.to) next.to = d.to;
       next.collectRef = ''; next.collectItem = '';   /* التحصيل بيبدأ فاضي كل مرة */
       next.fee = '';                                  /* العمولة بتتكتب كل مرة */
       if (d.catId && d.catId !== '__new') next.catId = d.catId;
-      if (d.partyItem) next.partyItem = d.partyItem;
     }
     if (t) {
       if (t.type) next.type = t.type;
       if (t.date) next.date = t.date;
       if (t.categoryId) next.catId = t.categoryId;          /* لو كان صنف جديد، بناخد الـ id اللي اتعمل */
-      if (t.thirdParty) { next.third = true; next.thirdName = t.thirdParty.name; }
-      if (t.partyItem) next.partyItem = t.partyItem;         /* بند الطرف لو اتعمل جديد */
     }
+    /* الطرف التالت و«المستحق» وبند الطرف بيبدأوا فاضيين في كل حركة جديدة */
+    next.third = false;
+    next.thirdName = '';
+    next.partyItem = '';
     /* أي اختيار بقى مش موجود بنشيله بدل ما نفضل معلّقين عليه */
     if (next.catId && !M.category(next.catId)) next.catId = '';
     if (next.from && !M.account(next.from)) next.from = '';
@@ -854,10 +859,6 @@
         });
       });
       if (!stillOwed) { next.collectRef = ''; next.collectItem = ''; }
-    }
-    if (next.partyItem) {
-      var names = M.partyItems(next.thirdName).map(function (x) { return x.name; });
-      if (names.indexOf(next.partyItem) === -1) next.partyItem = '';
     }
     return next;
   }
