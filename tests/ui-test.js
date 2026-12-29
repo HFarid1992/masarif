@@ -390,6 +390,41 @@ async function main() {
   check('المطابقة بتتحفظ على الكارت من غير ما تغيّر المستخدم', Math.abs((crc.saved||0)-12700)<0.01 && Math.abs((crc.usedAfter||0)-30300)<0.01, crc);
   check('بلوك الكارت بعد المطابقة بيورّي المتاح 12,700 وفرق صفر', /المتاح/.test(crc.tile||'') && /الفرق/.test(crc.tile||'') && /12,700/.test(crc.tile||''), crc.tile);
 
+  /* ---- 7هـ. «إجمالي الكاش» رقم رابع في شريط الأرصدة = الخزنة + البنك + المحافظ ---- */
+  const cashTotalRes = await evalJs(`(function(){
+    function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+    return (async function(){
+      try{
+        M.resetToDemo(); App.render(); await wait(340);
+        var t = M.totals();
+        var cash = M.cashAccount();
+        var cashBal = M.accountBalance(cash.id);
+        var expect = Math.round((cashBal + t.banks + t.wallets) * 100) / 100;
+        location.hash='#/accounts'; await wait(640);
+        var tiles = [].map.call(document.querySelectorAll('.kpis .kpi'), function(k){
+          return { label: ((k.querySelector('.kpi-lbl')||{}).textContent||'').trim(),
+                   val: ((k.querySelector('.kpi-val')||{}).textContent||'').trim() };
+        });
+        function fmt(n){ return String(n.toFixed(2)).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ','); }
+        var forms = [fmt(expect), fmt(expect).replace(/\\.00$/, '')];
+        return JSON.stringify({ expect: expect, forms: forms, cash: cashBal, banks: t.banks,
+          wallets: t.wallets, tiles: tiles });
+      }catch(e){ return 'ERR '+e.message; }
+    })();
+  })()`, true);
+  let ctr = {};
+  try { ctr = JSON.parse(cashTotalRes); } catch (e) { ctr = {}; }
+  const tlabels = (ctr.tiles || []).map(function (x) { return x.label; });
+  function shows(text, n) {
+    var clean = String(text || '').replace(/[^\d.,]/g, '');
+    var full = String(Number(n || 0).toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return clean.indexOf(full) > -1 || clean.indexOf(full.replace(/\.00$/, '')) > -1;
+  }
+  check('شريط الأرصدة فيه أربع أرقام بالترتيب الصح', tlabels.length === 4 && tlabels[0] === 'الخزنة (كاش)' && tlabels[1] === 'حسابات بنكية' && tlabels[2] === 'محافظ إلكترونية' && tlabels[3] === 'إجمالي الكاش', tlabels);
+  check('إجمالي الكاش = الخزنة + البنك + المحافظ', Math.abs((ctr.cash||0) + (ctr.banks||0) + (ctr.wallets||0) - (ctr.expect||0)) < 0.01, ctr);
+  check('الرقم الرابع بيعرض المجموع', !!(ctr.tiles && ctr.tiles[3]) && shows(ctr.tiles[3].val, ctr.expect), ctr.tiles && ctr.tiles[3]);
+  check('التلاتة الأولانيين زي ما هم (نفس القيم)', !!(ctr.tiles && ctr.tiles[2]) && shows(ctr.tiles[0].val, ctr.cash) && shows(ctr.tiles[1].val, ctr.banks) && shows(ctr.tiles[2].val, ctr.wallets), ctr.tiles);
+
   /* ---- 8أ. الطرف التالت وبنده مبيتورّثوش لحركة جديدة ---- */
   const carryRes = await evalJs(`(function(){
     function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }

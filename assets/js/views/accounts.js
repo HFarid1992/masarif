@@ -154,10 +154,14 @@
       var t = M.totals();
       var cash = M.cashAccount();
       var ro = !VH.can('edit_accounts');
+      var cashBal = cash ? M.accountBalance(cash.id) : 0;
+      /* إجمالي الكاش = الخزنة + الحسابات البنكية + المحافظ (التلاتة اللي تحت بيشرحوه) */
+      var cashAll = Math.round((cashBal + U.num(t.banks) + U.num(t.wallets)) * 100) / 100;
       var html = '<div class="grid kpis" style="margin-bottom:16px">' +
         VH.kpi({ label: 'الخزنة (كاش)', value: cash ? M.accountBalance(cash.id) : 0, icon: 'cash', cls: 'dark', hint: '<span>بيتخصم منها كل مصروف كاش</span>' }) +
         VH.kpi({ label: 'حسابات بنكية', value: t.banks, icon: 'bank', hint: '<span>' + M.db.accounts.filter(function (a) { return a.kind === 'bank'; }).length + ' حساب</span>' }) +
         VH.kpi({ label: 'محافظ إلكترونية', value: t.wallets, icon: 'phone', hint: '<span>' + M.db.accounts.filter(function (a) { return a.kind === 'wallet'; }).length + ' محفظة</span>' }) +
+        VH.kpi({ label: 'إجمالي الكاش', value: cashAll, icon: 'wallet', cls: 'dark', hint: '<span>الخزنة + البنك + المحافظ</span>' }) +
         '</div>';
 
       html += '<div class="card"><div class="card-head"><div><h3>أرصدتك</h3><div class="hint">الرصيد = رصيد افتتاحي + دخل + تحصيل + تحويل داخل − مصروف − تحويل خارج</div></div>' +
