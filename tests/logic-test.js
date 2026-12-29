@@ -242,6 +242,31 @@ const series = M.monthlySeries(6);
 ok('سلسلة 6 شهور', series.length === 6 && series[5].key === m, series.map(x => x.key));
 ok('فيها شهور فيها دخل', series.filter(x => x.income > 0).length >= 3);
 
+console.log('\n— مطابقة الرصيد (عرض بس، زي عدّاد الفئات) —');
+/* مطابقة رصيد حساب: بتتحفظ على الحساب، ومش بتلمس الرصيد ولا بتسجل حركة */
+const matchAcc = M.db.accounts.find(a => a.kind === 'bank');
+const mAccBefore = M.accountBalance(matchAcc.id);
+const mTxnsBefore = M.db.transactions.length;
+const mExpBefore = M.monthStats(m).expense;
+const okSave = M.setBalanceMatch('acc', matchAcc.id, mAccBefore - 325.5);
+ok('المطابقة بتتحفظ على الحساب', okSave && near(M.account(matchAcc.id).recon.actual, mAccBefore - 325.5), M.account(matchAcc.id).recon);
+ok('الرصيد ما اتغيّرش', near(M.accountBalance(matchAcc.id), mAccBefore), M.accountBalance(matchAcc.id));
+ok('مفيش أي حركة اتسجلت', M.db.transactions.length === mTxnsBefore, M.db.transactions.length - mTxnsBefore);
+ok('مفيش حركة من نوع تسوية', !M.db.transactions.some(t => t.type === 'adjust'));
+ok('المصروف ما اتغيّرش', near(M.monthStats(m).expense, mExpBefore));
+ok('الفرق بيتحسب من المخزّن', near(Math.round((M.account(matchAcc.id).recon.actual - M.accountBalance(matchAcc.id)) * 100) / 100, -325.5));
+
+/* مطابقة الكارت: الرقم اللي بيتقارن هو المستخدم، وبرضه من غير حركة */
+const mCard = M.db.cards[0];
+const mUsedBefore = M.cardUsed(mCard.id);
+const mCardTxns = M.db.transactions.length;
+M.setBalanceMatch('card', mCard.id, mUsedBefore + 700);
+ok('مطابقة الكارت بتتحفظ', near(M.card(mCard.id).recon.actual, mUsedBefore + 700), M.card(mCard.id).recon);
+ok('المستخدم على الكارت ما اتغيّرش', near(M.cardUsed(mCard.id), mUsedBefore), M.cardUsed(mCard.id));
+ok('مطابقة الكارت ما سجلتش حركة', M.db.transactions.length === mCardTxns);
+ok('مسح المطابقة بيرجّع الحالة', M.clearBalanceMatch('card', mCard.id) && !M.card(mCard.id).recon);
+ok('مسح مطابقة الحساب كمان', M.clearBalanceMatch('acc', matchAcc.id) && !M.account(matchAcc.id).recon);
+
 console.log('\n— التخزين —');
 const ad = new Store.LocalAdapter();
 ad.save(M.db).then(() => ad.load()).then((loaded) => {

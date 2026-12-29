@@ -1176,6 +1176,45 @@
       M.op({ op: 'account_update', id: accId, patch: { denoms: a.denoms }, kind: 'setup', action: 'عدّل حساب', summary: a.name });
       return true;
     },
+
+    /* ---------- مطابقة الرصيد ----------
+       نفس قاعدة عدّاد الفئات في الخزنة بالظبط: الرقم اللي بتكتبه بيتحفظ على
+       الحساب/الكارت، والفرق بيتحسب وقت العرض. مفيش حركة، ومفيش أي تغيير في
+       الرصيد أو المستخدم — والجارد تحت بيرفض أي كود (حالي أو جاي) يلمسهم. */
+    setBalanceMatch: function (kind, id, actual) {
+      var isCard = kind === 'card';
+      var ent = isCard ? M.card(id) : M.account(id);
+      if (!ent) return false;
+      if (!M.canWrite()) return false;
+      var txnsBefore = (M.db.transactions || []).length;
+      var balBefore = isCard ? M.cardUsed(id) : M.accountBalance(id);
+      var prev = ent.recon;
+      var v = Math.round(U.amount(actual) * 100) / 100;
+      ent.recon = { actual: v > 0 ? v : 0, at: U.todayISO() };
+      if ((M.db.transactions || []).length !== txnsBefore ||
+          (isCard ? M.cardUsed(id) : M.accountBalance(id)) !== balBefore) {
+        ent.recon = prev;
+        try { M.log('data', 'منع', 'مطابقة الرصيد حاولت تحرّك رصيد — اترفض'); } catch (e) {}
+        return false;
+      }
+      M.persist();
+      M.op(isCard
+        ? { op: 'card_update', id: id, patch: { recon: ent.recon }, kind: 'setup', action: 'عدّل كارت', summary: ent.name }
+        : { op: 'account_update', id: id, patch: { recon: ent.recon }, kind: 'setup', action: 'عدّل حساب', summary: ent.name });
+      return true;
+    },
+    clearBalanceMatch: function (kind, id) {
+      var isCard = kind === 'card';
+      var ent = isCard ? M.card(id) : M.account(id);
+      if (!ent || !ent.recon) return false;
+      if (!M.canWrite()) return false;
+      delete ent.recon;
+      M.persist();
+      M.op(isCard
+        ? { op: 'card_update', id: id, patch: { recon: null }, kind: 'setup', action: 'عدّل كارت', summary: ent.name }
+        : { op: 'account_update', id: id, patch: { recon: null }, kind: 'setup', action: 'عدّل حساب', summary: ent.name });
+      return true;
+    },
     updateAccount: function (id, patch) {
       if (!M.can('edit_accounts')) return M.denied('مش مسموح لك تعدّل الحسابات.');
       var a = M.account(id); if (!a) return;

@@ -27,6 +27,122 @@
       '</div>' + strip;
   }
 
+  /* ==================== مطابقة الرصيد — الحسابات والكروت ====================
+     نفس فكرة عدّاد الفئات في الخزنة بالظبط: بتكتب الرقم الفعلي، البرنامج بيحفظه
+     على الحساب/الكارت وبيعرضه جنب المسجّل ويحسب الفرق. مفيش حركة، ومفيش أي
+     تغيير في الرصيد — الفرق هو اللي بتتصرف فيه براحتك. */
+
+  /* بلوك الفرق على الكارت — عرض بس، زي بلوك الخزنة اللي بعدّاد الفئات */
+  function reconDiffHtml(ent, bal, isCard) {
+    var act = ent && ent.recon ? U.num(ent.recon.actual) : 0;
+    if (!(act > 0)) return '';
+    var diff = Math.round((act - bal) * 100) / 100;
+    var cls = diff < 0 ? ' neg' : (diff > 0 ? ' pos' : ' ok');
+    var lbl = diff < 0 ? 'الفرق ناقص' : (diff > 0 ? 'الفرق زايد' : 'الفرق');
+    var strip = diff < 0
+      ? '<div class="cash-diff-strip neg"><span>' + (isCard ? 'مسجّل أكتر من اللي على الكارت' : 'مش مسجّل في البرنامج') + '</span><span>' + U.money(Math.abs(diff)) + '</span></div>'
+      : diff > 0
+        ? '<div class="cash-diff-strip pos"><span>' + (isCard ? 'مش مسجّل على الكارت' : 'زيادة مش مسجّلة') + '</span><span>' + U.money(diff) + '</span></div>'
+        : '<div class="cash-diff-strip ok"><span>مطابق — مفيش فرق</span><span>' + U.money(0) + '</span></div>';
+    return '<div class="cash-diff" data-recon-diff>' +
+      '<div class="cd-cell"><div class="cd-l">الفعلي</div><div class="cd-v">' + U.money(act, { bare: true }) + '</div></div>' +
+      '<div class="cd-cell"><div class="cd-l">' + (isCard ? 'المستخدم' : 'المسجّل') + '</div><div class="cd-v">' + U.money(bal, { bare: true }) + '</div></div>' +
+      '<div class="cd-cell cd-diff' + cls + '"><div class="cd-l">' + lbl + '</div><div class="cd-v">' + U.money(Math.abs(diff), { bare: true }) + '</div></div>' +
+      '</div>' + strip;
+  }
+
+  /* الخلايا التلاتة جوه الشيت: المسجّل / الفعلي / الفرق */
+  function reconCells(o) {
+    var diff = o.diff;
+    var cls = diff < 0 ? ' neg' : (diff > 0 ? ' pos' : '');
+    var dTxt = !diff ? '0'
+      : (o.card ? (diff > 0 ? 'زيادة ' : 'نقص ') : (diff < 0 ? 'عجز ' : 'زيادة ')) + U.money(Math.abs(diff), { bare: true });
+    var strip;
+    if (!diff) strip = '<div class="dd-strip ok"><span>مطابق — مفيش فرق</span><span>0 ج.م</span></div>';
+    else {
+      var pos = diff > 0, txt;
+      if (o.card) txt = pos ? 'مصاريف على الكارت مش مسجّلة' : 'المسجّل أكتر من اللي على الكارت';
+      else txt = pos ? 'زيادة في البنك مش مسجّلة' : 'ناقص عن اللي في البنك';
+      strip = '<div class="dd-strip' + (pos ? ' pos' : '') + '"><span>' + txt + '</span><span>' + U.money(Math.abs(diff), { bare: true }) + ' ج.م</span></div>';
+    }
+    return '<div class="denom-diff">' +
+      '<div class="dd-cell"><div class="dd-l">' + (o.card ? 'المستخدم المسجّل' : 'المسجّل') + '</div><div class="dd-v">' + U.money(o.before, { bare: true }) + '</div></div>' +
+      '<div class="dd-cell"><div class="dd-l">' + (o.card ? 'المستخدم الفعلي' : 'الفعلي') + '</div><div class="dd-v">' + U.money(o.actual, { bare: true }) + '</div></div>' +
+      '<div class="dd-cell dd-diff' + cls + '"><div class="dd-l">الفرق</div><div class="dd-v">' + dTxt + '</div></div>' +
+      '</div>' + strip;
+  }
+
+  /* الشيت: sel = { account: acc } للحسابات، أو { card: c } للكروت.
+     بيحفظ الرقم الفعلي وبس — مفيش زرار تسوية ومفيش حركة. */
+  function reconModal(sel) {
+    sel = sel || {};
+    var acc = sel.account || null, card = sel.card || null;
+    if (!acc && !card) return;
+    var isCard = !!card;
+    var ent = isCard ? card : acc;
+    var id = ent.id;
+    var before = Math.round((isCard ? M.cardUsed(id) : M.accountBalance(id)) * 100) / 100;
+    var saved = ent.recon ? U.num(ent.recon.actual) : null;
+    U.modal({
+      title: 'مطابقة الرصيد — ' + ent.name,
+      body: '<form id="recon-form" class="form-grid" novalidate>' +
+        '<div class="field span2"><label for="recon-actual">' + (isCard ? 'المبلغ المستخدم على الكارت دلوقتي (زي ما البنك بيقوله)' : 'الرصيد الفعلي في البنك') + '</label>' +
+        '<input id="recon-actual" class="input input-lg" type="number" inputmode="decimal" step="any" min="0" placeholder="0"' +
+        (saved != null ? ' value="' + saved + '"' : '') + '>' +
+        '<div class="hint">' + (isCard
+          ? 'الرقم بيتحفظ مع الكارت على طول، ومش بيغيّر المستخدم ولا الحد — الفرق هو اللي بتسجّله حركة عادية.'
+          : 'الرقم بيتحفظ مع الحساب على طول، ومش بيغيّر الرصيد — الفرق هو اللي بتسجّله حركة عادية.') + '</div></div>' +
+        '<div class="span2" data-recon-out></div>' +
+        (saved != null ? '<div class="span2"><button type="button" class="btn btn-sm btn-ghost" data-recon-clear>مسح المطابقة</button></div>' : '') +
+        '</form>',
+      footer: '<button class="btn btn-ghost" data-close>إلغاء</button>' +
+        '<button class="btn btn-primary" type="submit" form="recon-form" data-recon-save>حفظ المطابقة</button>',
+      onMount: function (m, close) {
+        var input = m.querySelector('#recon-actual');
+        var out = m.querySelector('[data-recon-out]');
+        var state = { diff: 0, actual: 0 };
+
+        function paint() {
+          var raw = String(input.value == null ? '' : input.value);
+          if (raw === '') { out.innerHTML = ''; state.diff = 0; state.actual = 0; return; }
+          var v = U.amount(raw);
+          if (v < 0) v = 0;
+          var diff = Math.round((v - before) * 100) / 100;
+          state.diff = diff;
+          state.actual = v;
+          out.innerHTML = reconCells({ before: before, actual: v, diff: diff, card: isCard });
+        }
+        input.addEventListener('input', paint);
+        if (saved != null) paint();
+        setTimeout(function () { try { input.focus(); input.select(); } catch (e) {} }, 80);
+
+        var clearBtn = m.querySelector('[data-recon-clear]');
+        if (clearBtn) clearBtn.onclick = function () {
+          M.clearBalanceMatch(isCard ? 'card' : 'acc', id);
+          close();
+          U.toast('اتمسحت المطابقة', 'ok');
+          App.render();
+        };
+
+        m.querySelector('#recon-form').onsubmit = function (e) {
+          e.preventDefault();
+          if (String(input.value == null ? '' : input.value) === '') {
+            U.toast('اكتب الرصيد الفعلي الأول', 'err');
+            input.focus();
+            return;
+          }
+          var ok = M.setBalanceMatch(isCard ? 'card' : 'acc', id, state.actual);
+          if (!ok) { U.toast('مش مسموح لك تحفظ هنا.', 'err'); return; }
+          close();
+          U.toast(!state.diff ? 'الرصيد مطابق — مفيش فرق'
+            : 'اتحفظت المطابقة — الفرق ' + U.money(Math.abs(state.diff)) + ' ' + (state.diff < 0 ? 'ناقص' : 'زايد'), 'ok');
+          App.render();
+        };
+      },
+      onClose: function () { App.render(); }
+    });
+  }
+
   /* ============================ الحسابات ============================ */
   Views.accounts = {
     title: 'الأرصدة',
@@ -76,6 +192,11 @@
           (a.kind === 'cash' && !ro
             ? '<button class="btn btn-sm btn-ghost" data-counter-open="' + a.id + '" style="align-self:flex-start">' + U.icon('cash', 14) + ' عدّاد الفئات</button>'
             : '') +
+          /* مطابقة الرصيد — على كل حساب بنكي أو محفظة (الخزنة ليها عدّاد الفئات) */
+          (a.kind !== 'cash' && !ro
+            ? '<button class="btn btn-sm btn-ghost" data-recon-acc="' + a.id + '" style="align-self:flex-start">' + U.icon(KIND_ICON[a.kind] || 'bank', 14) + ' مطابقة الرصيد</button>'
+            : '') +
+          (a.kind !== 'cash' ? reconDiffHtml(a, bal, false) : '') +
           /* بلوك الفرق تحت الزرار — عرض بس */
           (a.kind === 'cash' ? cashDiffHtml(a, bal) : '') +
           (a.note ? '<div class="tile-sub" style="border-top:1px dashed var(--line-2);padding-top:8px">' + U.esc(a.note) + '</div>' : '') +
@@ -108,6 +229,12 @@
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); el.click(); }
       });
       U.on(root, 'click', '[data-edit-acc]', function (e, el) { accountModal(M.account(el.getAttribute('data-edit-acc'))); });
+      /* مطابقة الرصيد على كارت الحساب */
+      U.on(root, 'click', '[data-recon-acc]', function (e, el) {
+        e.preventDefault();
+        e.stopPropagation();
+        reconModal({ account: M.account(el.getAttribute('data-recon-acc')) });
+      });
       U.on(root, 'click', '[data-del-acc]', function (e, el) {
         var a = M.account(el.getAttribute('data-del-acc'));
         if (!a) return;
@@ -317,7 +444,10 @@
           (ro ? '' : '<div class="row" style="gap:8px;margin-top:2px">' +
           '<button class="btn btn-sm btn-primary grow" data-pay-card="' + c.id + '">' + U.icon('check', 15) + ' سداد</button>' +
           '<button class="btn btn-sm grow" data-add-inst="' + c.id + '">＋ قسط</button>' +
-          '</div>') + '</div>';
+          '</div>') +
+          /* مطابقة الرصيد على الكريدت كارد — نفس فكرة الحسابات، والرقم اللي بيتقارن هو المستخدم */
+          (ro ? '' : '<button class="btn btn-sm btn-ghost" data-recon-card="' + c.id + '" style="align-self:flex-start">' + U.icon('card', 14) + ' مطابقة الرصيد</button>') +
+          reconDiffHtml(c, u, true) + '</div>';
       });
 
       html += '</div></div></div>';
@@ -349,6 +479,12 @@
           });
       });
       U.on(root, 'click', '[data-pay-card]', function (e, el) { payCardModal(M.card(el.getAttribute('data-pay-card'))); });
+      /* مطابقة الرصيد على كارت الكريدت */
+      U.on(root, 'click', '[data-recon-card]', function (e, el) {
+        e.preventDefault();
+        e.stopPropagation();
+        reconModal({ card: M.card(el.getAttribute('data-recon-card')) });
+      });
       U.on(root, 'click', '[data-add-inst]', function (e, el) { installmentModal(M.card(el.getAttribute('data-add-inst'))); });
       U.on(root, 'click', '[data-del-inst]', function (e, el) {
         var parts = el.getAttribute('data-del-inst').split('|');
