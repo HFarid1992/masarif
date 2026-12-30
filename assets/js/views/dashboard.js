@@ -162,9 +162,9 @@
           '<span class="small muted">' + U.money(billedTotal, { bare: true }) + '</span></div>' +
           (dues.length ? dues.map(function (d) {
             var lbl = !d.hasBilled
-              ? (d.open > 0 ? 'الكشف الجاي ' + U.fmtDate(d.openClose) : 'مفيش مستحق')
-              : d.overdue > 0 ? 'متأخر ' + Math.abs(d.days) + ' يوم'
-              : d.days === 0 ? 'النهاردة' : 'باقي ' + d.days + ' يوم';
+              ? 'مفيش مستحق'
+              : (d.overdue > 0 ? 'متأخر ' + Math.abs(d.days) + ' يوم'
+                : d.days === 0 ? 'النهاردة' : 'باقي ' + d.days + ' يوم') + ' · ' + U.fmtDate(d.due);
             return '<div class="led-acc"><span class="nm"><span class="dot" style="background:' + (d.card.color || '#5b45a8') + '"></span><span>' + U.esc(d.card.name) + '</span></span>' +
               '<span class="amt">' + U.money(d.billed, { bare: true }) + ' <span class="small muted">· ' + lbl + '</span></span></div>';
           }).join('') : '<div class="small muted">مفيش كروت مسجلة.</div>') +

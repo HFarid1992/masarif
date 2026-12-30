@@ -224,8 +224,12 @@
 
     init: function (adapter, db) {
       M.adapter = adapter;
+      needsSave = false;
       M.db = normalize(db);
       M.state.month = U.thisMonth();
+      /* حقل اتكمّل في normalize (زي بداية المتابعة) لازم يتثبت على السيرفر،
+         وإلا هيتحسب من جديد كل مرة بيفتح فيها التطبيق */
+      if (needsSave) { needsSave = false; M.persist(); }
     },
 
     seed: seed,
@@ -825,13 +829,31 @@
         }
         if (left > 0.004) credit += left;   /* سداد زيادة عن كل الكشوف */
       });
-      var billed = 0, open = 0, overdue = 0, due = '', billedClose = '', openClose = '', openDue = '';
+      var billed = 0, open = 0, overdue = 0, legacy = 0, due = '', billedClose = '', openClose = '', openDue = '';
+      var track = String(c.trackFrom || '').slice(0, 10);
+      var cycleDays = M.cardCycleDays(c);
+      /* ميعاد سداد الرصيد القديم = أول يوم سداد بعد «بداية المتابعة» — ثابت مش بيتحرك كل يوم */
+      var legacyDue = track ? U.nextDayOfMonth(cycleDays.d, track) : '';
+      var billedDues = [];
       list.forEach(function (r) {
         r.remaining = Math.max(0, Math.round((r.charged - r.paid) * 100) / 100);
+        /* كل كشف اتقفل قبل «بداية المتابعة» بيتجمّع في رصيد واحد مستحق في ميعاد السداد الجاي،
+           من غير أي علامة تأخير — التاريخ ده هو اللي بيقول منين نبدأ نتابع بدورات الكشف */
+        if (track && r.close < track) {
+          legacy += r.remaining;
+          r.legacy = true;
+          r.due = legacyDue;
+          if (r.remaining > 0.004) {
+            billedDues.push(legacyDue);
+            /* لو ميعاد السداد المتجمّع عدّى فعلًا ولسه متدفعش، يبقى متأخر عادي */
+            if (legacyDue < today) overdue += r.remaining;
+          }
+          return;
+        }
         if (r.close <= today) {
           billed += r.remaining;
           if (r.remaining > 0.004) {
-            if (!due) { due = r.due; billedClose = r.close; }
+            billedDues.push(r.due);
             if (r.due < today) overdue += r.remaining;
           }
         } else {
@@ -839,16 +861,23 @@
           if (!openClose) { openClose = r.close; openDue = r.due; }
         }
       });
+      billed += legacy;
+      billedDues.sort();
+      if (billedDues.length) { due = billedDues[0]; billedClose = track || ''; }
       billed = Math.round(billed * 100) / 100;
       open = Math.round(open * 100) / 100;
       var next = M.cardCycleOf(c, today);
       var hasBilled = billed > 0.004 && !!due;
       var outDue = hasBilled ? due : (openDue || next.due);
+      legacy = Math.round(legacy * 100) / 100;
       return {
         card: c,
         billed: billed,
         hasBilled: hasBilled,
         due: outDue,
+        trackFrom: track,
+        legacy: legacy,
+        dueIsLegacy: legacy > 0.004 && due === legacyDue,
         billedClose: hasBilled ? billedClose : '',
         days: U.daysBetween(today, outDue),
         overdue: Math.round(overdue * 100) / 100,
@@ -1348,6 +1377,7 @@
       c.limit = U.num(c.limit);
       if (c.color != null) { c.color = cleanColor(c.color); if (!c.color) delete c.color; }
       c.installments = c.installments || [];
+      if (!c.trackFrom) c.trackFrom = U.todayISO();
       M.db.cards.push(c);
       M.persist();
       M.log('setup', 'أضاف كارت', c.name);
@@ -2286,6 +2316,8 @@
     return true;
   }
 
+  var needsSave = false;   /* normalize كمّلت حقل ناقص → لازم يتحفظ مرة واحدة */
+
   function normalize(db) {
     if (!db || typeof db !== 'object') return emptyDb();
     db.accounts = db.accounts || [];
@@ -2369,7 +2401,11 @@
     }
     db.settings = db.settings || { currency: 'EGP' };
     db.log = db.log || [];
-    db.cards.forEach(function (c) { c.installments = c.installments || []; });
+    db.cards.forEach(function (c) {
+      c.installments = c.installments || [];
+      /* بداية المتابعة: يوم ما الكارت بدأ يتابع دورة الكشف. لو مش متسجل، بيتثبت على النهاردة مرة واحدة */
+      if (!c.trackFrom) { c.trackFrom = U.todayISO(); needsSave = true; }
+    });
     db.transactions.forEach(function (t) {
       t.amount = U.num(t.amount);
       t.qty = U.num(t.qty) || 1;

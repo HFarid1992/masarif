@@ -424,7 +424,7 @@
         var dDue = st.days;
         var dueCls = !st.hasBilled ? '' : (dDue <= 3 ? 'now' : dDue <= 7 ? 'soon' : '');
         var dueLbl = st.overdue > 0 ? 'متأخر ' + Math.abs(dDue) + ' يوم'
-          : !st.hasBilled ? (st.open > 0 ? 'الكشف الجاي' : 'لسه مفيش كشف')
+          : !st.hasBilled ? 'مفيش مستحق'
           : dDue === 0 ? 'النهاردة' : 'باقي ' + dDue + ' يوم';
         var minPay = st.min;
         var insts = c.installments || [];
@@ -449,9 +449,10 @@
           '<div class="row-between small muted" style="margin-top:4px"><span>من حد ' + U.money(c.limit) + '</span></div></div>' +
 
           '<div class="divider"></div>' +
-          '<div class="kv"><span class="k">' + U.icon('clock', 13) + ' المستحق للسداد</span><span class="v num">' + (st.billed > 0 ? U.money(st.billed) : '<span class="muted">0</span>') + ' <span class="due-chip ' + dueCls + '">' + dueLbl + '</span></span></div>' +
-          '<div class="kv"><span class="k">' + U.icon('calendar', 13) + ' ميعاد السداد</span><span class="v">' + U.fmtDate(st.due) + (st.hasBilled && st.billedClose ? ' <span class="small muted">· كشف ' + U.fmtDate(st.billedClose) + '</span>' : '') + '</span></div>' +
-          '<div class="kv"><span class="k">' + U.icon('receipt', 13) + ' كشف الحساب الجاي</span><span class="v">' + U.fmtDate(st.openClose) + (st.open > 0 ? ' <span class="small muted">· ' + U.money(st.open) + ' لسه</span>' : '') + '</span></div>' +
+          '<div class="kv"><span class="k">' + U.icon('clock', 13) + ' المستحق للسداد</span><span class="v num">' + (st.billed > 0 ? U.money(st.billed) : '<span class="muted">0</span>') + '</span></div>' +
+          '<div class="kv"><span class="k">' + U.icon('calendar', 13) + ' مستحق يوم</span><span class="v">' + (st.hasBilled ? U.fmtDate(st.due) : '<span class="muted">—</span>') + ' <span class="due-chip ' + dueCls + '">' + dueLbl + '</span></span></div>' +
+          '<div class="kv"><span class="k">' + U.icon('receipt', 13) + ' كشف الحساب الجاي</span><span class="v">' + U.fmtDate(st.openClose) + ' <span class="small muted">· ' + (st.open > 0 ? U.money(st.open) + ' لسه' : 'فاضي') + '</span></span></div>' +
+          (st.legacy > 0.004 ? '<div class="small muted" style="margin:-2px 0 4px">منهم ' + U.money(st.legacy) + ' رصيد قديم قبل بداية المتابعة (' + U.fmtDate(st.trackFrom) + ') — متجمّع على ' + U.fmtDate(st.due) + ' من غير تأخير</div>' : '') +
           '<div class="kv"><span class="k">أقل مبلغ سداد (' + (c.minPercent || 5) + '%)</span><span class="v num">' + (minPay ? U.money(minPay) : '<span class="muted">—</span>') + '</span></div>' +
           (instMonthly > 0 ? '<div class="kv"><span class="k">الأقساط الشهرية</span><span class="v num">' + U.money(instMonthly) + (insts.length ? ' <span class="small muted">(' + insts.length + ')</span>' : '') + '</span></div>' : '') +
           (insts.length ? '<div class="mini-table">' + insts.map(function (i) {
@@ -526,6 +527,7 @@
         '<div class="field"><label>يوم كشف الحساب</label><input class="input" name="statementDay" type="number" min="1" max="28" value="' + U.num(c.statementDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>يوم السداد</label><input class="input" name="dueDay" type="number" min="1" max="28" value="' + U.num(c.dueDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>أقل نسبة سداد %</label><input class="input" name="minPercent" type="number" step="any" min="0" max="100" value="' + (c.minPercent || 5) + '"><div class="hint">البنوك غالباً 5%</div></div>' +
+        '<div class="field"><label>بداية المتابعة <span class="muted" style="font-weight:400">(اختياري)</span></label><input class="input" name="trackFrom" type="date" value="' + U.esc(String(c.trackFrom || U.todayISO()).slice(0, 10)) + '"><div class="hint">أي كشف اتقفل قبل التاريخ ده بيتجمّع في رصيد واحد مستحق في ميعاد السداد الجاي، من غير تأخير.</div></div>' +
         VH.colorField('card-colors', c.color || '', 'لون الكارت', 'اللون ده بيظهر في الكارت وفي الرئيسية.') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="card-form">حفظ</button>',
@@ -542,6 +544,7 @@
             statementDay: Math.min(28, Math.max(1, U.num(fd.get('statementDay')) || 1)),
             dueDay: Math.min(28, Math.max(1, U.num(fd.get('dueDay')) || 25)),
             minPercent: U.num(fd.get('minPercent')) || 5,
+            trackFrom: String(fd.get('trackFrom') || c.trackFrom || U.todayISO()).slice(0, 10),
             color: getCardColor() || c.color || M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length]
           };
           var clast4 = String(fd.get('last4') || '').replace(/\D/g, '').slice(-4);
@@ -578,7 +581,8 @@
         '<div class="field span2"><div style="background:var(--surface-2);padding:10px 14px;border-radius:12px">' +
           '<div class="row-between"><span class="small muted">المستحق على الكشف</span><b>' + U.money(billed) + '</b></div>' +
           '<div class="row-between" style="margin-top:4px"><span class="small muted">المستخدم على الكارت</span><b style="opacity:.75">' + U.money(used) + '</b></div>' +
-          '<div class="small muted" style="margin-top:6px">' + dueTxt + '</div></div></div>' +
+          '<div class="small muted" style="margin-top:6px">' + dueTxt + '</div>' +
+          (st && st.legacy > 0.004 ? '<div class="small muted" style="margin-top:4px">منهم ' + U.money(st.legacy) + ' رصيد قبل بداية المتابعة</div>' : '') + '</div></div>' +
         '<div class="field span2"><label>من حساب</label><select class="select" name="acc">' + VH.accountOptions(defaultAcc ? defaultAcc.id : '') + '</select></div>' +
         '<div class="field"><label>المبلغ</label><input class="input" name="amount" type="number" step="any" min="0" value="' + prefill + '"><div class="hint">' + (billed > 0 ? 'أقل سداد ' + U.money(min) : 'مفيش كشف مقفول — السداد هيتخصم من الكشف الجاي') + '</div></div>' +
         '<div class="field"><label>التاريخ</label><input class="input" name="date" type="date" value="' + U.todayISO() + '"></div>' +
