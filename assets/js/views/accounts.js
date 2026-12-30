@@ -450,18 +450,6 @@
             return '<div class="pay-total"><span class="pt-l">' + U.icon('wallet', 15) + ' المطلوب دفعه قبل ' + U.fmtDate(due.date) + '</span>' +
               '<b class="pt-v">' + U.money(due.amount) + '</b></div>';
           })() +
-          /* سطر صغير مضغوط: المكوّنات وتاريخ الاستحقاق */
-          (function () {
-            var due = M.cardDueBy(c.id, paySum.deadline);
-            if (due.amount <= 0.004) return '';
-            var parts = [];
-            if (due.billed > 0.004) parts.push(U.money(due.billed) + ' كشف اتقفل' + (st.hasBilled && st.due !== due.date ? ' مستحق ' + U.fmtDate(st.due) : ''));
-            if (due.open > 0.004) parts.push(U.money(due.open) + ' كشف ' + U.fmtDate(st.openClose));
-            var txt = parts.length ? 'منه ' + parts.join(' + ') + ' · مستحق ' + U.fmtDate(due.date) : '';
-            if (st.overdue > 0.004) txt += (txt ? ' · ' : '') + 'متأخر ' + U.money(st.overdue) + ' من ' + U.fmtDate(st.due);
-            if (st.legacy > 0.004) txt += (txt ? ' · ' : '') + U.money(st.legacy) + ' قديم قبل ' + U.fmtDate(st.trackFrom);
-            return txt ? '<div class="pay-sub">' + txt + '</div>' : '';
-          })() +
 
           '<div class="divider"></div>' +
           '<div class="kv"><span class="k">أقل مبلغ سداد (' + (c.minPercent || 5) + '%)</span><span class="v num">' + (minPay ? U.money(minPay) : '<span class="muted">—</span>') + '</span></div>' +
@@ -531,7 +519,19 @@
     var c = card || { name: '', bank: '', limit: '', statementDay: 1, dueDay: 25, minPercent: 5 };
     U.modal({
       title: isNew ? 'كريدت كارد جديد' : 'تعديل الكارت',
-      body: '<form id="card-form" class="form-grid" novalidate>' +
+      body: (isNew ? '' : (function () {
+        /* تفصيل الكارت: من إيه المطلوب دفعه — مكانه هنا مش في واجهة الكارت */
+        var due = M.cardDueBy(c.id);
+        if (!due || due.amount <= 0.004) return '';
+        var parts = [];
+        if (due.billed > 0.004) parts.push(U.money(due.billed) + ' كشف اتقفل' + (due.st.due !== due.date ? ' مستحق ' + U.fmtDate(due.st.due) : ''));
+        if (due.open > 0.004) parts.push(U.money(due.open) + ' كشف ' + U.fmtDate(due.st.openClose));
+        return '<div class="card-due-info">' +
+          '<div class="row-between"><span class="small muted">المطلوب دفعه قبل ' + U.fmtDate(due.date) + '</span><b>' + U.money(due.amount) + '</b></div>' +
+          (parts.length ? '<div class="small muted" style="margin-top:6px">منه ' + parts.join(' + ') + (due.st.overdue > 0.004 ? ' · متأخر ' + U.money(due.st.overdue) + ' من ' + U.fmtDate(due.st.due) : '') + '</div>' : '') +
+          '</div>';
+      })()) +
+        '<form id="card-form" class="form-grid" novalidate>' +
         '<div class="field span2"><label>البنك / الجهة</label><input class="input" name="bank" value="' + U.esc(c.bank || c.name || '') + '" placeholder="مثال: فيزا الأهلي"></div>' +
         '<div class="field"><label>آخر ٤ أرقام <span class="muted" style="font-weight:400">(اختياري)</span></label><input class="input" name="last4" inputmode="numeric" maxlength="4" value="' + U.esc(c.last4 || '') + '" placeholder="1234" dir="ltr"></div>' +
         '<div class="field"><label>الحد الائتماني</label><input class="input" name="limit" type="number" step="any" value="' + U.num(c.limit) + '" placeholder="60000"></div>' +
