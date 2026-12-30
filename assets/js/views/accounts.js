@@ -400,7 +400,7 @@
         .filter(function (st) { return st && st.hasBilled; })
         .sort(function (a, b) { return a.days - b.days; })[0] || null;
 
-      var html = '<div class="grid kpis" style="margin-bottom:16px">' +
+      var html = VH.payHero(M.cardsPaySummary()) + '<div class="grid kpis" style="margin-bottom:16px">' +
         VH.kpi({ label: 'إجمالي الحدود', value: totalLimit, icon: 'card', hint: '<span>' + M.db.cards.length + ' كارت</span>' }) +
         VH.kpi({ label: 'المستخدم', value: used, icon: 'arrowUp', cls: 'neg', hint: '<span>' + Math.round(U.pct(used, totalLimit || 1)) + '% من الحدود</span>' }) +
         VH.kpi({ label: 'المتاح', value: Math.max(0, totalLimit - used), icon: 'arrowDown', hint: '<span>تقدر تصرف لحد كده</span>' }) +

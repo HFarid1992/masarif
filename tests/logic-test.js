@@ -466,6 +466,29 @@ console.log('\n— بداية المتابعة (الرصيد القديم) —')
   P = M.cardStatement('c1', '2026-12-30');
   ok('مفيش مستحق: المطلوب = الكشف الجاي', near(P.payAmount, 700), P.payAmount);
   ok('بميعاد الكشف الجاي', P.payDate === '2027-01-25', P.payDate);
+
+  /* ملخص كل الكروت: رقم واحد + تاريخ آخر استحقاق */
+  const d6 = {
+    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 0, color: '#0e7c6b' }],
+    cards: [
+      { id: 'c1', name: 'فيزا', bank: 'ب', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], trackFrom: '2026-12-30' },
+      { id: 'c2', name: 'ماستر', bank: 'ب', limit: 100000, statementDay: 28, dueDay: 15, minPercent: 5, installments: [], trackFrom: '2026-12-30' }
+    ],
+    categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+  };
+  M.init(null, d6);
+  function chargeOn(cardId, date, amount) {
+    M.db.transactions.push({ id: U.uid('t'), type: 'expense', date: date, amount: amount, categoryId: 'cat-food', note: 'شراء', cardId: cardId, payKind: 'card', qty: 1, unitPrice: amount });
+  }
+  chargeOn('c1', '2026-11-10', 800);   /* متجمّع على 25 يناير */
+  chargeOn('c1', '2026-12-10', 400);   /* كشف 1 يناير → 25 يناير */
+  chargeOn('c2', '2026-11-10', 300);   /* متجمّع على 15 يناير */
+  const SUM = M.cardsPaySummary('2026-12-30');
+  ok('إجمالي المطلوب دفعه = مجموع الكروت', near(SUM.total, 1500), SUM.total);
+  ok('تاريخه = آخر استحقاق داخل فيه', SUM.deadline === '2027-01-25', SUM.deadline);
+  ok('وتحتيه تفصيل كل كارت', SUM.rows.length === 2 && near(SUM.rows[0].amount, 300) && near(SUM.rows[1].amount, 1200), SUM.rows.map(function (r) { return [r.card.name, r.amount, r.date]; }));
+  ok('الكروت مرتبة بالتاريخ', SUM.rows[0].date === '2027-01-15' && SUM.rows[1].date === '2027-01-25');
   const again = M.card('c1').trackFrom;
   M.init(null, JSON.parse(JSON.stringify(M.db)));
   ok('وبتفضل زي ما هي بعد إعادة التحميل', M.card('c1').trackFrom === again, M.card('c1').trackFrom);

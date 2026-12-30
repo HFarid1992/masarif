@@ -86,6 +86,25 @@
         '</div></div>';
     },
 
+    /* رقم واحد: إجمالي المطلوب دفعه قبل تاريخ معيّن + تفصيل كل كارت بجزءه */
+    payHero: function (pay, opts) {
+      opts = opts || {};
+      if (!pay || !pay.rows || !pay.rows.length) {
+        return '<div class="pay-hero is-empty">' +
+          '<div class="ph-head"><span class="ph-lbl">' + U.esc(opts.emptyText || 'مفيش مطلوب دفعه دلوقتي') + '</span>' +
+          '<b class="ph-val">' + U.money(0) + '</b></div></div>';
+      }
+      return '<div class="pay-hero">' +
+        '<div class="ph-head"><span class="ph-lbl">إجمالي المطلوب دفعه قبل <b>' + U.fmtDate(pay.deadline) + '</b></span>' +
+        '<b class="ph-val">' + U.money(pay.total) + '</b></div>' +
+        '<div class="ph-rows">' + pay.rows.map(function (r) {
+          return '<div class="ph-row"><span class="nm"><span class="dot" style="background:' + (r.card.color || '#5b45a8') + '"></span><span>' + U.esc(r.card.name) + '</span></span>' +
+            '<span class="amt">' + U.money(r.amount, { bare: true }) + ' <span class="small muted">· ' + U.fmtDate(r.date) + '</span></span></div>';
+        }).join('') + '</div>' +
+        '<div class="ph-foot small muted">' + U.esc(opts.foot || 'المستحق المتجمّع + أي كشف بيتقفل وميعاد سداده قبل التاريخ ده') + '</div>' +
+        '</div>';
+    },
+
     kpi: function (o) {
       return '<div class="kpi ' + (o.cls || '') + '">' +
         '<div class="kpi-top"><span class="kpi-lbl">' + U.esc(o.label) + '</span>' +

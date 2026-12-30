@@ -150,24 +150,10 @@
       }
 
       if (pCards) {
-        /* المستحق على كل كارت = الكشوف اللي اتقفلت ولسه متدفعتش، وميعاد سدادها */
-        var sts = M.cardsOrdered().map(function (c) { return M.cardStatement(c.id); }).filter(Boolean);
-        var billedTotal = U.sum(sts, function (st) { return st.billed; });
-        var dues = sts.slice().sort(function (a, b) {
-          if (a.hasBilled !== b.hasBilled) return a.hasBilled ? -1 : 1;
-          return a.days - b.days;
-        }).slice(0, 3);
+        /* رقم واحد: إجمالي المطلوب دفعه قبل تاريخ + تفصيل كل كارت */
         side += '<div class="led-block">' +
-          '<div class="led-block-head"><span class="led-block-title">استحقاقات الكروت</span>' +
-          '<span class="small muted">' + U.money(billedTotal, { bare: true }) + '</span></div>' +
-          (dues.length ? dues.map(function (d) {
-            var lbl = !d.hasBilled
-              ? 'مفيش مستحق'
-              : (d.overdue > 0 ? 'متأخر ' + Math.abs(d.days) + ' يوم'
-                : d.days === 0 ? 'النهاردة' : 'باقي ' + d.days + ' يوم') + ' · ' + U.fmtDate(d.due);
-            return '<div class="led-acc"><span class="nm"><span class="dot" style="background:' + (d.card.color || '#5b45a8') + '"></span><span>' + U.esc(d.card.name) + '</span></span>' +
-              '<span class="amt">' + U.money(d.billed, { bare: true }) + ' <span class="small muted">· ' + lbl + '</span></span></div>';
-          }).join('') : '<div class="small muted">مفيش كروت مسجلة.</div>') +
+          '<div class="led-block-head"><span class="led-block-title">استحقاقات الكروت</span></div>' +
+          VH.payHero(M.cardsPaySummary(), { emptyText: 'مفيش مستحق على الكروت' }) +
           '</div>';
       }
 

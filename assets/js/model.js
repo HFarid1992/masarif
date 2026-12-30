@@ -799,6 +799,26 @@
       cy.card = c;
       return cy;
     },
+    /* ملخص «المطلوب دفعه» على كل الكروت: رقم واحد + تاريخ آخر استحقاق داخل فيه */
+    cardsPaySummary: function (asOfISO) {
+      var rows = [];
+      (M.db.cards || []).forEach(function (c) {
+        var st = M.cardStatement(c.id, asOfISO);
+        if (!st || st.payAmount <= 0.004) return;
+        rows.push({
+          card: c, amount: st.payAmount, date: st.payDate,
+          includesOpen: st.payIncludesOpen, billed: st.billed, open: st.open,
+          overdue: st.overdue, days: st.days
+        });
+      });
+      rows.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      var deadline = rows.length ? rows[rows.length - 1].date : '';
+      return {
+        total: Math.round(U.sum(rows, function (r) { return r.amount; }) * 100) / 100,
+        deadline: deadline,
+        rows: rows
+      };
+    },
     /* كشف الكارت: المستحق من الكشوف المقفولة وميعاده، واللي لسه في الكشف الجاي.
        السداد بيتخصم من أقدم كشف لسه متدفعش. */
     cardStatement: function (id, asOfISO) {
