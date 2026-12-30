@@ -422,11 +422,6 @@
         var p = U.pct(u, c.limit || 1);
         /* كل رقم هنا من دورة الكشف: المقفول المستحق وميعاده، واللي لسه في الكشف الجاي */
         var st = M.cardStatement(c.id);
-        var dDue = st.days;
-        var dueCls = !st.hasBilled ? '' : (dDue <= 3 ? 'now' : dDue <= 7 ? 'soon' : '');
-        var dueLbl = st.overdue > 0 ? 'متأخر ' + Math.abs(dDue) + ' يوم'
-          : !st.hasBilled ? 'مفيش مستحق'
-          : dDue === 0 ? 'النهاردة' : 'باقي ' + dDue + ' يوم';
         var minPay = st.min;
         var insts = c.installments || [];
         var instMonthly = M.cardInstallmentsMonthly(c.id);
@@ -442,27 +437,33 @@
           '<div><div class="tile-name">' + U.esc(c.name) + '</div><div class="tile-sub">' + U.esc(c.bank || '') + '</div></div></div>' +
           (ro ? '<div></div>' : '<div class="row" style="gap:2px"><button class="icon-btn" data-edit-card="' + c.id + '" title="تعديل">' + U.icon('edit', 16) + '</button>' +
           '<button class="icon-btn" data-del-card="' + c.id + '" title="حذف">' + U.icon('trash', 16) + '</button></div>') + '</div>' +
-          /* المطلوب دفعه على الكارت ده قبل تاريخ الاستحقاق — أول سطر بعد اسم الكارت */
-          (function () {
-            var due = M.cardDueBy(c.id, paySum.deadline);
-            if (due.amount <= 0.004) return '<div class="pay-total is-none"><span class="pt-l">' + U.icon('wallet', 15) + ' مفيش مطلوب دفعه قبل ' + U.fmtDate(paySum.deadline || due.date) + '</span></div>';
-            return '<div class="pay-total"><span class="pt-l">' + U.icon('wallet', 15) + ' المطلوب دفعه قبل ' + U.fmtDate(due.date) +
-              (due.open > 0.004 && due.billed > 0.004 ? ' <span class="pt-s">(المستحق + كشف الحساب الجاي)</span>' : due.open > 0.004 ? ' <span class="pt-s">(كشف الحساب الجاي)</span>' : '') +
-              '</span><b class="pt-v">' + U.money(due.amount) + '</b></div>';
-          })() +
-
           '<div><div class="row-between" style="align-items:flex-end"><div><div class="tile-sub">المستخدم</div>' +
           '<div class="tile-bal">' + U.money(u) + '</div></div>' +
           '<div style="text-align:left"><div class="tile-sub">المتاح</div><div style="font-weight:700;font-size:15px;color:var(--brand)">' + U.money(avail) + '</div></div></div>' +
           '<div class="progress ' + (p > 85 ? 'over' : p > 65 ? 'warn' : '') + '" style="margin-top:8px"><i style="width:' + p + '%"></i></div>' +
           '<div class="row-between small muted" style="margin-top:4px"><span>من حد ' + U.money(c.limit) + '</span></div></div>' +
 
+          /* البلوك الكبير: المطلوب دفعه على الكارت ده قبل تاريخ الاستحقاق */
+          (function () {
+            var due = M.cardDueBy(c.id, paySum.deadline);
+            if (due.amount <= 0.004) return '<div class="pay-total is-none"><span class="pt-l">' + U.icon('wallet', 15) + ' مفيش مطلوب دفعه قبل ' + U.fmtDate(paySum.deadline || due.date) + '</span></div>';
+            return '<div class="pay-total"><span class="pt-l">' + U.icon('wallet', 15) + ' المطلوب دفعه قبل ' + U.fmtDate(due.date) + '</span>' +
+              '<b class="pt-v">' + U.money(due.amount) + '</b></div>';
+          })() +
+          /* سطر صغير مضغوط: المكوّنات وتاريخ الاستحقاق */
+          (function () {
+            var due = M.cardDueBy(c.id, paySum.deadline);
+            if (due.amount <= 0.004) return '';
+            var parts = [];
+            if (due.billed > 0.004) parts.push(U.money(due.billed) + ' كشف اتقفل' + (st.hasBilled && st.due !== due.date ? ' مستحق ' + U.fmtDate(st.due) : ''));
+            if (due.open > 0.004) parts.push(U.money(due.open) + ' كشف ' + U.fmtDate(st.openClose));
+            var txt = parts.length ? 'منه ' + parts.join(' + ') + ' · مستحق ' + U.fmtDate(due.date) : '';
+            if (st.overdue > 0.004) txt += (txt ? ' · ' : '') + 'متأخر ' + U.money(st.overdue) + ' من ' + U.fmtDate(st.due);
+            if (st.legacy > 0.004) txt += (txt ? ' · ' : '') + U.money(st.legacy) + ' قديم قبل ' + U.fmtDate(st.trackFrom);
+            return txt ? '<div class="pay-sub">' + txt + '</div>' : '';
+          })() +
+
           '<div class="divider"></div>' +
-          '<div class="kv"><span class="k">' + U.icon('clock', 13) + ' المستحق للسداد</span><span class="v num">' + (st.billed > 0 ? U.money(st.billed) : '<span class="muted">0</span>') + '</span></div>' +
-          '<div class="kv"><span class="k">' + U.icon('calendar', 13) + ' مستحق يوم</span><span class="v">' + (st.hasBilled ? U.fmtDate(st.due) : '<span class="muted">—</span>') + ' <span class="due-chip ' + dueCls + '">' + dueLbl + '</span></span></div>' +
-          '<div class="kv"><span class="k">' + U.icon('receipt', 13) + ' كشف الحساب الجاي</span><span class="v">' + U.fmtDate(st.openClose) + ' <span class="small muted">· ' + (st.open > 0 ? U.money(st.open) + ' لسه' : 'فاضي') + '</span></span></div>' +
-          (st.legacy > 0.004 ? '<div class="small muted" style="margin:-2px 0 4px">منهم ' + U.money(st.legacy) + ' رصيد قديم قبل بداية المتابعة (' + U.fmtDate(st.trackFrom) + ') — متجمّع على ' + U.fmtDate(st.due) + ' من غير تأخير</div>' : '') +
-          '' +
           '<div class="kv"><span class="k">أقل مبلغ سداد (' + (c.minPercent || 5) + '%)</span><span class="v num">' + (minPay ? U.money(minPay) : '<span class="muted">—</span>') + '</span></div>' +
           (instMonthly > 0 ? '<div class="kv"><span class="k">الأقساط الشهرية</span><span class="v num">' + U.money(instMonthly) + (insts.length ? ' <span class="small muted">(' + insts.length + ')</span>' : '') + '</span></div>' : '') +
           (insts.length ? '<div class="mini-table">' + insts.map(function (i) {
