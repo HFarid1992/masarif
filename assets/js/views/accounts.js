@@ -526,9 +526,24 @@
         var parts = [];
         if (due.billed > 0.004) parts.push(U.money(due.billed) + ' كشف اتقفل' + (due.st.due !== due.date ? ' مستحق ' + U.fmtDate(due.st.due) : ''));
         if (due.open > 0.004) parts.push(U.money(due.open) + ' كشف ' + U.fmtDate(due.st.openClose));
+        var st = due.st;
+        /* كل كشف لوحده: الشهر، المبلغ، ميعاد السداد، واتدفع منه قد إيه والباقي كام */
+        var list = (st.statements || []).slice().sort(function (a, b) { return a.close < b.close ? 1 : a.close > b.close ? -1 : 0; });
+        var stmtHtml = list.length ? '<div class="stmt-list">' + list.map(function (r) {
+          var isOpen = r.close > st.today;
+          var late = !isOpen && r.due < st.today && r.remaining > 0.004;
+          var chip = isOpen ? 'لسه مفتوح' : late ? 'متأخر' : r.remaining > 0.004 ? 'مستحق' : 'متدفع';
+          var cls = isOpen ? '' : late ? 'now' : r.remaining > 0.004 ? 'soon' : '';
+          return '<div class="stmt-row">' +
+            '<div class="stmt-h"><b>كشف ' + U.fmtDate(r.close) + '</b><span class="due-chip ' + cls + '">' + chip + '</span></div>' +
+            '<div class="stmt-l">اتصرف ' + U.money(r.charged) + ' · اتدفع ' + U.money(r.paid) + ' · <b>الباقي ' + U.money(r.remaining) + '</b></div>' +
+            '<div class="stmt-d">ميعاد السداد ' + U.fmtDate(r.due) + '</div>' +
+            '</div>';
+        }).join('') + '</div>' : '<div class="small muted">مفيش كشوف على الكارت ده لسه.</div>';
         return '<div class="card-due-info">' +
           '<div class="row-between"><span class="small muted">المطلوب دفعه قبل ' + U.fmtDate(due.date) + '</span><b>' + U.money(due.amount) + '</b></div>' +
-          (parts.length ? '<div class="small muted" style="margin-top:6px">منه ' + parts.join(' + ') + (due.st.overdue > 0.004 ? ' · متأخر ' + U.money(due.st.overdue) + ' من ' + U.fmtDate(due.st.due) : '') + '</div>' : '') +
+          (parts.length ? '<div class="small muted" style="margin-top:6px">منه ' + parts.join(' + ') + (st.overdue > 0.004 ? ' · متأخر ' + U.money(st.overdue) + ' من ' + U.fmtDate(st.due) : '') + '</div>' : '') +
+          '<div class="stmt-title">الكشوف الشهرية</div>' + stmtHtml +
           '</div>';
       })()) +
         '<form id="card-form" class="form-grid" novalidate>' +
