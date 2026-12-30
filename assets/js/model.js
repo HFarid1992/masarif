@@ -799,23 +799,46 @@
       cy.card = c;
       return cy;
     },
+    /* المطلوب دفعه على كارت واحد قبل تاريخ معيّن:
+       المستحق المتجمّع + أي كشف بيتقفل وميعاد سداده في أو قبل التاريخ ده */
+    cardDueBy: function (id, deadlineISO, asOfISO) {
+      var st = M.cardStatement(id, asOfISO);
+      if (!st) return { amount: 0, billed: 0, open: 0, date: '' };
+      var dl = String(deadlineISO || st.payDate || st.due || '').slice(0, 10);
+      var openIn = 0;
+      (st.statements || []).forEach(function (r) {
+        if (r.legacy || r.remaining <= 0.004) return;
+        if (r.close > st.today && (!dl || r.due <= dl)) openIn += r.remaining;
+      });
+      openIn = Math.round(openIn * 100) / 100;
+      return {
+        amount: Math.round((st.billed + openIn) * 100) / 100,
+        billed: st.billed,
+        open: openIn,
+        date: dl || st.due,
+        st: st
+      };
+    },
     /* ملخص «المطلوب دفعه» على كل الكروت: رقم واحد + تاريخ آخر استحقاق داخل فيه */
     cardsPaySummary: function (asOfISO) {
+      var list = (M.db.cards || []).map(function (c) { return { card: c, st: M.cardStatement(c.id, asOfISO) }; });
+      var deadline = '';
+      list.forEach(function (x) {
+        if (x.st && x.st.payAmount > 0.004 && x.st.payDate > deadline) deadline = x.st.payDate;
+      });
       var rows = [];
-      (M.db.cards || []).forEach(function (c) {
-        var st = M.cardStatement(c.id, asOfISO);
-        if (!st || st.payAmount <= 0.004) return;
+      list.forEach(function (x) {
+        if (!x.st) return;
+        var due = M.cardDueBy(x.card.id, deadline, asOfISO);
+        if (due.amount <= 0.004) return;
         rows.push({
-          card: c, amount: st.payAmount, date: st.payDate,
-          includesOpen: st.payIncludesOpen, billed: st.billed, open: st.open,
-          overdue: st.overdue, days: st.days
+          card: x.card, amount: due.amount, date: due.date || deadline,
+          billed: due.billed, open: due.open, st: x.st
         });
       });
-      rows.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-      var deadline = rows.length ? rows[rows.length - 1].date : '';
       return {
         total: Math.round(U.sum(rows, function (r) { return r.amount; }) * 100) / 100,
-        deadline: deadline,
+        deadline: deadline || (rows.length ? rows[0].date : ''),
         rows: rows
       };
     },
@@ -908,6 +931,7 @@
         hasBilled: hasBilled,
         due: outDue,
         trackFrom: track,
+        today: today,
         legacy: legacy,
         dueIsLegacy: legacy > 0.004 && due === legacyDue,
         payAmount: payAmount,

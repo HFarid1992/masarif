@@ -487,11 +487,31 @@ console.log('\n— بداية المتابعة (الرصيد القديم) —')
   const SUM = M.cardsPaySummary('2026-12-30');
   ok('إجمالي المطلوب دفعه = مجموع الكروت', near(SUM.total, 1500), SUM.total);
   ok('تاريخه = آخر استحقاق داخل فيه', SUM.deadline === '2027-01-25', SUM.deadline);
-  ok('وتحتيه تفصيل كل كارت', SUM.rows.length === 2 && near(SUM.rows[0].amount, 300) && near(SUM.rows[1].amount, 1200), SUM.rows.map(function (r) { return [r.card.name, r.amount, r.date]; }));
-  ok('الكروت مرتبة بالتاريخ', SUM.rows[0].date === '2027-01-15' && SUM.rows[1].date === '2027-01-25');
+  ok('وتحتيه تفصيل كل كارت بنفس التاريخ', SUM.rows.length === 2 && near(SUM.rows[0].amount, 1200) && near(SUM.rows[1].amount, 300), SUM.rows.map(function (r) { return [r.card.name, r.amount, r.date]; }));
+  ok('كل صف بيحمل نفس تاريخ الاستحقاق', SUM.rows.every(function (r) { return r.date === '2027-01-25'; }), SUM.rows.map(function (r) { return r.date; }));
+  ok('مجموع صفوف الكروت = الرقم الواحد', near(U.sum(SUM.rows, function (r) { return r.amount; }), SUM.total), SUM.total);
+
   const again = M.card('c1').trackFrom;
   M.init(null, JSON.parse(JSON.stringify(M.db)));
   ok('وبتفضل زي ما هي بعد إعادة التحميل', M.card('c1').trackFrom === again, M.card('c1').trackFrom);
+
+  /* كارت كشفه الجاي بيتقفل بعد التاريخ: مبيتحسبش في «قبل 25 يناير» */
+  const d7 = {
+    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 0, color: '#0e7c6b' }],
+    cards: [{ id: 'c9', name: 'كارت متأخر الكشف', bank: 'ب', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], trackFrom: '2026-12-30' }],
+    categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+  };
+  M.init(null, d7);
+  M.db.transactions.push({ id: 'x9', type: 'expense', date: '2027-01-10', amount: 900, categoryId: 'cat-food', note: 'بعد الكشف', cardId: 'c9', payKind: 'card', qty: 1, unitPrice: 900 });
+  /* دالة الكارت الواحد بتحترم التاريخ اللي بتديها */
+  const D2 = M.cardDueBy('c9', '2027-01-25', '2026-12-30');
+  ok('كشف ميعاده بعد التاريخ مش داخل في حساب الكارت', D2.amount === 0 && D2.open === 0, D2);
+  const D3 = M.cardDueBy('c9', '2027-02-25', '2026-12-30');
+  ok('وبيدخل لما التاريخ يبقى بعده', D3.amount === 900, D3);
+  /* الملخص بياخد آخر استحقاق، فبيغطي كل الكروت */
+  const S2 = M.cardsPaySummary('2026-12-30');
+  ok('الملخص بياخد آخر استحقاق على الكروت', S2.deadline === '2027-02-25' && near(S2.total, 900), S2);
 })();
 
 console.log('\n— التخزين —');
