@@ -870,6 +870,18 @@
       var hasBilled = billed > 0.004 && !!due;
       var outDue = hasBilled ? due : (openDue || next.due);
       legacy = Math.round(legacy * 100) / 100;
+      /* «المطلوب دفعه»: رقم واحد يدفعه في يوم السداد.
+         بنجمع المستحق + الكشف الجاي بس لما الاتنين ليهم نفس ميعاد السداد،
+         وإلا بنعرض المستحق لوحده وميعاده. */
+      var openDueDate = openDue || next.due;
+      var payDate = hasBilled ? outDue : openDueDate;
+      /* بس الكشوف المفتوحة اللي بتتسدد في نفس اليوم ده — مش كل المفتوح */
+      var payOpen = 0;
+      list.forEach(function (r) {
+        if (!r.legacy && r.close > today && r.due === payDate) payOpen += r.remaining;
+      });
+      var payIncludesOpen = payOpen > 0.004;
+      var payAmount = Math.round((billed + payOpen) * 100) / 100;
       return {
         card: c,
         billed: billed,
@@ -878,6 +890,9 @@
         trackFrom: track,
         legacy: legacy,
         dueIsLegacy: legacy > 0.004 && due === legacyDue,
+        payAmount: payAmount,
+        payDate: payDate,
+        payIncludesOpen: payIncludesOpen,
         billedClose: hasBilled ? billedClose : '',
         days: U.daysBetween(today, outDue),
         overdue: Math.round(overdue * 100) / 100,

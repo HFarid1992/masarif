@@ -526,6 +526,13 @@ textarea.input{height:auto;padding:11px 13px;resize:vertical;min-height:70px}
 .kv .k{color:var(--ink-3)}
 .kv .v{font-weight:600}
 .due-chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--surface-2);color:var(--ink-2)}
+/* المطلوب دفعه: رقم واحد يدفعه في يوم السداد (المستحق + الكشف الجاي اللي ليه نفس الميعاد) */
+.pay-total{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  background:var(--brand-soft);color:var(--brand);border:1px solid var(--brand-soft-2);border-radius:12px;
+  padding:9px 12px;margin-top:2px;font-weight:700;font-size:13px}
+.pay-total .pt-l{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pay-total .pt-s{font-weight:400;font-size:11.5px;opacity:.75}
+.pay-total .pt-v{font-size:16px;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
 .due-chip.soon{background:var(--warn-soft);color:var(--warn-ink)}
 .due-chip.now{background:var(--danger-soft);color:var(--danger)}
 

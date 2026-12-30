@@ -434,6 +434,38 @@ console.log('\n— بداية المتابعة (الرصيد القديم) —')
   delete d2.cards[0].trackFrom;
   M.init(null, d2);
   ok('بداية المتابعة بتتثبت لوحدها على النهاردة', M.card('c1').trackFrom === U.todayISO(), M.card('c1').trackFrom);
+
+  /* «المطلوب دفعه»: رقم واحد لما المستحق والكشف الجاي ليهم نفس ميعاد السداد */
+  const d3 = freshDb();
+  d3.cards[0].trackFrom = '2026-12-30';
+  M.init(null, d3);
+  charge('2026-11-10', 5000);   /* قديم → متجمّع على 25 يناير */
+  charge('2026-12-05', 1200);   /* كشف 1 يناير → 25 يناير برضه */
+  charge('2027-01-10', 300);    /* كشف 1 فبراير → 25 فبراير */
+  let P = M.cardStatement('c1', '2026-12-30');
+  ok('المطلوب دفعه = المستحق + الكشف الجاي اللي بنفس الميعاد', near(P.payAmount, 6200), P.payAmount);
+  ok('وميعاد الدفع 25 يناير', P.payDate === '2027-01-25', P.payDate);
+  ok('وبيقول إنه شامل الكشف الجاي', P.payIncludesOpen === true);
+
+  /* ميعاد مختلف: المستحق عدّى والكشف الجاي ليه ميعاد تاني */
+  const d4 = freshDb();
+  d4.cards[0].trackFrom = '2026-11-01';
+  M.init(null, d4);
+  charge('2026-11-05', 1000);   /* كشف 1 ديسمبر → 25 ديسمبر */
+  charge('2026-12-20', 300);    /* كشف 1 يناير → 25 يناير */
+  P = M.cardStatement('c1', '2026-12-30');
+  ok('لما الميعادين مختلفين: المطلوب = المستحق بس', near(P.payAmount, 1000), P.payAmount);
+  ok('وبميعاد المستحق نفسه', P.payDate === '2026-12-25', P.payDate);
+  ok('ومش شامل الكشف الجاي', P.payIncludesOpen === false);
+
+  /* مفيش مستحق لسه: المطلوب = الكشف الجاي بميعاده */
+  const d5 = freshDb();
+  d5.cards[0].trackFrom = '2026-12-30';
+  M.init(null, d5);
+  charge('2026-12-10', 700);
+  P = M.cardStatement('c1', '2026-12-30');
+  ok('مفيش مستحق: المطلوب = الكشف الجاي', near(P.payAmount, 700), P.payAmount);
+  ok('بميعاد الكشف الجاي', P.payDate === '2027-01-25', P.payDate);
   const again = M.card('c1').trackFrom;
   M.init(null, JSON.parse(JSON.stringify(M.db)));
   ok('وبتفضل زي ما هي بعد إعادة التحميل', M.card('c1').trackFrom === again, M.card('c1').trackFrom);
