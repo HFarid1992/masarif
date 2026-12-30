@@ -233,8 +233,13 @@
           h += '<div class="field"><label>الكارت</label><div class="inline-note">مفيش كروت مسجلة — ضيف كارت من صفحة الكروت الأول.</div></div>';
         } else {
           h += '<div class="field"><label for="f-to">الكارت</label><select id="f-to" class="select">' + M.cardsOrdered().map(function (c) {
-            return '<option value="' + c.id + '"' + (d.to === c.id ? ' selected' : '') + '>' + U.esc(c.name) + ' — مستخدم ' + U.money(M.cardUsed(c.id)) + ' · أقل سداد ' + U.money(M.cardMinPayment(c.id)) + '</option>';
+            var cst = M.cardStatement(c.id);
+            var cLbl = cst && cst.hasBilled
+              ? 'مستحق ' + U.money(cst.billed) + ' · ميعاد ' + U.fmtDate(cst.due)
+              : 'مفيش مستحق مقفول';
+            return '<option value="' + c.id + '"' + (d.to === c.id ? ' selected' : '') + '>' + U.esc(c.name) + ' — ' + cLbl + '</option>';
           }).join('') + '</select></div>';
+          h += '<div class="field span2"><div class="inline-note" id="paycard-note">' + cardPayNoteHtml(d.to) + '</div></div>';
         }
         h += '<div class="field span2"><label for="f-note">البيان</label><input id="f-note" class="input" placeholder="اختياري" value="' + U.esc(d.note) + '"></div>';
         h += plainAmountField(d);
@@ -286,6 +291,18 @@
     return h;
   }
 
+  /* سداد الكارت: بيقول الكارت عليه كام مقفول ومستحق امتى — بيتحدث مع اختيار الكارت */
+  function cardPayNoteHtml(cardId) {
+    var st = M.cardStatement(cardId);
+    if (!st) return '';
+    if (st.hasBilled) {
+      return 'هيخصم من أقدم كشف مستحق: <b>' + U.money(st.billed) + '</b> — ميعاد السداد <b>' + U.fmtDate(st.due) + '</b>' +
+        (st.overdue > 0 ? ' (متأخر ' + Math.abs(st.days) + ' يوم)' : st.days === 0 ? ' (النهاردة)' : ' (باقي ' + st.days + ' يوم)');
+    }
+    if (st.open > 0) return 'مفيش كشف مقفول مستحق — السداد هيتخصم من الكشف الجاي اللي بيتقفل ' + U.fmtDate(st.openClose) + '.';
+    return 'مفيش مستحق على الكارت ده.';
+  }
+
   function summaryCard() {
     var t = M.totals(), cash = M.cashAccount();
     return '<div class="card">' + VH.cardHead('ملخص سريع', 'الأرصدة الحالية') +
@@ -318,9 +335,14 @@
       var d = draft();
       if (!d.pay) d.pay = (M.cashAccount() ? 'acc:' + M.cashAccount().id : '');
       if (!d.from && M.db.accounts.length) d.from = M.db.accounts[0].id;
-      if (!d.to) {
-        if (d.type === 'cardpay' && M.db.cards.length) d.to = M.db.cards[0].id;
-        else if (M.db.accounts.length > 1) d.to = M.db.accounts[1].id;
+      /* «إلى» لازم تطابق النوع: سداد كارت → كارت فعلي، تحويل → حساب فعلي.
+         من غير كده لو النوع اتغيّر والقيمة قديمة بتفضل من نوع تاني. */
+      if (d.type === 'cardpay') {
+        if (!M.card(d.to)) d.to = M.db.cards.length ? M.db.cards[0].id : '';
+      } else if (d.type === 'transfer') {
+        if (!M.account(d.to)) d.to = M.db.accounts.length > 1 ? M.db.accounts[1].id : (M.db.accounts[0] ? M.db.accounts[0].id : '');
+      } else if (!d.to) {
+        if (M.db.accounts.length > 1) d.to = M.db.accounts[1].id;
       }
       if (d.type === 'income' && d.catId && !M.category(d.catId)) { d.catId = ''; d.catMain = ''; d.catItem = ''; }
       syncCatDraft(d);
@@ -385,8 +407,15 @@
           /* الرصيد الحالي مكتوب في القايمة نفسها — هنا بنقول بس هيبقى كام بعد الحركة */
           note.innerHTML = (amt || feeV) ? 'هيبقى <b>' + U.money(bal - amt - feeV) + '</b> بعد الحركة' + (feeV ? ' (منها عمولة ' + U.money(feeV) + ')' : '') : '';
         } else {
-          var used = M.cardUsed(payId), avail = M.cardAvailable(payId);
-          note.innerHTML = amt ? 'هيبقى متاح <b>' + U.money(avail - amt) + '</b> بعد الحركة' : '';
+          var avail = M.cardAvailable(payId);
+          var card = M.card(payId);
+          var cyc = '';
+          if (card) {
+            var dEl = form.querySelector('#f-date');
+            var cy = M.cardCycleOf(card, (dEl && dEl.value) || d.date || U.todayISO());
+            cyc = ' · هيتقفل كشف <b>' + U.fmtDate(cy.close) + '</b> ويتسدد <b>' + U.fmtDate(cy.due) + '</b>';
+          }
+          note.innerHTML = (amt ? 'هيبقى متاح <b>' + U.money(avail - amt) + '</b> بعد الحركة' : '') + cyc;
         }
       }
 
@@ -562,6 +591,11 @@
           syncFee();
         }
         if (e.target.id === 'f-pay') syncFee();
+        if (e.target.id === 'f-date') payNote();
+        if (e.target.id === 'f-to') {
+          var pcn = form.querySelector('#paycard-note');
+          if (pcn) pcn.innerHTML = cardPayNoteHtml(e.target.value);
+        }
         if (e.target.id === 'f-collect') {
           d.collectRef = e.target.value;
           d.collectItem = '';
@@ -967,7 +1001,8 @@
           (canSel ? '<td class="sel-cell"><label class="sel-box" title="اختار الحركة"><input type="checkbox" data-sel="' + U.esc(t.id) + '"' + (sel[t.id] ? ' checked' : '') + '><span class="sel-tick"></span></label></td>' : '') +
           '<td class="col-date num" style="color:var(--ink-3);white-space:nowrap">' + mm + ' ' + dd + '</td>' +
           '<td class="col-desc"><span class="led-title">' + U.esc(title) + '</span> ' + VH.typeBadge(t) +
-            (t.thirdParty ? ' <span class="small muted">· ' + U.esc(t.thirdParty.name) + '</span>' : '') + '</td>' +
+            (t.thirdParty ? ' <span class="small muted">· ' + U.esc(t.thirdParty.name) + '</span>' : '') +
+            (function () { var cd = M.txnCardDue(t); return cd ? '<div class="small muted" style="margin-top:2px">سداد الكارت ' + U.fmtDate(cd.due) + '</div>' : ''; })() + '</td>' +
           '<td class="col-acc" style="color:var(--ink-3)">' + U.esc(M.txnSourceName(t)) + '</td>' +
           '<td class="col-cat" style="color:var(--ink-3)">' + U.esc(cat ? cat.name : '—') + '</td>' +
           '<td class="col-amt num" style="text-align:left">' + VH.signedAmount(t) + '</td>' +

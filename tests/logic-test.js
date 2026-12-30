@@ -283,6 +283,110 @@ ok('مطابقة الكارت ما سجلتش حركة', M.db.transactions.lengt
 ok('مسح المطابقة بيرجّع الحالة', M.clearBalanceMatch('card', mCard.id) && !M.card(mCard.id).recon);
 ok('مسح مطابقة الحساب كمان', M.clearBalanceMatch('acc', matchAcc.id) && !M.account(matchAcc.id).recon);
 
+console.log('\n— دورة الكشف والسداد —');
+(function () {
+  /* كارت كشف يوم 1 وسداد يوم 25 — زي إعداداته */
+  function freshDb(st, due) {
+    return {
+      accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 10000, color: '#0e7c6b' }],
+      cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: st, dueDay: due, minPercent: 5, installments: [], color: '#3c7dd9' }],
+      categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+      parties: [], budgets: [], transactions: [], log: [],
+      /* الترقية القديمة (كشف 25/سداد 10 → 1/25) خلصت — عشان نقدر نختبر 25/10 */
+      settings: { cardDaysMigrated: true }
+    };
+  }
+  function charge(date, amount) {
+    M.db.transactions.push({ id: U.uid('t'), type: 'expense', date: date, amount: amount, categoryId: 'cat-food', note: 'شراء', cardId: 'c1', payKind: 'card', qty: 1, unitPrice: amount });
+  }
+  function pay(date, amount) {
+    M.db.transactions.push({ id: U.uid('t'), type: 'cardpay', date: date, amount: amount, accountId: 'a1', toCardId: 'c1', note: 'سداد' });
+  }
+
+  M.init(null, freshDb(1, 25));
+  const card = M.card('c1');
+
+  /* الحالات الحدّية اللي طلبها */
+  const cases = [
+    ['2027-01-01', '2027-02-01', '2027-02-25'],
+    ['2027-01-05', '2027-02-01', '2027-02-25'],
+    ['2027-01-31', '2027-02-01', '2027-02-25'],
+    ['2027-02-01', '2027-03-01', '2027-03-25'],
+    ['2027-02-05', '2027-03-01', '2027-03-25'],
+    ['2027-12-31', '2028-01-01', '2028-01-25']
+  ];
+  cases.forEach(function (c) {
+    const cy = M.cardCycleOf(card, c[0]);
+    ok('عملية ' + c[0] + ' → كشف ' + c[1] + ' وسداد ' + c[2], cy.close === c[1] && cy.due === c[2], cy);
+  });
+
+  /* عملية 5 يناير: مش مستحقة 25 يناير */
+  charge('2027-01-05', 1000);
+  let st = M.cardStatement('c1', '2027-01-20');
+  ok('قبل إقفال الكشف: مفيش مستحق', st.billed === 0 && st.hasBilled === false, st.billed);
+  ok('قبل الإقفال: الكشف الجاي 1 فبراير', st.openClose === '2027-02-01', st.openClose);
+  ok('قبل الإقفال: اللي لسه 1000', near(st.open, 1000), st.open);
+
+  st = M.cardStatement('c1', '2027-02-20');
+  ok('بعد الإقفال: المستحق 1000', near(st.billed, 1000), st.billed);
+  ok('ميعاد السداد 25 فبراير', st.due === '2027-02-25', st.due);
+  ok('باقي 5 أيام', st.days === 5, st.days);
+  ok('مش متأخر', st.overdue === 0, st.overdue);
+  ok('أقل سداد 5% من الكشف المقفول', st.min === 50, st.min);
+
+  st = M.cardStatement('c1', '2027-02-26');
+  ok('بعد 25 فبراير: متأخر 1000', near(st.overdue, 1000), st.overdue);
+  ok('بعد 25 فبراير: متأخر يوم', st.days === -1, st.days);
+
+  /* عملية 5 فبراير بتروح لكشف 1 مارس وسداد 25 مارس */
+  charge('2027-02-05', 300);
+  st = M.cardStatement('c1', '2027-02-20');
+  ok('عملية فبراير مش في كشف فبراير', near(st.billed, 1000), st.billed);
+  ok('عملية فبراير في الكشف الجاي', near(st.open, 300), st.open);
+  ok('الكشف الجاي بيتقفل 1 مارس', st.openClose === '2027-03-01', st.openClose);
+  ok('الكشف الجاي بيتسدد 25 مارس', st.openDue === '2027-03-25', st.openDue);
+
+  /* السداد بيخصم من أقدم كشف لسه متدفعش */
+  pay('2027-02-10', 600);
+  st = M.cardStatement('c1', '2027-02-20');
+  ok('سداد 600 قلّل المستحق لـ 400', near(st.billed, 400), st.billed);
+  ok('أقل سداد بقى 20', st.min === 20, st.min);
+  ok('الكشف الجاي ما اتغيّرش', near(st.open, 300), st.open);
+
+  pay('2027-02-11', 900);
+  st = M.cardStatement('c1', '2027-02-20');
+  ok('سداد زيادة: الكشف المقفول اتقفل', near(st.billed, 0), st.billed);
+  ok('الباقي من السداد خصم من الكشف الجاي', near(st.open, 0), st.open);
+  ok('الكارت مستخدم = 1000+300-1500', near(M.cardUsed('c1'), 0), M.cardUsed('c1'));
+
+  /* كارت تاني: كشف 25 وسداد 10 */
+  M.init(null, freshDb(25, 10));
+  const c2 = M.card('c1');
+  const c2cases = [['2027-01-05', '2027-01-25', '2027-02-10'], ['2027-01-25', '2027-02-25', '2027-03-10'], ['2027-01-26', '2027-02-25', '2027-03-10']];
+  c2cases.forEach(function (c) {
+    const cy = M.cardCycleOf(c2, c[0]);
+    ok('كشف 25/سداد 10: ' + c[0] + ' → ' + c[1] + ' / ' + c[2], cy.close === c[1] && cy.due === c[2], cy);
+  });
+
+  /* ميعاد السداد بيظهر على الحركة نفسها */
+  M.init(null, freshDb(1, 25));
+  charge('2027-01-05', 1000);
+  const t = M.db.transactions[0];
+  const due = M.txnCardDue(t);
+  ok('الحركة عليها ميعاد سداد 25 فبراير', due && due.due === '2027-02-25', due);
+  M.db.transactions.push({ id: 'x1', type: 'expense', date: '2027-01-05', amount: 50, categoryId: 'cat-food', accountId: 'a1', payKind: 'account', qty: 1, unitPrice: 50 });
+  ok('حركة كاش ملهاش ميعاد سداد كارت', M.txnCardDue(M.db.transactions[1]) === null);
+  M.db.transactions[0].historical = true;
+  ok('السجل القديم ملهوش دورة', M.txnCardDue(M.db.transactions[0]) === null);
+
+  /* أقل سداد من الواجهة بيتحسب من الكشف المقفول النهاردة */
+  M.init(null, freshDb(1, 25));
+  charge(U.isoOf(new Date(Date.now() - 40 * 86400000)), 2000);
+  const stNow = M.cardStatement('c1');
+  ok('حركة قديمة = كشف مقفول النهاردة', near(stNow.billed, 2000), stNow.billed);
+  ok('أقل سداد الكارت = 5% من المقفول', M.cardMinPayment('c1') === 100, M.cardMinPayment('c1'));
+})();
+
 console.log('\n— التخزين —');
 const ad = new Store.LocalAdapter();
 ad.save(M.db).then(() => ad.load()).then((loaded) => {

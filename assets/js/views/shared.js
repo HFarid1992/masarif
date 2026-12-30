@@ -60,6 +60,9 @@
       if (cat) sub.push(cat.name);
       sub.push(M.txnSourceName(t));
       sub.push(U.fmtDate(t.date));
+      /* ميعاد سداد الحركة لو على كارت — من دورة الكشف بتاعة الكارت */
+      var cd = M.txnCardDue(t);
+      if (cd) sub.push('سداد الكارت ' + U.fmtDate(cd.due));
       if (t.thirdParty && !t.historical && (t.type === 'loan' || U.num(t.thirdParty.owed) > 0)) {
         sub.push('مستحق عند ' + t.thirdParty.name + ' (' + U.money(M.remainingOf(t)) + ')');
       }

@@ -757,12 +757,108 @@
     cardMinPayment: function (id) {
       var c = M.card(id);
       if (!c) return 0;
-      return Math.round(M.cardUsed(id) * (U.num(c.minPercent) || 5) / 100);
+      /* أقل سداد = نسبة من الكشف المقفول المستحق، مش من إجمالي المستخدم */
+      var st = M.cardStatement(id);
+      return Math.round((st ? st.billed : 0) * (U.num(c.minPercent) || 5) / 100);
     },
     cardInstallmentsMonthly: function (id) {
       var c = M.card(id);
       if (!c || !c.installments) return 0;
       return U.sum(c.installments, function (i) { return i.monthly; });
+    },
+
+    /* ---------- دورة الكشف والسداد ---------- */
+    /* إعداد الكارت: يوم الكشف ويوم السداد (1–28) — لكل كارت على حدة */
+    cardCycleDays: function (c) {
+      var s = Math.round(U.num(c && c.statementDay)) || 1;
+      var dd = Math.round(U.num(c && c.dueDay)) || 25;
+      return { s: Math.min(28, Math.max(1, s)), d: Math.min(28, Math.max(1, dd)) };
+    },
+    /* دورة العملية: الكشف اللي بتتقفل فيه (أول كشف بعد تاريخها) وميعاد سدادها */
+    cardCycleOf: function (card, dateISO) {
+      var days = M.cardCycleDays(card);
+      var base = U.parseISO(String(dateISO || U.todayISO()).slice(0, 10));
+      base.setHours(0, 0, 0, 0);
+      var close = new Date(base.getFullYear(), base.getMonth(), days.s);
+      if (close <= base) close = new Date(base.getFullYear(), base.getMonth() + 1, days.s);
+      var due = new Date(close.getFullYear(), close.getMonth(), days.d);
+      if (due <= close) due = new Date(close.getFullYear(), close.getMonth() + 1, days.d);
+      return { close: U.isoOf(close), due: U.isoOf(due) };
+    },
+    /* ميعاد سداد حركة على كارت — للعرض في السجل وتفاصيل الحركة */
+    txnCardDue: function (t) {
+      if (!t || t.historical || t.payKind !== 'card' || !t.cardId) return null;
+      if (t.type !== 'expense' && t.type !== 'loan') return null;
+      var c = M.card(t.cardId);
+      if (!c) return null;
+      var cy = M.cardCycleOf(c, t.date);
+      cy.card = c;
+      return cy;
+    },
+    /* كشف الكارت: المستحق من الكشوف المقفولة وميعاده، واللي لسه في الكشف الجاي.
+       السداد بيتخصم من أقدم كشف لسه متدفعش. */
+    cardStatement: function (id, asOfISO) {
+      var c = M.card(id);
+      if (!c) return null;
+      var today = String(asOfISO || U.todayISO()).slice(0, 10);
+      var rows = {}, order = [];
+      function rowOf(cy) {
+        if (!rows[cy.close]) { rows[cy.close] = { close: cy.close, due: cy.due, charged: 0, paid: 0 }; order.push(cy.close); }
+        return rows[cy.close];
+      }
+      M.db.transactions.forEach(function (t) {
+        if (t.historical || t.cardId !== id || t.payKind !== 'card') return;
+        if (t.type !== 'expense' && t.type !== 'loan') return;
+        rowOf(M.cardCycleOf(c, t.date)).charged += U.num(t.amount);
+      });
+      order.sort();
+      var list = order.map(function (k) { return rows[k]; });
+      var credit = 0;
+      M.db.transactions.forEach(function (t) {
+        if (t.historical || t.type !== 'cardpay' || t.toCardId !== id) return;
+        var left = U.num(t.amount);
+        for (var i = 0; i < list.length && left > 0.004; i++) {
+          var rem = list[i].charged - list[i].paid;
+          if (rem <= 0.004) continue;
+          var take = Math.min(rem, left);
+          list[i].paid += take; left -= take;
+        }
+        if (left > 0.004) credit += left;   /* سداد زيادة عن كل الكشوف */
+      });
+      var billed = 0, open = 0, overdue = 0, due = '', billedClose = '', openClose = '', openDue = '';
+      list.forEach(function (r) {
+        r.remaining = Math.max(0, Math.round((r.charged - r.paid) * 100) / 100);
+        if (r.close <= today) {
+          billed += r.remaining;
+          if (r.remaining > 0.004) {
+            if (!due) { due = r.due; billedClose = r.close; }
+            if (r.due < today) overdue += r.remaining;
+          }
+        } else {
+          open += r.remaining;
+          if (!openClose) { openClose = r.close; openDue = r.due; }
+        }
+      });
+      billed = Math.round(billed * 100) / 100;
+      open = Math.round(open * 100) / 100;
+      var next = M.cardCycleOf(c, today);
+      var hasBilled = billed > 0.004 && !!due;
+      var outDue = hasBilled ? due : (openDue || next.due);
+      return {
+        card: c,
+        billed: billed,
+        hasBilled: hasBilled,
+        due: outDue,
+        billedClose: hasBilled ? billedClose : '',
+        days: U.daysBetween(today, outDue),
+        overdue: Math.round(overdue * 100) / 100,
+        open: open,
+        openClose: openClose || next.close,
+        openDue: openDue || next.due,
+        credit: Math.round(credit * 100) / 100,
+        min: Math.round(billed * (U.num(c.minPercent) || 5) / 100),
+        statements: list
+      };
     },
 
     /* ---------- الحركات ---------- */

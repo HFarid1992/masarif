@@ -394,12 +394,19 @@
       var used = U.sum(M.db.cards, function (c) { return M.cardUsed(c.id); });
       var minSum = U.sum(M.db.cards, function (c) { return M.cardMinPayment(c.id); });
       var instSum = U.sum(M.db.cards, function (c) { return M.cardInstallmentsMonthly(c.id); });
+      /* المستحق من الكشوف المقفولة — ده اللي بيتسدد فعلًا في الميعاد */
+      var billedSum = U.sum(M.db.cards, function (c) { var st = M.cardStatement(c.id); return st ? st.billed : 0; });
+      var nearest = M.db.cards.map(function (c) { return M.cardStatement(c.id); })
+        .filter(function (st) { return st && st.hasBilled; })
+        .sort(function (a, b) { return a.days - b.days; })[0] || null;
 
       var html = '<div class="grid kpis" style="margin-bottom:16px">' +
         VH.kpi({ label: 'إجمالي الحدود', value: totalLimit, icon: 'card', hint: '<span>' + M.db.cards.length + ' كارت</span>' }) +
         VH.kpi({ label: 'المستخدم', value: used, icon: 'arrowUp', cls: 'neg', hint: '<span>' + Math.round(U.pct(used, totalLimit || 1)) + '% من الحدود</span>' }) +
         VH.kpi({ label: 'المتاح', value: Math.max(0, totalLimit - used), icon: 'arrowDown', hint: '<span>تقدر تصرف لحد كده</span>' }) +
-        VH.kpi({ label: 'أقل سداد مستحق', value: minSum, icon: 'clock', cls: 'gold', hint: '<span>+ أقساط ' + U.money(instSum) + ' شهرياً</span>' }) +
+        VH.kpi({ label: 'المستحق للسداد', value: billedSum, icon: 'clock', cls: 'gold', hint: '<span>' + (nearest
+          ? (nearest.overdue > 0 ? 'متأخر ' + Math.abs(nearest.days) + ' يوم · ' : '') + 'أقل سداد ' + U.money(minSum) + (nearest.overdue > 0 ? '' : ' · أقرب ميعاد ' + U.fmtDate(nearest.due)) + (instSum ? ' · أقساط ' + U.money(instSum) : '')
+          : 'مفيش كشف مقفول لسه' + (instSum ? ' · أقساط ' + U.money(instSum) : '')) + '</span>' }) +
         '</div>';
 
       html += '<div class="card"><div class="card-head"><div><h3>كريدت كارد بتاعتك</h3><div class="hint">الأرصدة بتتحدث من حركات الكارت والسداد</div></div>' +
@@ -412,10 +419,14 @@
       M.cardsOrdered().forEach(function (c) {
         var u = M.cardUsed(c.id), avail = M.cardAvailable(c.id);
         var p = U.pct(u, c.limit || 1);
-        var stDay = U.nextDayOfMonth(c.statementDay), dueDay = U.nextDayOfMonth(c.dueDay);
-        var dDue = U.daysBetween(U.todayISO(), dueDay);
-        var dueCls = dDue <= 3 ? 'now' : dDue <= 7 ? 'soon' : '';
-        var minPay = M.cardMinPayment(c.id);
+        /* كل رقم هنا من دورة الكشف: المقفول المستحق وميعاده، واللي لسه في الكشف الجاي */
+        var st = M.cardStatement(c.id);
+        var dDue = st.days;
+        var dueCls = !st.hasBilled ? '' : (dDue <= 3 ? 'now' : dDue <= 7 ? 'soon' : '');
+        var dueLbl = st.overdue > 0 ? 'متأخر ' + Math.abs(dDue) + ' يوم'
+          : !st.hasBilled ? (st.open > 0 ? 'الكشف الجاي' : 'لسه مفيش كشف')
+          : dDue === 0 ? 'النهاردة' : 'باقي ' + dDue + ' يوم';
+        var minPay = st.min;
         var insts = c.installments || [];
         var instMonthly = M.cardInstallmentsMonthly(c.id);
 
@@ -438,8 +449,9 @@
           '<div class="row-between small muted" style="margin-top:4px"><span>من حد ' + U.money(c.limit) + '</span></div></div>' +
 
           '<div class="divider"></div>' +
-          '<div class="kv"><span class="k">' + U.icon('calendar', 13) + ' كشف الحساب</span><span class="v">' + U.fmtDate(stDay) + '</span></div>' +
-          '<div class="kv"><span class="k">' + U.icon('clock', 13) + ' موعد السداد</span><span class="v">' + U.fmtDate(dueDay) + ' <span class="due-chip ' + dueCls + '">' + (dDue === 0 ? 'النهاردة' : 'باقي ' + dDue + ' يوم') + '</span></span></div>' +
+          '<div class="kv"><span class="k">' + U.icon('clock', 13) + ' المستحق للسداد</span><span class="v num">' + (st.billed > 0 ? U.money(st.billed) : '<span class="muted">0</span>') + ' <span class="due-chip ' + dueCls + '">' + dueLbl + '</span></span></div>' +
+          '<div class="kv"><span class="k">' + U.icon('calendar', 13) + ' ميعاد السداد</span><span class="v">' + U.fmtDate(st.due) + (st.hasBilled && st.billedClose ? ' <span class="small muted">· كشف ' + U.fmtDate(st.billedClose) + '</span>' : '') + '</span></div>' +
+          '<div class="kv"><span class="k">' + U.icon('receipt', 13) + ' كشف الحساب الجاي</span><span class="v">' + U.fmtDate(st.openClose) + (st.open > 0 ? ' <span class="small muted">· ' + U.money(st.open) + ' لسه</span>' : '') + '</span></div>' +
           '<div class="kv"><span class="k">أقل مبلغ سداد (' + (c.minPercent || 5) + '%)</span><span class="v num">' + (minPay ? U.money(minPay) : '<span class="muted">—</span>') + '</span></div>' +
           (instMonthly > 0 ? '<div class="kv"><span class="k">الأقساط الشهرية</span><span class="v num">' + U.money(instMonthly) + (insts.length ? ' <span class="small muted">(' + insts.length + ')</span>' : '') + '</span></div>' : '') +
           (insts.length ? '<div class="mini-table">' + insts.map(function (i) {
@@ -552,14 +564,23 @@
     if (!card) return;
     if (!VH.hasAccounts()) { U.toast('مفيش حسابات لسه — ضيف خزنة الكاش من صفحة الأرصدة الأول.', 'err'); return; }
     var used = M.cardUsed(card.id);
-    var min = M.cardMinPayment(card.id);
+    var st = M.cardStatement(card.id);
+    var billed = st ? st.billed : 0;
+    var min = st ? st.min : 0;
+    var prefill = billed > 0 ? billed : used;
+    var dueTxt = st && st.hasBilled
+      ? 'مستحق يوم ' + U.fmtDate(st.due) + ' — ' + (st.overdue > 0 ? 'متأخر ' + Math.abs(st.days) + ' يوم' : st.days === 0 ? 'النهاردة' : 'باقي ' + st.days + ' يوم')
+      : 'مفيش كشف مقفول مستحق لسه';
     var defaultAcc = M.db.accounts.filter(function (a) { return a.kind === 'bank'; })[0] || M.db.accounts[0];
     U.modal({
       title: 'سداد ' + card.name,
       body: '<form id="pay-form" class="form-grid">' +
-        '<div class="field span2"><div class="row-between" style="background:var(--surface-2);padding:10px 14px;border-radius:12px"><span class="small muted">المستخدم على الكارت</span><b>' + U.money(used) + '</b></div></div>' +
+        '<div class="field span2"><div style="background:var(--surface-2);padding:10px 14px;border-radius:12px">' +
+          '<div class="row-between"><span class="small muted">المستحق على الكشف</span><b>' + U.money(billed) + '</b></div>' +
+          '<div class="row-between" style="margin-top:4px"><span class="small muted">المستخدم على الكارت</span><b style="opacity:.75">' + U.money(used) + '</b></div>' +
+          '<div class="small muted" style="margin-top:6px">' + dueTxt + '</div></div></div>' +
         '<div class="field span2"><label>من حساب</label><select class="select" name="acc">' + VH.accountOptions(defaultAcc ? defaultAcc.id : '') + '</select></div>' +
-        '<div class="field"><label>المبلغ</label><input class="input" name="amount" type="number" step="any" min="0" value="' + min + '"><div class="hint">أقل سداد ' + U.money(min) + '</div></div>' +
+        '<div class="field"><label>المبلغ</label><input class="input" name="amount" type="number" step="any" min="0" value="' + prefill + '"><div class="hint">' + (billed > 0 ? 'أقل سداد ' + U.money(min) : 'مفيش كشف مقفول — السداد هيتخصم من الكشف الجاي') + '</div></div>' +
         '<div class="field"><label>التاريخ</label><input class="input" name="date" type="date" value="' + U.todayISO() + '"></div>' +
         '<div class="field span2"><label>ملاحظة</label><input class="input" name="note" placeholder="سداد كارت"></div>' +
         '</form>',
