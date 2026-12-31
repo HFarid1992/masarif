@@ -129,6 +129,20 @@
       }
       return Promise.resolve(new LocalAdapter());
     },
+    /* علامة إننا سألنا المستخدم عن اتجاه المزامنة على نفس الحالة (عدد حركات الجهاز:عدد حركات الحساب) */
+    syncAsked: function () { return lsGet('masarif.sync.asked') || ''; },
+    markSyncAsked: function (mark) { lsSet('masarif.sync.asked', String(mark || '')); },
+    /* نسخة بيانات الحساب قبل أي استبدال — بتتحفظ على الجهاز */
+    savePrevCloud: function (db) {
+      try { lsSet('masarif.sync.prevcloud', JSON.stringify({ at: new Date().toISOString(), db: db })); } catch (e) {}
+    },
+    prevCloud: function () {
+      var raw = lsGet('masarif.sync.prevcloud');
+      if (!raw) return null;
+      var o = parse(raw);
+      return (o && o.db && o.db.transactions) ? o : null;
+    },
+    clearPrevCloud: function () { lsDel('masarif.sync.prevcloud'); },
     /* آخر نسخة محفوظة على الجهاز — بنستخدمها عشان ننقل البيانات لحساب جديد */
     localSnapshot: function () {
       var raw = lsGet(DB_KEY);

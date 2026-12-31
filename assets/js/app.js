@@ -115,27 +115,54 @@
         App.route();
         var boot = document.getElementById('boot');
         if (boot) { boot.classList.add('hide'); setTimeout(function () { if (boot.parentNode) boot.remove(); }, 320); }
-        if (fresh && r.ad.kind === 'supabase') App.offerLocalImport();
+        if (r.ad.kind === 'supabase') App.offerSyncDirection(r.db, fresh);
       }).catch(function (e) {
         console.error(e);
         AuthUI.error('مش قادر أحمّل بياناتك', e.message || String(e), function () { location.reload(); });
       });
     },
 
-    /* أول دخول على حساب فاضي: لو فيه بيانات قديمة على الجهاز، اعرض نقلها */
-    offerLocalImport: function () {
+    /* أول تشغيل للمزامنة: نحدّد الاتجاه صريح — مفيش أي حاجة بتحصل لوحدها.
+       • السحابة فاضية  → نعرض رفع بيانات المتصفح.
+       • السحابة فيها بيانات + الجهاز فيه بيانات → نسأله: يرفع بتاع المتصفح (ويستبدل اللي في الحساب)
+         ولا يستخدم بتاع الحساب. وقبل أي استبدال بنحفظ نسخة من بيانات الحساب على الجهاز. */
+    offerSyncDirection: function (cloudDb, fresh) {
       if (!App.canEdit() || !Store.localSnapshot) return;
       var local = Store.localSnapshot();
-      if (!local || !local.transactions || !local.transactions.length) return;
+      var cloudN = (cloudDb && cloudDb.transactions) ? cloudDb.transactions.length : 0;
+      var localN = (local && local.transactions) ? local.transactions.length : 0;
+      if (!localN) return;                       /* مفيش حاجة على الجهاز */
+      var mark = localN + ':' + cloudN;
+      if (Store.syncAsked() === mark) return;    /* سألناه خلاص على نفس الحالة */
+
+      if (fresh || !cloudN) {
+        U.confirm({
+          title: 'بياناتك القديمة على الجهاز',
+          okText: 'ارفعها لحسابي', cancelText: 'ابدأ فاضي',
+          message: 'لقيت ' + localN + ' حركة محفوظة على الجهاز من قبل ما تسجّل دخول. تحب ترفعها لحسابك دلوقتي؟ (النسخة على الجهاز هتفضل زي ما هي)'
+        }).then(function (ok) {
+          Store.markSyncAsked(mark);
+          if (!ok) return;
+          M.importDb(local);
+          U.toast('تم رفع البيانات لحسابك', 'ok');
+          App.render();
+        });
+        return;
+      }
+
+      Store.markSyncAsked(mark);
       U.confirm({
-        title: 'بياناتك القديمة على الجهاز',
-        okText: 'انقلها لحسابي',
-        cancelText: 'ابدأ فاضي',
-        message: 'لقيت ' + local.transactions.length + ' حركة محفوظة على الجهاز من قبل ما تسجّل دخول. تحب تنقلها لحسابك دلوقتي؟ (النسخة على الجهاز هتفضل زي ما هي).'
-      }).then(function (ok) {
-        if (!ok) return;
+        title: 'فيه بيانات في الحساب وبيانات على الجهاز',
+        okText: 'ارفع بيانات المتصفح',
+        cancelText: 'استخدم بيانات الحساب',
+        message: 'الحساب فيه ' + cloudN + ' حركة، والجهاز فيه ' + localN + ' حركة.\n' +
+          'لو رفعت بتاع المتصفح: بيانات الحساب بتستبدل، وبنسخة منها بتتحفظ على الجهاز الأول (تقدر ترجّعها من الإعدادات).\n' +
+          'لو استخدمت بتاع الحساب: البيانات اللي على الجهاز مش بتتمسح من المتصفح، بس الشاشة هتعرض بيانات الحساب.'
+      }).then(function (up) {
+        if (!up) { U.toast('شغّال على بيانات الحساب', 'ok'); return; }
+        Store.savePrevCloud(cloudDb);
         M.importDb(local);
-        U.toast('تم نقل البيانات لحسابك', 'ok');
+        U.toast('اترفعت بيانات المتصفح — ونسخة الحساب القديمة محفوظة', 'ok');
         App.render();
       });
     },

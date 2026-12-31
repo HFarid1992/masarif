@@ -843,30 +843,32 @@
         '<div class="s-s">الإصدار ' + U.esc(App.version()) + ' · تاريخ الإصدار ' + U.esc((window.APP_VERSION || {}).released || '—') + '</div></div>' +
         '</div></div></div>';
 
-      /* ---------- التخزين والمزامنة ---------- */
-      if (remote) {
-        html += '\u0001about\u0001' + '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: متزامن') +
-          '<div class="card-pad">' +
-          '<div class="setting-row"><div><div class="s-t">متزامن مع Supabase</div>' +
-          '<div class="s-s">بياناتك على قاعدة بياناتك، وبتتزامن على كل الأجهزة اللي تدخل بنفس الحساب.</div></div>' +
-          '<span class="dot ok"></span></div>' +
-          '<div class="setting-row"><div><div class="s-t">معرّف البيانات (سري)</div><div class="s-s" dir="ltr" style="text-align:right;word-break:break-all">' + U.esc(cfg.rowId) + '</div></div>' +
-          '<span class="badge">محمي</span></div>' +
-          '<div class="row" style="margin-top:12px;gap:8px"><button class="btn btn-sm btn-ghost" data-disconnect>فصل الحساب والرجوع للجهاز</button></div>' +
-          '<div class="help" style="margin-top:10px">لو فصلت، التطبيق هيرجع يخزّن على الجهاز ده بس (بياناتك على السحابة مش بتتمسح).</div>' +
-          '</div></div>';
-      } else {
-        html += '\u0001about\u0001' + '<div class="card">' + VH.cardHead('التخزين والمزامنة', 'دلوقتي: على الجهاز') +
-          '<div class="card-pad">' +
-          '<div class="setting-row"><div><div class="s-t">محفوظ على الجهاز</div>' +
-          '<div class="s-s">البيانات محفوظة في المتصفح على الجهاز ده بس. عشان تشوفها من الموبايل كمان وتبقى عليها يوزر، وصّل Supabase.</div></div>' +
-          '<span class="dot warn"></span></div>' +
-          '<div class="field" style="margin-top:12px"><label>Supabase URL</label><input class="input" id="sb-url" dir="ltr" placeholder="https://xxxxx.supabase.co" value="' + U.esc(cfg.supabaseUrl) + '"></div>' +
-          '<div class="field" style="margin-top:10px"><label>Supabase anon key</label><input class="input" id="sb-key" dir="ltr" placeholder="eyJhbGciOi..." value="' + U.esc(cfg.supabaseAnonKey) + '"></div>' +
-          '<div class="row" style="margin-top:14px;gap:8px"><button class="btn btn-primary grow" data-connect>' + U.icon('check', 16) + ' حفظ واتصال</button></div>' +
-          '<div class="help" style="margin-top:12px">بعد الحفظ هتظهر شاشة تسجيل دخول. خطوات إنشاء الحساب المجاني في ملف README.</div>' +
-          '</div></div>';
-      }
+      /* ---------- التخزين والمزامنة: زرار واحد تشغيل/إيقاف ---------- */
+      html += '\u0001about\u0001' + '<div class="card">' + VH.cardHead('المزامنة مع Supabase', remote ? 'دلوقتي: شغالة' : 'دلوقتي: مقفولة') +
+        '<div class="card-pad">' +
+        '<div class="setting-row"><div><div class="s-t">المزامنة مع Supabase</div>' +
+        '<div class="s-s">' + (remote
+          ? 'بياناتك على السحابة وبتتنقل بين كل الأجهزة اللي تدخل بنفس الحساب.'
+          : 'بياناتك على الجهاز ده بس. شغّلها عشان تتنقل بين أجهزتك ومتضيعش لو مسحت بيانات المتصفح.') + '</div></div>' +
+        '<label class="switch"><input type="checkbox" id="sync-on"' + (remote ? ' checked' : '') + '><span class="track"></span></label></div>' +
+        '<div class="help" style="margin-top:10px">' + (remote
+          ? 'لو قفلتها، التطبيق هيرجع يخزّن على الجهاز ده بس — ونسخة كاملة من بياناتك بتتحفظ على الجهاز قبل القفل، فمفيش حاجة بتضيع. بياناتك على السحابة مش بتتمسح.'
+          : 'لو شغّلتها، البيانات الحالية بتتنقل لحسابك على Supabase وتفضل كمان على الجهاز. أول مرة هتسجّل دخول بإيميل وباسورد.') + '</div>' +
+        (remote
+          ? '<div class="setting-row" style="margin-top:6px"><div><div class="s-t">معرّف البيانات (سري)</div><div class="s-s" dir="ltr" style="text-align:right;word-break:break-all">' + U.esc(cfg.rowId) + '</div></div><span class="badge">محمي</span></div>'
+          : '') +
+        (function () {
+          var pc = Store.prevCloud ? Store.prevCloud() : null;
+          if (!pc) return '';
+          return '<div class="setting-row" style="margin-top:6px"><div><div class="s-t">نسخة الحساب قبل آخر تبديل</div>' +
+            '<div class="s-s">' + pc.db.transactions.length + ' حركة — محفوظة على الجهاز. لو التبديل الأخير مش هو اللي عايزه، ارجّعها.</div></div>' +
+            '<button class="btn btn-sm btn-ghost" data-restore-prevcloud>ارجّعها</button></div>';
+        })() +
+        '<details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">إعدادات متقدمة (مش محتاجها في العادي)</summary>' +
+        '<div class="field" style="margin-top:10px"><label>Supabase URL</label><input class="input" id="sb-url" dir="ltr" placeholder="https://xxxxx.supabase.co" value="' + U.esc(cfg.supabaseUrl) + '"></div>' +
+        '<div class="field" style="margin-top:10px"><label>Supabase anon key</label><input class="input" id="sb-key" dir="ltr" placeholder="eyJhbGciOi..." value="' + U.esc(cfg.supabaseAnonKey) + '"></div>' +
+        '<div class="row" style="margin-top:12px"><button class="btn btn-sm" data-connect>حفظ واتصال</button></div></details>' +
+        '</div></div>';
 
       /* ---------- المستخدمون ---------- */
       if (!remote) {
@@ -957,6 +959,53 @@
         if (!window.Theme) return;
         window.Theme.clear();
         U.toast('رجعنا لوضع الجهاز', 'ok');
+      };
+
+      var rp = root.querySelector('[data-restore-prevcloud]');
+      if (rp) rp.onclick = function () {
+        var pc = Store.prevCloud();
+        if (!pc) { U.toast('مفيش نسخة محفوظة', 'err'); return; }
+        U.confirm({
+          title: 'ترجّع نسخة الحساب؟', danger: true, okText: 'ارجّعها',
+          message: 'هترجع البيانات اللي كانت على الحساب قبل آخر تبديل (' + pc.db.transactions.length + ' حركة) وتستبدل اللي معروض دلوقتي.'
+        }).then(function (ok) {
+          if (!ok) return;
+          M.importDb(pc.db);
+          U.toast('اترجعت نسخة الحساب', 'ok');
+          App.render();
+        });
+      };
+
+      /* مفتاح «المزامنة مع Supabase» — تشغيل/إيقاف من غير ما تضيع أي بيانات */
+      var syncOn = root.querySelector('#sync-on');
+      if (syncOn) syncOn.onchange = function () {
+        var c0 = Store.config();
+        var urlEl = root.querySelector('#sb-url'), keyEl = root.querySelector('#sb-key');
+        var url = String((urlEl && urlEl.value) || c0.supabaseUrl || '').trim().replace(/\/+$/, '');
+        var key = String((keyEl && keyEl.value) || c0.supabaseAnonKey || '').trim();
+        if (syncOn.checked) {
+          if (!url || !key) { syncOn.checked = false; U.toast('محتاج رابط المشروع والمفتاح في «إعدادات متقدمة»', 'err'); return; }
+          Store.saveConfig({ mode: 'supabase', supabaseUrl: url, supabaseAnonKey: key });
+          U.toast('تمام — هيفتح شاشة تسجيل الدخول');
+          setTimeout(function () { location.reload(); }, 600);
+          return;
+        }
+        U.confirm({
+          title: 'تقفل المزامنة؟', okText: 'اقفل المزامنة', cancelText: 'سيبها شغالة',
+          message: 'التطبيق هيرجع يخزّن على الجهاز ده بس. نسخة كاملة من بياناتك بتتحفظ على الجهاز قبل القفل — مفيش حاجة بتضيع، وبياناتك على السحابة مش بتتمسح.'
+        }).then(function (ok) {
+          if (!ok) { syncOn.checked = true; return; }
+          new Store.LocalAdapter().save(M.db).then(function () {
+            return (window.Auth && Auth.signOut) ? Auth.signOut() : null;
+          }).then(function () {
+            Store.saveConfig({ mode: 'local' });
+            U.toast('اتقفلت — بياناتك على الجهاز', 'ok');
+            setTimeout(function () { location.reload(); }, 500);
+          }).catch(function (e) {
+            syncOn.checked = true;
+            U.toast('مش قادر أقفل: ' + ((e && e.message) || e), 'err');
+          });
+        });
       };
 
       var connect = root.querySelector('[data-connect]');
