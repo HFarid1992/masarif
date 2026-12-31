@@ -255,3 +255,24 @@ html.sb-collapsed .app{--sidebar:72px}
 .kpi.cash .kpi-lbl,.kpi.cash .kpi-val,.kpi.dark .kpi-lbl,.kpi.dark .kpi-val{color:var(--ink)!important;}
 .kpi.cash .kpi-hint,.kpi.dark .kpi-hint{color:var(--ink-2)!important;}
 .kpi.cash .kpi-ico,.kpi.dark .kpi-ico{background:var(--surface-2)!important;color:var(--ink-2)!important;}
+
+/* ---------- موبايل: كروت بعرض كامل، مفيش تراكب، ومفيش محتوى مستخبي ورا الزرار العائم ---------- */
+@media (max-width:860px){
+  .main{padding-bottom:150px}
+  .tile .row-between{gap:10px}
+  .tile .row-between>div{min-width:0}
+  .tile-bal{font-size:clamp(17px,4.8vw,21px)}
+  .pay-total .pt-v{font-size:clamp(19px,5.2vw,24px)}
+  .kpi .kpi-val{font-size:clamp(15px,4.4vw,19px)}
+  .tile{overflow-wrap:anywhere}
+}
+@media (max-width:860px){
+  .g-cards,.g-3{grid-template-columns:1fr!important}
+  .kpis{grid-template-columns:1fr 1fr}
+}
+@media (max-width:560px){
+  table.tb th,table.tb td{padding:8px 8px;font-size:12px}
+  .table-wrap{border-radius:0}
+  .card-head{padding:12px 14px}
+  .card-pad{padding:12px 14px}
+}
