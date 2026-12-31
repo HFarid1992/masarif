@@ -791,8 +791,29 @@
       return { s: Math.min(28, Math.max(1, s)), d: Math.min(28, Math.max(1, dd)) };
     },
     /* دورة العملية: الكشف اللي بتتقفل فيه (أول كشف بعد تاريخها) وميعاد سدادها */
+    /* إعدادات يوم الكشف/السداد الفعلية لتاريخ معيّن.
+       التغيير بيسري من الشهر اللي بيتغيّر فيه وكل اللي بعده، والشهور اللي قبله بتفضل بإعداداتها. */
+    cardDaysAt: function (card, dateISO) {
+      var cur = M.cardCycleDays(card);
+      var hist = (card && card.dayHistory) || [];
+      if (!hist.length) return cur;
+      var iso = String(dateISO || U.todayISO()).slice(0, 7);
+      var pick = null, first = null;
+      hist.forEach(function (h) {
+        var from = String(h.from || '').slice(0, 7);
+        if (!from) return;
+        if (!first || from < first.from) first = { from: from, s: h.statementDay, d: h.dueDay };
+        if (from <= iso && (!pick || from >= pick.from)) pick = { from: from, s: h.statementDay, d: h.dueDay };
+      });
+      var use = pick || first;
+      if (!use) return cur;
+      return {
+        s: Math.min(28, Math.max(1, Math.round(U.num(use.s)) || 1)),
+        d: Math.min(28, Math.max(1, Math.round(U.num(use.d)) || 25))
+      };
+    },
     cardCycleOf: function (card, dateISO) {
-      var days = M.cardCycleDays(card);
+      var days = M.cardDaysAt(card, dateISO);
       var base = U.parseISO(String(dateISO || U.todayISO()).slice(0, 10));
       base.setHours(0, 0, 0, 0);
       var close = new Date(base.getFullYear(), base.getMonth(), days.s);
@@ -1455,6 +1476,9 @@
       if (c.color != null) { c.color = cleanColor(c.color); if (!c.color) delete c.color; }
       c.installments = c.installments || [];
       if (!c.trackFrom) c.trackFrom = U.todayISO();
+      if (!c.dayHistory || !c.dayHistory.length) {
+        c.dayHistory = [{ from: U.todayISO().slice(0, 7), statementDay: Math.min(28, Math.max(1, Math.round(U.num(c.statementDay)) || 1)), dueDay: Math.min(28, Math.max(1, Math.round(U.num(c.dueDay)) || 25)) }];
+      }
       M.db.cards.push(c);
       M.persist();
       M.log('setup', 'أضاف كارت', c.name);
@@ -1469,8 +1493,16 @@
         if (!patch.name) return null;
         if (M.dupIn(M.db.cards, patch.name, id)) return null;
       }
+      var prevS = U.num(c.statementDay), prevD = U.num(c.dueDay);
       for (var k in patch) c[k] = patch[k];
       c.limit = U.num(c.limit);
+      /* تغيير يوم الكشف أو السداد بيسري من الشهر الحالي — والشهور اللي فاتت بتفضل زي ما كانت */
+      if (U.num(c.statementDay) !== prevS || U.num(c.dueDay) !== prevD) {
+        var mk = U.todayISO().slice(0, 7);
+        c.dayHistory = (c.dayHistory || []).filter(function (h) { return String(h.from || '').slice(0, 7) !== mk; });
+        c.dayHistory.push({ from: mk, statementDay: Math.min(28, Math.max(1, Math.round(U.num(c.statementDay)) || 1)), dueDay: Math.min(28, Math.max(1, Math.round(U.num(c.dueDay)) || 25)) });
+        c.dayHistory.sort(function (a, b) { return String(a.from) < String(b.from) ? -1 : 1; });
+      }
       if (c.color != null) { c.color = cleanColor(c.color); if (!c.color) delete c.color; }
       M.persist();
       M.log('setup', 'عدّل كارت', c.name);

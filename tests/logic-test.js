@@ -466,6 +466,78 @@ console.log('\n— تغيير يوم الكشف بعد ما فيه حركات: �
   });
 })();
 
+console.log('\n— تغيير يوم الكشف بيسري من شهر التغيير: الشهور اللي فاتت بتفضل بإعداداتها —');
+(function () {
+  function db(hist, track) {
+    return {
+      accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 0, color: '#0e7c6b' }],
+      cards: [{ id: 'c1', name: 'Bank Saib', bank: 'saib', limit: 500000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: track || '2026-01-01', dayHistory: hist }],
+      categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+      parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+    };
+  }
+  function chg(date, amount) {
+    M.db.transactions.push({ id: U.uid('t'), type: 'expense', date: date, amount: amount, categoryId: 'cat-food', note: 'شراء', cardId: 'c1', payKind: 'card', qty: 1, unitPrice: amount });
+  }
+  /* كارت كان كشفه 20/سداد 10، واتغيّر لـ1/25 من ديسمبر */
+  M.init(null, db([
+    { from: '2026-11', statementDay: 20, dueDay: 10 },
+    { from: '2026-12', statementDay: 1, dueDay: 25 }
+  ]));
+  const c = M.card('c1');
+  const nov = M.cardCycleOf(c, '2026-11-05');
+  ok('حركة نوفمبر: كشف 20 نوفمبر وسداد 10 ديسمبر (الإعداد القديم)', nov.close === '2026-11-20' && nov.due === '2026-12-10', nov);
+  const dec = M.cardCycleOf(c, '2026-12-05');
+  ok('حركة ديسمبر: كشف 1 يناير وسداد 25 يناير (الإعداد الجديد)', dec.close === '2027-01-01' && dec.due === '2027-01-25', dec);
+
+  /* يوم الحدود في كل فترة */
+  const bNov = M.cardCycleOf(c, '2026-11-20');
+  ok('يوم الكشف القديم (20 نوفمبر) بيروح للكشف اللي بعده 20 ديسمبر', bNov.close === '2026-12-20', bNov);
+  const bDec = M.cardCycleOf(c, '2026-12-01');
+  ok('يوم الكشف الجديد (1 ديسمبر) بيروح للكشف اللي بعده 1 يناير', bDec.close === '2027-01-01', bDec);
+
+  /* المستحق فعلًا: كشف نوفمبر اتقفل ومستحق 10 ديسمبر، وديسمبر لسه في كشف 1 يناير */
+  chg('2026-11-05', 79938.80);
+  chg('2026-12-05', 51954.82);
+  let st = M.cardStatement('c1', '2026-12-31');
+  ok('كشف نوفمبر فضل مقفول بمبلغه القديم', near(st.billed, 79938.80), st.billed);
+  ok('وديسمبر في كشف 1 يناير المفتوح', near(st.open, 51954.82) && st.openClose === '2027-01-01', [st.open, st.openClose]);
+  ok('والمستخدم = الاتنين', near(M.cardUsed('c1'), 131893.62), M.cardUsed('c1'));
+  ok('والكشوف بتعرض الإعدادين: نوفمبر 20 وديسمبر 1', st.statements.length === 2 && st.statements[0].close === '2026-11-20' && st.statements[1].close === '2027-01-01', st.statements.map(function (r) { return r.close; }));
+
+  /* تغيير تاني: من يناير يرجع 25/10 */
+  M.init(null, db([
+    { from: '2026-10', statementDay: 25, dueDay: 10 },
+    { from: '2026-11', statementDay: 20, dueDay: 10 },
+    { from: '2026-12', statementDay: 1, dueDay: 25 },
+    { from: '2027-01', statementDay: 25, dueDay: 10 }
+  ]));
+  const c2 = M.card('c1');
+  ok('أكتوبر 25/10: حركة 10 أكتوبر → كشف 25 أكتوبر وسداد 10 نوفمبر', (function (x) { return x.close === '2026-10-25' && x.due === '2026-11-10'; })(M.cardCycleOf(c2, '2026-10-10')), M.cardCycleOf(c2, '2026-10-10'));
+  ok('نوفمبر 20/10: حركة 10 نوفمبر → كشف 20 نوفمبر', M.cardCycleOf(c2, '2026-11-10').close === '2026-11-20', M.cardCycleOf(c2, '2026-11-10'));
+  ok('ديسمبر 1/25: حركة 10 ديسمبر → كشف 1 يناير', M.cardCycleOf(c2, '2026-12-10').close === '2027-01-01', M.cardCycleOf(c2, '2026-12-10'));
+  ok('يناير 25/10: حركة 10 يناير → كشف 25 يناير وسداد 10 فبراير', (function (x) { return x.close === '2027-01-25' && x.due === '2027-02-10'; })(M.cardCycleOf(c2, '2027-01-10')), M.cardCycleOf(c2, '2027-01-10'));
+
+  /* تغييرين في نفس الشهر: بتسجّل فترة واحدة بالقيم الأخيرة */
+  M.init(null, db([{ from: '2026-11', statementDay: 20, dueDay: 10 }]));
+  M.updateCard('c1', { statementDay: 5, dueDay: 20 });
+  M.updateCard('c1', { statementDay: 1, dueDay: 25 });
+  const h = M.card('c1').dayHistory;
+  const thisMonth = U.todayISO().slice(0, 7);
+  const same = h.filter(function (x) { return String(x.from).slice(0, 7) === thisMonth; });
+  ok('تغييرين في نفس الشهر = فترة واحدة بالقيم الأخيرة', same.length === 1 && same[0].statementDay === 1 && same[0].dueDay === 25, h);
+  ok('والفترة القديمة فضلت زي ما هي', h.some(function (x) { return String(x.from).slice(0, 7) === '2026-11' && x.statementDay === 20; }), h);
+
+  /* نرجّع قاعدة فيها حساب بنكي وكارت عشان البلوك اللي بعده */
+  M.init(null, {
+    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 5000, color: '#0e7c6b' },
+               { id: 'a2', name: 'بنك', kind: 'bank', opening: 20000, color: '#3c7dd9' }],
+    cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: '2026-12-01' }],
+    categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+  });
+})();
+
 console.log('\n— مطابقة الرصيد (عرض بس، زي عدّاد الفئات) —');
 /* مطابقة رصيد حساب: بتتحفظ على الحساب، ومش بتلمس الرصيد ولا بتسجل حركة */
 const matchAcc = M.db.accounts.find(a => a.kind === 'bank');
