@@ -790,16 +790,15 @@
       var dd = Math.round(U.num(c && c.dueDay)) || 25;
       return { s: Math.min(28, Math.max(1, s)), d: Math.min(28, Math.max(1, dd)) };
     },
-    /* دورة العملية: الكشف اللي بتتقفل فيه (أول كشف بعد تاريخها) وميعاد سدادها.
-       ميعاد السداد دايمًا في الشهر اللي بعد شهر الكشف — مش في نفس الشهر.
-       يعني كشف بيتقفل 1/1 وميعاد سداده 25/2 = فترة سماح 55 يوم. */
+    /* دورة العملية: الكشف اللي بتتقفل فيه (أول كشف بعد تاريخها) وميعاد سدادها */
     cardCycleOf: function (card, dateISO) {
       var days = M.cardCycleDays(card);
       var base = U.parseISO(String(dateISO || U.todayISO()).slice(0, 10));
       base.setHours(0, 0, 0, 0);
       var close = new Date(base.getFullYear(), base.getMonth(), days.s);
       if (close <= base) close = new Date(base.getFullYear(), base.getMonth() + 1, days.s);
-      var due = new Date(close.getFullYear(), close.getMonth() + 1, days.d);
+      var due = new Date(close.getFullYear(), close.getMonth(), days.d);
+      if (due <= close) due = new Date(close.getFullYear(), close.getMonth() + 1, days.d);
       return { close: U.isoOf(close), due: U.isoOf(due) };
     },
     /* ميعاد سداد حركة على كارت — للعرض في السجل وتفاصيل الحركة */
