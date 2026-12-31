@@ -805,9 +805,23 @@
     /* دورة العملية: الكشف اللي بتتقفل فيه (أول كشف بعد تاريخها) وميعاد سدادها */
     /* إعدادات يوم الكشف/السداد الفعلية لتاريخ معيّن.
        التغيير بيسري من الشهر اللي بيتغيّر فيه وكل اللي بعده، والشهور اللي قبله بتفضل بإعداداتها. */
+    /* فترات الإعدادات: فترة واحدة لكل شهر (الأخيرة بتكسب) ومرتبة — عشان مفيش دورتين من نفس الشهر */
+    cleanDayHistory: function (card) {
+      var hist = (card && card.dayHistory) || [];
+      if (!hist.length) return [];
+      var byMonth = {};
+      hist.forEach(function (h) {
+        var from = String(h.from || '').slice(0, 7);
+        if (!from) return;
+        byMonth[from] = { from: from, statementDay: U.num(h.statementDay), dueDay: U.num(h.dueDay) };
+      });
+      var out = Object.keys(byMonth).sort().map(function (k) { return byMonth[k]; });
+      card.dayHistory = out;
+      return out;
+    },
     cardDaysAt: function (card, dateISO) {
       var cur = M.cardCycleDays(card);
-      var hist = (card && card.dayHistory) || [];
+      var hist = M.cleanDayHistory(card);
       if (!hist.length) return cur;
       var iso = String(dateISO || U.todayISO()).slice(0, 7);
       var pick = null, first = null;
@@ -905,6 +919,11 @@
       });
       order.sort();
       var list = order.map(function (k) { return rows[k]; });
+      /* ضمان: صف واحد بس لكل تاريخ إقفال، وميعاد سداد مش فاضي */
+      list = list.filter(function (r) {
+        r.due = String(r.due || '').slice(0, 10) || M.cardCycleOf(c, r.close).due;
+        return !!r.close;
+      });
       var credit = 0;
       M.db.transactions.forEach(function (t) {
         if (t.historical || t.type !== 'cardpay' || t.toCardId !== id) return;
@@ -2536,6 +2555,8 @@
     db.log = db.log || [];
     db.cards.forEach(function (c) {
       c.installments = c.installments || [];
+      /* فترة إعدادات واحدة لكل شهر — الأخيرة بتكسب */
+      if (c.dayHistory && c.dayHistory.length) { M.cleanDayHistory(c); needsSave = true; }
       /* بداية المتابعة: الافتراضي تاريخ أول حركة على الكارت (مش النهاردة) */
       if (!c.trackFrom) { c.trackFrom = earliestTxnOnCard(db, c.id) || U.todayISO(); needsSave = true; }
     });

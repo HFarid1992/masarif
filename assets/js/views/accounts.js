@@ -544,21 +544,23 @@
         if (!due || due.amount <= 0.004) return '';
         var parts = [];
         var st0 = due.st;
-        var legacy0 = (st0 && st0.legacy) ? st0.legacy : 0;
-        var realBilled = Math.max(0, Math.round((due.billed - legacy0) * 100) / 100);
-        if (realBilled > 0.004) parts.push(U.money(realBilled) + ' كشف اتقفل' + (st0.due !== due.date ? ' مستحق ' + U.fmtDate(st0.due) : ''));
-        if (legacy0 > 0.004) parts.push(U.money(legacy0) + ' رصيد قديم متجمّع (قبل بداية المتابعة ' + U.fmtDate(String(c.trackFrom || '').slice(0, 10)) + ')');
+        if (due.billed > 0.004) parts.push(U.money(due.billed) + ' كشف اتقفل' + (st0.due !== due.date ? ' مستحق ' + U.fmtDate(st0.due) : ''));
         if (due.open > 0.004) parts.push(U.money(due.open) + ' كشف ' + U.fmtDate(due.st.openClose));
         var st = due.st;
         /* كل كشف لوحده: الشهر، المبلغ، ميعاد السداد، واتدفع منه قد إيه والباقي كام */
-        var list = (st.statements || []).slice().sort(function (a, b) { return a.close < b.close ? 1 : a.close > b.close ? -1 : 0; });
+        var seen = {};
+        var list = (st.statements || []).filter(function (r) {
+          if (!r.close || seen[r.close]) return false;   /* صف واحد لكل تاريخ إقفال */
+          seen[r.close] = 1; return true;
+        }).sort(function (a, b) { return a.close < b.close ? 1 : a.close > b.close ? -1 : 0; });
         var stmtHtml = list.length ? '<div class="stmt-list">' + list.map(function (r) {
-          var isOpen = r.close > st.today;
-          var late = !isOpen && r.due < st.today && r.remaining > 0.004;
+          /* الحالة بتتحسب من تاريخ النهاردة وبس */
+          var isOpen = String(r.close) > st.today;
+          var late = !isOpen && String(r.due) < st.today && r.remaining > 0.004;
           var chip = isOpen ? 'لسه مفتوح' : late ? 'متأخر' : r.remaining > 0.004 ? 'مستحق' : 'متدفع';
           var cls = isOpen ? '' : late ? 'now' : r.remaining > 0.004 ? 'soon' : '';
           return '<div class="stmt-row">' +
-            '<div class="stmt-h"><b>' + (r.legacy ? 'رصيد قديم (اتقفل قبل بداية المتابعة)' : 'كشف ' + U.fmtDate(r.close)) + '</b><span class="due-chip ' + cls + '">' + chip + '</span></div>' +
+            '<div class="stmt-h"><b>كشف ' + U.fmtDate(r.close) + '</b><span class="due-chip ' + cls + '">' + chip + '</span></div>' +
             '<div class="stmt-l">اتصرف ' + U.money(r.charged) + ' · اتدفع ' + U.money(r.paid) + ' · <b>الباقي ' + U.money(r.remaining) + '</b></div>' +
             '<div class="stmt-d">ميعاد السداد ' + U.fmtDate(r.due) + '</div>' +
             '</div>';
@@ -576,7 +578,7 @@
         '<div class="field"><label>يوم كشف الحساب</label><input class="input" name="statementDay" type="number" min="1" max="28" value="' + U.num(c.statementDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>يوم السداد</label><input class="input" name="dueDay" type="number" min="1" max="28" value="' + U.num(c.dueDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>أقل نسبة سداد %</label><input class="input" name="minPercent" type="number" step="any" min="0" max="100" value="' + (c.minPercent || 5) + '"><div class="hint">البنوك غالباً 5%</div></div>' +
-        '<div class="hint">الافتراضي تاريخ أول حركة على الكارت. لو حطيت تاريخ، أي كشف اتقفل قبله بيتجمّع في رصيد واحد مستحق في ميعاد السداد الجاي.</div></div>' +
+
         VH.colorField('card-colors', c.color || '', 'لون الكارت', 'اللون ده بيظهر في الكارت وفي الرئيسية.') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="card-form">حفظ</button>',

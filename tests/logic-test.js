@@ -570,6 +570,50 @@ console.log('\n— بداية المتابعة الافتراضية = أول ح�
   });
 })();
 
+console.log('\n— ضمانات وحدة الكارت: كشف واحد لكل دورة، ومفيش دورة من إعداد قديم في نفس الشهر —');
+(function () {
+  function db(hist) {
+    return {
+      accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 0, color: '#0e7c6b' }],
+      cards: [{ id: 'c1', name: 'Bank Saib', bank: 'saib', limit: 166000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9', dayHistory: hist }],
+      categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+      parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true, trackFromFixed: true }
+    };
+  }
+  function chg(date, amount) {
+    M.db.transactions.push({ id: U.uid('t'), type: 'expense', date: date, amount: amount, categoryId: 'cat-food', note: 'شراء', cardId: 'c1', payKind: 'card', qty: 1, unitPrice: amount });
+  }
+  /* فترتين في نفس الشهر (إعداد قديم اتغيّر) → الأخيرة بس اللي بتحكم */
+  M.init(null, db([
+    { from: '2026-12', statementDay: 20, dueDay: 10 },
+    { from: '2026-12', statementDay: 1, dueDay: 25 }
+  ]));
+  ok('فترتين في نفس الشهر → واحدة بس', M.card('c1').dayHistory.length === 1 && M.card('c1').dayHistory[0].statementDay === 1, M.card('c1').dayHistory);
+  chg('2026-12-05', 79938.80);
+  chg('2026-12-26', 51954.82);
+  let st = M.cardStatement('c1', '2026-12-31');
+  ok('كشف واحد بس لشهر ديسمبر', st.statements.length === 1, st.statements);
+  ok('تاريخ إقفاله 1 يناير 2027', st.statements[0].close === '2027-01-01', st.statements[0].close);
+  ok('وميعاد سداده 25 يناير 2027', st.statements[0].due === '2027-01-25', st.statements[0].due);
+  ok('المستخدم = المستحق المطلوب = 131,893.62', near(M.cardUsed('c1'), 131893.62) && near(st.payAmount, 131893.62), [M.cardUsed('c1'), st.payAmount]);
+  ok('مفيش أي حاجة متأخرة', st.overdue === 0, st.overdue);
+  ok('مفيش تكرار لتاريخ إقفال', (function () {
+    var seen = {}, dup = false;
+    st.statements.forEach(function (r) { if (seen[r.close]) dup = true; seen[r.close] = 1; });
+    return !dup;
+  })(), st.statements.map(function (r) { return r.close; }));
+  ok('ميعاد السداد مش فاضي في أي صف', st.statements.every(function (r) { return !!r.due; }), st.statements);
+
+  /* نرجّع قاعدة فيها حساب بنكي وكارت عشان البلوك اللي بعده */
+  M.init(null, {
+    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 5000, color: '#0e7c6b' },
+               { id: 'a2', name: 'بنك', kind: 'bank', opening: 20000, color: '#3c7dd9' }],
+    cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: '2026-12-01' }],
+    categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+  });
+})();
+
 console.log('\n— مطابقة الرصيد (عرض بس، زي عدّاد الفئات) —');
 /* مطابقة رصيد حساب: بتتحفظ على الحساب، ومش بتلمس الرصيد ولا بتسجل حركة */
 const matchAcc = M.db.accounts.find(a => a.kind === 'bank');
