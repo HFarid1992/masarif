@@ -709,13 +709,20 @@
       });
     },
     /* إجمالي الميزانية: سقف الرئيسي، ولو مالوش سقف بنجمع سقوف بنوده */
+    /* السقف الفعلي للصنف: لو الصنف الرئيسي ليه سقف بنستخدمه،
+       ولو مالوش سقف بنجمع سقوف بنوده — من غير أي عدّ مزدوج */
+    effectiveBudget: function (catId) {
+      var own = M.budgetFor(catId);
+      var kids = M.childrenOf(catId);
+      if (own > 0) return { amount: own, source: 'own' };
+      if (!kids.length) return { amount: 0, source: 'none' };
+      var sum = U.sum(kids, function (k) { return M.budgetFor(k.id); });
+      return { amount: sum, source: sum > 0 ? 'children' : 'none' };
+    },
     budgetTotals: function (monthKey) {
       var budget = 0, spent = 0;
       M.mainCats('expense').forEach(function (m) {
-        var mb = M.budgetFor(m.id);
-        var kids = M.childrenOf(m.id);
-        if (mb > 0) budget += mb;
-        else kids.forEach(function (k) { budget += M.budgetFor(k.id); });
+        budget += M.effectiveBudget(m.id).amount;
         spent += M.spentInCategory(m.id, monthKey);
       });
       return { budget: budget, spent: spent };

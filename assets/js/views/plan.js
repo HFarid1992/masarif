@@ -88,9 +88,10 @@
         '<th>الفئة</th><th>الميزانية</th><th>المصروف</th><th style="width:30%">الاستهلاك</th><th></th>' +
         '</tr></thead><tbody>';
 
-      function budgetRow(c, b, spent, isSub, toggle) {
+      function budgetRow(c, b, spent, isSub, toggle, src) {
         var p = U.pct(spent, b || 1);
         var over = b > 0 && spent > b;
+        var fromKids = src === 'children';
         return '<tr data-cat="' + c.id + '"' + (isSub ? ' class="sub"' : '') + '>' +
           '<td><div class="row" style="gap:8px' + (isSub ? ';padding-right:18px' : '') + '">' +
           (toggle ? VH.chev(c.id, toggle.open) : '<span style="width:22px;display:inline-block"></span>') +
@@ -98,7 +99,8 @@
           (isSub ? '<span class="muted">— ' + U.esc(c.name) + '</span>' : '<b>' + U.esc(c.name) + '</b>') + '</div></td>' +
           '<td>' + (VH.can('budgets')
             ? '<input class="input" style="height:36px;width:110px;font-size:13px" type="number" step="any" min="0" value="' + b + '" data-budget="' + c.id + '">'
-            : '<span class="num">' + U.money(b) + '</span>') + '</td>' +
+            : '<span class="num">' + U.money(b) + '</span>') +
+            (fromKids ? '<div class="small muted" style="margin-top:3px">مجموع البنود</div>' : '') + '</td>' +
           '<td class="num exp">' + U.money(spent) + '</td>' +
           '<td>' + (b
             ? '<div class="progress ' + (over ? 'over' : p > 80 ? 'warn' : '') + '"><i style="width:' + Math.min(100, p) + '%"></i></div>' +
@@ -110,7 +112,9 @@
       M.mainCats('expense').forEach(function (mn) {
         var kids = M.childrenOf(mn.id);
         var open = VH.catOpen(mn.id);
-        html += budgetRow(mn, M.budgetFor(mn.id), M.spentInCategory(mn.id, m), false, kids.length ? { open: open } : null);
+        /* الصف الرئيسي بيعرض إجمالي ميزانيته: سقفه هو، أو مجموع سقوف بنوده */
+        var eff = M.effectiveBudget(mn.id);
+        html += budgetRow(mn, eff.amount, M.spentInCategory(mn.id, m), false, kids.length ? { open: open } : null, eff.source);
         if (!open) return;
         kids.forEach(function (k) {
           html += budgetRow(k, M.budgetFor(k.id), M.directSpent(k.id, m), true);

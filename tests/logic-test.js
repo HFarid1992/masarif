@@ -258,6 +258,36 @@ const series = M.monthlySeries(6);
 ok('سلسلة 6 شهور', series.length === 6 && series[5].key === m, series.map(x => x.key));
 ok('فيها شهور فيها دخل', series.filter(x => x.income > 0).length >= 3);
 
+console.log('\n— ميزانية الصنف الرئيسي = مجموع بنوده —');
+(function () {
+  const main = M.mainCats('expense')[0];
+  const kidA = M.addCategory('بند أ', 'expense', main.id);
+  const kidB = M.addCategory('بند ب', 'expense', main.id);
+  M.setBudget(main.id, 0);
+  M.setBudget(kidA.id, 1200);
+  M.setBudget(kidB.id, 800);
+  const eff = M.effectiveBudget(main.id);
+  ok('الرئيسي بيعرض مجموع بنوده', eff.amount === 2000 && eff.source === 'children', eff);
+  const tot = M.budgetTotals(m);
+  const mainsSum = U.sum(M.mainCats('expense'), function (x) { return M.effectiveBudget(x.id).amount; });
+  ok('إجمالي الشهر = مجموع الأصناف الرئيسية', Math.abs(tot.budget - mainsSum) < 0.01, [tot.budget, mainsSum]);
+  ok('مفيش عدّ مزدوج: الرئيسي بيدخل بـ 2000 مرة واحدة', eff.amount === 2000 && M.budgetFor(main.id) === 0, [eff.amount, M.budgetFor(main.id)]);
+  ok('سقف البنود نفسه ما اتغيرش', M.budgetFor(kidA.id) === 1200 && M.budgetFor(kidB.id) === 800, [M.budgetFor(kidA.id), M.budgetFor(kidB.id)]);
+
+  /* لو الرئيسي ليه سقف خاص، سقفه هو اللي يتحسب مش مجموع بنوده */
+  M.setBudget(main.id, 5000);
+  const eff2 = M.effectiveBudget(main.id);
+  ok('سقف الرئيسي بيكسب على مجموع البنود', eff2.amount === 5000 && eff2.source === 'own', eff2);
+  const tot2 = M.budgetTotals(m);
+  ok('والإجمالي مبيتضاعفش', Math.abs(tot2.budget - (mainsSum - 2000 + 5000)) < 0.01, [tot2.budget, mainsSum]);
+
+  /* رجّع الحالة زي ما كانت */
+  M.setBudget(main.id, 0);
+  M.setBudget(kidA.id, 0);
+  M.setBudget(kidB.id, 0);
+  ok('من غير سقوف = صفر ومن غير مصدر', M.effectiveBudget(main.id).amount === 0 && M.effectiveBudget(main.id).source === 'none', M.effectiveBudget(main.id));
+})();
+
 console.log('\n— مطابقة الرصيد (عرض بس، زي عدّاد الفئات) —');
 /* مطابقة رصيد حساب: بتتحفظ على الحساب، ومش بتلمس الرصيد ولا بتسجل حركة */
 const matchAcc = M.db.accounts.find(a => a.kind === 'bank');
