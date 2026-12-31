@@ -297,6 +297,72 @@ console.log('\n— ميزانية الصنف الرئيسي = «بند رئيس�
   ok('من غير سقوف = صفر ومن غير مصدر', M.effectiveBudget(main.id).amount === 0 && M.effectiveBudget(main.id).source === 'none', M.effectiveBudget(main.id));
 })();
 
+console.log('\n— الاختبار الإلزامي: كشف يوم 1 والسداد 25 في نفس شهر الكشف —');
+(function () {
+  function fresh() {
+    return {
+      accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 10000, color: '#0e7c6b' }],
+      cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9' }],
+      categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+      parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+    };
+  }
+  function charge(date, amount) {
+    M.db.transactions.push({ id: U.uid('t'), type: 'expense', date: date, amount: amount, categoryId: 'cat-food', note: 'شراء', cardId: 'c1', payKind: 'card', qty: 1, unitPrice: amount });
+  }
+  M.init(null, fresh());
+  const card = M.card('c1');
+
+  /* المثال اللي المستخدم كتبه بالنص: مصاريف من 1-12-2026 → كشف 1-1-2027 → سداد 25-1-2027 */
+  ['2026-12-01', '2026-12-15', '2026-12-31'].forEach(function (d) {
+    const cy = M.cardCycleOf(card, d);
+    ok('مصروف ' + d + ' → كشف 2027-01-01 وسداد 2027-01-25', cy.close === '2027-01-01' && cy.due === '2027-01-25', cy);
+  });
+
+  /* طول الشهر مش مؤثر: 31 / 30 / 29 / 28 كلهم نفس القاعدة */
+  const months = [
+    ['2027-01-31', '2027-02-01', '2027-02-25'],   /* فبراير 28 يوم */
+    ['2027-03-31', '2027-04-01', '2027-04-25'],   /* أبريل 30 يوم */
+    ['2027-04-30', '2027-05-01', '2027-05-25'],
+    ['2027-05-31', '2027-06-01', '2027-06-25'],
+    ['2028-01-31', '2028-02-01', '2028-02-25'],   /* فبراير 29 يوم (سنة كبيسة) */
+    ['2027-02-28', '2027-03-01', '2027-03-25']
+  ];
+  months.forEach(function (c) {
+    const cy = M.cardCycleOf(card, c[0]);
+    ok('طول الشهر مش مؤثر: ' + c[0] + ' → كشف ' + c[1] + ' وسداد ' + c[2], cy.close === c[1] && cy.due === c[2], cy);
+  });
+
+  /* أول يوم في الشهر نفسه: الكشف الجاي مش النهاردة */
+  const first = M.cardCycleOf(card, '2027-01-01');
+  ok('مصروف يوم 1 نفسه → الكشف اللي بعده 1 فبراير وسداده 25 فبراير', first.close === '2027-02-01' && first.due === '2027-02-25', first);
+
+  /* كشف ديسمبر: بعد الإقفال يبقى مستحق 25 يناير، وقبلها لسه في الكشف الجاي */
+  charge('2026-12-10', 1200);
+  let st = M.cardStatement('c1', '2026-12-20');
+  ok('قبل 1 يناير: مش مستحق لسه', st.billed === 0 && st.openClose === '2027-01-01', [st.billed, st.openClose]);
+  ok('وميعاد الكشف الجاي 25 يناير', st.openDue === '2027-01-25', st.openDue);
+  st = M.cardStatement('c1', '2027-01-05');
+  ok('بعد 1 يناير: بقى مستحق 1200', near(st.billed, 1200), st.billed);
+  ok('وميعاد سداده 25 يناير', st.due === '2027-01-25', st.due);
+  ok('وباقي 20 يوم', st.days === 20, st.days);
+
+  /* الشاشة الرئيسية بتستخدم نفس القاعدة */
+  M.card('c1').trackFrom = '2026-12-01';
+  const SUM = M.cardsPaySummary('2027-01-05');
+  ok('«المطلوب دفعه قبل» في الرئيسية = 25 يناير 2027', SUM.deadline === '2027-01-25', SUM.deadline);
+  ok('وبنفس المبلغ 1,200', near(SUM.total, 1200), SUM.total);
+
+  /* نرجّع قاعدة فيها حساب بنكي وكارت عشان البلوك اللي بعده */
+  M.init(null, {
+    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 5000, color: '#0e7c6b' },
+               { id: 'a2', name: 'بنك', kind: 'bank', opening: 20000, color: '#3c7dd9' }],
+    cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: '2026-12-01' }],
+    categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+  });
+})();
+
 console.log('\n— مطابقة الرصيد (عرض بس، زي عدّاد الفئات) —');
 /* مطابقة رصيد حساب: بتتحفظ على الحساب، ومش بتلمس الرصيد ولا بتسجل حركة */
 const matchAcc = M.db.accounts.find(a => a.kind === 'bank');
