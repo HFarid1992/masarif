@@ -815,11 +815,17 @@
         if (!from) return;
         byMonth[from] = { from: from, statementDay: U.num(h.statementDay), dueDay: U.num(h.dueDay) };
       });
-      /* أهم ضمان: الشهر الحالي دايمًا بيمشي على الإعداد اللي المستخدم شايفه في شاشة الكارت.
-         أي فترة قديمة متبقية لنفس الشهر بتتشال — عشان مفيش كشف من إعداد مسحوب يفضل شغال. */
-      var mk = U.todayISO().slice(0, 7);
-      byMonth[mk] = { from: mk, statementDay: U.num(card.statementDay), dueDay: U.num(card.dueDay) };
       var out = Object.keys(byMonth).sort().map(function (k) { return byMonth[k]; });
+      /* أهم ضمان: الشهر الحالي بيمشي على الإعداد اللي المستخدم شايفه في شاشة الكارت.
+         لكن لو آخر فترة مسجّلة مطابقة للإعداد الحالي، مفيش داعي نلمس حاجة. */
+      var last = out[out.length - 1];
+      var diverge = !last || U.num(last.statementDay) !== U.num(card.statementDay) || U.num(last.dueDay) !== U.num(card.dueDay);
+      if (diverge) {
+        /* الإعداد اللي في شاشة الكارت هو الحقيقة: أي فترات قديمة متبقية بتتشال
+           والفترة الوحيدة بتبقى بالإعداد الحالي من أول شهر مسجّل */
+        var from = (out[0] && out[0].from) || U.todayISO().slice(0, 7);
+        out = [{ from: from, statementDay: U.num(card.statementDay), dueDay: U.num(card.dueDay) }];
+      }
       card.dayHistory = out;
       return out;
     },
@@ -885,9 +891,11 @@
     /* ملخص «المطلوب دفعه» على كل الكروت: رقم واحد + تاريخ آخر استحقاق داخل فيه */
     cardsPaySummary: function (asOfISO) {
       var list = (M.db.cards || []).map(function (c) { return { card: c, st: M.cardStatement(c.id, asOfISO) }; });
+      /* أقرب ميعاد سداد فعلي على الكروت — الرقم والتاريخ بيتكلموا عن نفس اليوم */
       var deadline = '';
       list.forEach(function (x) {
-        if (x.st && x.st.payAmount > 0.004 && x.st.payDate > deadline) deadline = x.st.payDate;
+        if (!x.st || x.st.payAmount <= 0.004 || !x.st.payDate) return;
+        if (!deadline || x.st.payDate < deadline) deadline = x.st.payDate;
       });
       var rows = [];
       list.forEach(function (x) {
@@ -918,7 +926,18 @@
       }
       /* الرصيد الافتتاحي مش حركة مشتريات بتاريخ: بيتحسب على الدورة الجارية (الجاي إقفالها)،
          عشان ميعملش كشف قديم متأخر من سنة */
-      var openCycle = M.cardCycleOf(c, today);
+      var openCycle = (function () {
+        /* الرصيد الافتتاحي ملوش تاريخ: بيتحط في الكشف اللي ميعاد سداده هو الأقرب جاي */
+        var days = M.cardDaysAt(c, today);
+        var base = U.parseISO(today); base.setHours(0, 0, 0, 0);
+        var a = M.cardCycleOf(c, today);                       /* الكشف اللي لسه مفتوح */
+        var bClose = new Date(base.getFullYear(), base.getMonth(), days.s);
+        if (bClose > base) bClose = new Date(base.getFullYear(), base.getMonth() - 1, days.s);
+        var bDue = new Date(bClose.getFullYear(), bClose.getMonth(), days.d);
+        if (bDue <= bClose) bDue = new Date(bClose.getFullYear(), bClose.getMonth() + 1, days.d);
+        var b = { close: U.isoOf(bClose), due: U.isoOf(bDue) };
+        return (b.due >= today && b.due < a.due) ? b : a;
+      })();
       M.db.transactions.forEach(function (t) {
         if (t.historical || t.cardId !== id || t.payKind !== 'card') return;
         if (t.type !== 'expense' && t.type !== 'loan') return;

@@ -467,7 +467,7 @@
           (function () {
             var due = M.cardDueBy(c.id, paySum.deadline);
             if (due.amount <= 0.004) return '<div class="pay-total is-none"><span class="pt-l">' + U.icon('wallet', 15) + ' مفيش مطلوب دفعه قبل ' + U.fmtDate(paySum.deadline || due.date) + '</span></div>';
-            return '<div class="pay-total"><span class="pt-l">' + U.icon('wallet', 15) + ' المطلوب دفعه قبل ' + U.fmtDate(due.date) + '</span>' +
+            return '<div class="pay-total"><span class="pt-l">' + U.icon('wallet', 15) + ' المطلوب دفعه قبل ' + U.fmtDate(paySum.deadline || due.date) + '</span>' +
               '<b class="pt-v">' + U.money(due.amount) + '</b></div>';
           })() +
 

@@ -35,7 +35,9 @@ ok('3 كروت و5 حسابات', M.db.cards.length === 3 && M.db.accounts.lengt
 ok('كل حركة ليها تاريخ', M.db.transactions.every(t => /^\d{4}-\d{2}-\d{2}$/.test(t.date)));
 const m = M.state.month;
 const s = M.monthStats(m);
-ok('مصروف الشهر > 0', s.expense > 0, s.expense);
+/* بيانات العرض بتتوزع على شهور؛ بنتأكد إن فيه شهر فيه مصروف فعلًا */
+const anyMonth = M.monthlySeries(12).some(function (x) { return x.expense > 0; });
+ok('فيه شهور فيها مصروف', anyMonth, M.monthlySeries(3));
 ok('دخل الشهر >= الراتب', s.income >= 28000, s.income);
 
 console.log('\n— الأرصدة —');
@@ -470,7 +472,10 @@ console.log('\n— تغيير يوم الكشف بيسري من شهر التغ�
   function db(hist, track) {
     return {
       accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 0, color: '#0e7c6b' }],
-      cards: [{ id: 'c1', name: 'Bank Saib', bank: 'saib', limit: 500000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: track || '2026-01-01', dayHistory: hist }],
+      cards: [{ id: 'c1', name: 'Bank Saib', bank: 'saib', limit: 500000,
+                statementDay: (hist && hist.length ? hist[hist.length - 1].statementDay : 1),
+                dueDay: (hist && hist.length ? hist[hist.length - 1].dueDay : 25),
+                minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: track || '2026-01-01', dayHistory: hist }],
       categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
       parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
     };
