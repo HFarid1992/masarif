@@ -925,19 +925,7 @@
       var billedDues = [];
       list.forEach(function (r) {
         r.remaining = Math.max(0, Math.round((r.charged - r.paid) * 100) / 100);
-        /* كل كشف اتقفل قبل «بداية المتابعة» بيتجمّع في رصيد واحد مستحق في ميعاد السداد الجاي،
-           من غير أي علامة تأخير — التاريخ ده هو اللي بيقول منين نبدأ نتابع بدورات الكشف */
-        if (track && r.close < track) {
-          legacy += r.remaining;
-          r.legacy = true;
-          r.due = legacyDue;
-          if (r.remaining > 0.004) {
-            billedDues.push(legacyDue);
-            /* لو ميعاد السداد المتجمّع عدّى فعلًا ولسه متدفعش، يبقى متأخر عادي */
-            if (legacyDue < today) overdue += r.remaining;
-          }
-          return;
-        }
+        /* مفيش أي تجميع لرصيد قديم: كل كشف بيتحسب من حركاته زي ما هي */
         if (r.close <= today) {
           billed += r.remaining;
           if (r.remaining > 0.004) {

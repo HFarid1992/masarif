@@ -392,8 +392,7 @@ console.log('\n— حدود الكشف: حركة يوم الكشف نفسه، و
   chg('2026-12-28', 51954.82);
   st = M.cardStatement('c1', '2026-12-31');
   ok('كشف 25 ديسمبر اتقفل ومستحق 25 يناير', st.billed === 79938.80 && st.due === '2027-01-25', [st.billed, st.due]);
-  /* الحركة دي قبل «بداية المتابعة» (اللي بتتثبت على النهاردة) → بتتجمّع كرصيد قديم، مش كشف اتقفل */
-  ok('الكشف اللي قبل بداية المتابعة بيتعلّم رصيد قديم', st.legacy === 79938.80 && st.billedCloseDate === '', [st.legacy, st.billedCloseDate]);
+  ok('الكشف المقفول بيتعرض بتاريخ إقفاله', st.legacy === 0 && st.billedCloseDate === '2026-12-25', [st.legacy, st.billedCloseDate]);
   ok('واللي بعد 25 ديسمبر لسه في الكشف الجاي', near(st.open, 51954.82) && st.openClose === '2027-01-25', [st.open, st.openClose]);
   ok('والمستخدم = الاتنين مع بعض', near(M.cardUsed('c1'), 131893.62), M.cardUsed('c1'));
   ok('والمطلوب دفعه قبل 25 يناير = الاتنين (لأن الميعاد واحد)', near(M.cardStatement('c1', '2026-12-31').payAmount, 79938.80), M.cardStatement('c1', '2026-12-31').payAmount);
@@ -432,7 +431,7 @@ console.log('\n— تغيير يوم الكشف بعد ما فيه حركات: �
   chg('2026-12-05', 79938.80);
   chg('2026-12-25', 51954.82);
   let st = M.cardStatement('c1', '2026-12-31');
-  ok('قبل التغيير: فيه مستحق مقفول', near(st.billed, 79938.80) && near(st.legacy, 79938.80), [st.billed, st.legacy]);
+  ok('قبل التغيير: فيه مستحق مقفول', near(st.billed, 79938.80) && st.legacy === 0, [st.billed, st.legacy]);
   ok('قبل التغيير: الباقي مفتوح', near(st.open, 51954.82), st.open);
   const oldDue = st.due;
   const oldDeadline = M.cardsPaySummary('2026-12-31').deadline;
@@ -559,7 +558,7 @@ console.log('\n— بداية المتابعة الافتراضية = أول ح�
   M.addTxn({ type: 'expense', date: '2026-11-05', amount: 500, note: 'قديم', categoryId: 'cat-food', cardId: k.id, payKind: 'card', qty: 1, unitPrice: 500 });
   ok('وحركة أقدم منه مغيرتش التاريخ المحدد', M.card(k.id).trackFrom === '2026-12-01', M.card(k.id).trackFrom);
   st = M.cardStatement(k.id, '2026-12-31');
-  ok('والكشف اللي قبل التاريخ اتجمّع كرصيد قديم', st.legacy > 0, st.legacy);
+  ok('ومفيش رصيد قديم حتى لو فيه حركات قديمة', st.legacy === 0, st.legacy);
 
   /* نرجّع قاعدة فيها حساب بنكي وكارت عشان البلوك اللي بعده */
   M.init(null, {
@@ -700,131 +699,32 @@ console.log('\n— دورة الكشف والسداد —');
   ok('أقل سداد الكارت = 5% من المقفول', M.cardMinPayment('c1') === 100, M.cardMinPayment('c1'));
 })();
 
-console.log('\n— بداية المتابعة (الرصيد القديم) —');
+console.log('\n— مفيش رصيد قديم متجمّع: كل كشف بيتحسب من حركاته —');
 (function () {
   function freshDb() {
     return {
       accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 10000, color: '#0e7c6b' }],
-      cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], trackFrom: '2026-12-30', color: '#3c7dd9' }],
+      cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9' }],
       categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
-      parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+      parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true, trackFromFixed: true }
     };
   }
   function charge(date, amount) {
     M.db.transactions.push({ id: U.uid('t'), type: 'expense', date: date, amount: amount, categoryId: 'cat-food', note: 'شراء', cardId: 'c1', payKind: 'card', qty: 1, unitPrice: amount });
   }
   M.init(null, freshDb());
-  charge('2026-11-10', 5000);   /* كشف 1 ديسمبر — قبل بداية المتابعة */
-  charge('2026-12-05', 1200);   /* كشف 1 يناير — برضه قبل 30 ديسمبر */
-  charge('2027-01-10', 300);    /* كشف 1 فبراير — دورة عادية */
-
+  charge('2026-11-10', 5000);
+  charge('2026-12-05', 1200);
   let L = M.cardStatement('c1', '2026-12-30');
-  ok('الكشوف القديمة اتجمّعت في رصيد واحد', near(L.billed, 5000), L.billed);
-  ok('الرصيد القديم مستحق 25 يناير 2027', L.due === '2027-01-25', L.due);
-  ok('مفيش علامة تأخير على الرصيد القديم', L.overdue === 0, L.overdue);
-  ok('الرصيد القديم ظاهر لوحده', near(L.legacy, 5000), L.legacy);
-  ok('ميعاد الاستحقاق من بداية المتابعة', L.dueIsLegacy === true, L.dueIsLegacy);
-  ok('اللي في الكشف الجاي = كشف 1 يناير + عملية يناير', near(L.open, 1500), L.open);
-  ok('الكشف الجاي بيتقفل 1 يناير', L.openClose === '2027-01-01', L.openClose);
-  ok('أقل سداد من الرصيد المتجمّع', L.min === 250, L.min);
-
-  /* الميعاد ثابت: بعد 25 يناير لسه نفسه — وبعد كده يبان متأخر */
-  L = M.cardStatement('c1', '2027-01-20');
-  ok('قبل 25 يناير: باقي 5 أيام', L.due === '2027-01-25' && L.days === 5, [L.due, L.days]);
-  L = M.cardStatement('c1', '2027-02-10');
-  ok('بعد 25 يناير: الرصيد القديم + كشف فبراير', near(L.billed, 6500), L.billed);
-  ok('الميعاد ما اتحركش', L.due === '2027-01-25', L.due);
-  ok('بقى متأخر بعد الميعاد (القديم + كشف يناير)', near(L.overdue, 6200), L.overdue);
-
-  /* السداد بيقلّل الرصيد القديم الأول */
-  M.db.transactions.push({ id: 'p1', type: 'cardpay', date: '2027-01-15', amount: 5000, accountId: 'a1', toCardId: 'c1', note: 'سداد' });
-  L = M.cardStatement('c1', '2027-01-20');
-  ok('السداد قفل الرصيد القديم الأول', near(L.legacy, 0), L.legacy);
-  ok('والباقي المستحق = كشف يناير 1200', near(L.billed, 1200), L.billed);
-
-  /* كارت من غير بداية متابعة: بتتثبت على النهاردة مرة واحدة */
-  const d2 = freshDb();
-  delete d2.cards[0].trackFrom;
-  M.init(null, d2);
-  ok('بداية المتابعة بتتثبت لوحدها على النهاردة', M.card('c1').trackFrom === U.todayISO(), M.card('c1').trackFrom);
-
-  /* «المطلوب دفعه»: رقم واحد لما المستحق والكشف الجاي ليهم نفس ميعاد السداد */
-  const d3 = freshDb();
-  d3.cards[0].trackFrom = '2026-12-30';
-  M.init(null, d3);
-  charge('2026-11-10', 5000);   /* قديم → متجمّع على 25 يناير */
-  charge('2026-12-05', 1200);   /* كشف 1 يناير → 25 يناير برضه */
-  charge('2027-01-10', 300);    /* كشف 1 فبراير → 25 فبراير */
-  let P = M.cardStatement('c1', '2026-12-30');
-  ok('المطلوب دفعه = المستحق + الكشف الجاي اللي بنفس الميعاد', near(P.payAmount, 6200), P.payAmount);
-  ok('وميعاد الدفع 25 يناير', P.payDate === '2027-01-25', P.payDate);
-  ok('وبيقول إنه شامل الكشف الجاي', P.payIncludesOpen === true);
-
-  /* ميعاد مختلف: المستحق عدّى والكشف الجاي ليه ميعاد تاني */
-  const d4 = freshDb();
-  d4.cards[0].trackFrom = '2026-11-01';
-  M.init(null, d4);
-  charge('2026-11-05', 1000);   /* كشف 1 ديسمبر → 25 ديسمبر */
-  charge('2026-12-20', 300);    /* كشف 1 يناير → 25 يناير */
-  P = M.cardStatement('c1', '2026-12-30');
-  ok('لما الميعادين مختلفين: المطلوب = المستحق بس', near(P.payAmount, 1000), P.payAmount);
-  ok('وبميعاد المستحق نفسه', P.payDate === '2026-12-25', P.payDate);
-  ok('ومش شامل الكشف الجاي', P.payIncludesOpen === false);
-
-  /* مفيش مستحق لسه: المطلوب = الكشف الجاي بميعاده */
-  const d5 = freshDb();
-  d5.cards[0].trackFrom = '2026-12-30';
-  M.init(null, d5);
-  charge('2026-12-10', 700);
-  P = M.cardStatement('c1', '2026-12-30');
-  ok('مفيش مستحق: المطلوب = الكشف الجاي', near(P.payAmount, 700), P.payAmount);
-  ok('بميعاد الكشف الجاي', P.payDate === '2027-01-25', P.payDate);
-
-  /* ملخص كل الكروت: رقم واحد + تاريخ آخر استحقاق */
-  const d6 = {
-    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 0, color: '#0e7c6b' }],
-    cards: [
-      { id: 'c1', name: 'فيزا', bank: 'ب', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], trackFrom: '2026-12-30' },
-      { id: 'c2', name: 'ماستر', bank: 'ب', limit: 100000, statementDay: 28, dueDay: 15, minPercent: 5, installments: [], trackFrom: '2026-12-30' }
-    ],
-    categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
-    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
-  };
-  M.init(null, d6);
-  function chargeOn(cardId, date, amount) {
-    M.db.transactions.push({ id: U.uid('t'), type: 'expense', date: date, amount: amount, categoryId: 'cat-food', note: 'شراء', cardId: cardId, payKind: 'card', qty: 1, unitPrice: amount });
-  }
-  chargeOn('c1', '2026-11-10', 800);   /* متجمّع على 25 يناير */
-  chargeOn('c1', '2026-12-10', 400);   /* كشف 1 يناير → 25 يناير */
-  chargeOn('c2', '2026-11-10', 300);   /* متجمّع على 15 يناير */
-  const SUM = M.cardsPaySummary('2026-12-30');
-  ok('إجمالي المطلوب دفعه = مجموع الكروت', near(SUM.total, 1500), SUM.total);
-  ok('تاريخه = آخر استحقاق داخل فيه', SUM.deadline === '2027-01-25', SUM.deadline);
-  ok('وتحتيه تفصيل كل كارت بنفس التاريخ', SUM.rows.length === 2 && near(SUM.rows[0].amount, 1200) && near(SUM.rows[1].amount, 300), SUM.rows.map(function (r) { return [r.card.name, r.amount, r.date]; }));
-  ok('كل صف بيحمل نفس تاريخ الاستحقاق', SUM.rows.every(function (r) { return r.date === '2027-01-25'; }), SUM.rows.map(function (r) { return r.date; }));
-  ok('مجموع صفوف الكروت = الرقم الواحد', near(U.sum(SUM.rows, function (r) { return r.amount; }), SUM.total), SUM.total);
-
-  const again = M.card('c1').trackFrom;
-  M.init(null, JSON.parse(JSON.stringify(M.db)));
-  ok('وبتفضل زي ما هي بعد إعادة التحميل', M.card('c1').trackFrom === again, M.card('c1').trackFrom);
-
-  /* كارت كشفه الجاي بيتقفل بعد التاريخ: مبيتحسبش في «قبل 25 يناير» */
-  const d7 = {
-    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 0, color: '#0e7c6b' }],
-    cards: [{ id: 'c9', name: 'كارت متأخر الكشف', bank: 'ب', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], trackFrom: '2026-12-30' }],
-    categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
-    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
-  };
-  M.init(null, d7);
-  M.db.transactions.push({ id: 'x9', type: 'expense', date: '2027-01-10', amount: 900, categoryId: 'cat-food', note: 'بعد الكشف', cardId: 'c9', payKind: 'card', qty: 1, unitPrice: 900 });
-  /* دالة الكارت الواحد بتحترم التاريخ اللي بتديها */
-  const D2 = M.cardDueBy('c9', '2027-01-25', '2026-12-30');
-  ok('كشف ميعاده بعد التاريخ مش داخل في حساب الكارت', D2.amount === 0 && D2.open === 0, D2);
-  const D3 = M.cardDueBy('c9', '2027-02-25', '2026-12-30');
-  ok('وبيدخل لما التاريخ يبقى بعده', D3.amount === 900, D3);
-  /* الملخص بياخد آخر استحقاق، فبيغطي كل الكروت */
-  const S2 = M.cardsPaySummary('2026-12-30');
-  ok('الملخص بياخد آخر استحقاق على الكروت', S2.deadline === '2027-02-25' && near(S2.total, 900), S2);
+  ok('مفيش رصيد قديم متجمّع', L.legacy === 0, L.legacy);
+  ok('كشف 1 ديسمبر مستحق 25 ديسمبر (متأخر)', near(L.billed, 5000) && L.due === '2026-12-25', [L.billed, L.due]);
+  ok('والكشف الجاي 1 يناير مستحق 25 يناير', near(L.open, 1200) && L.openDue === '2027-01-25', [L.open, L.openDue]);
+  ok('كل كشف لوحده في القائمة', L.statements.length === 2, L.statements.map(function (r) { return r.close; }));
+  ok('المستخدم = الاتنين', near(M.cardUsed('c1'), 6200), M.cardUsed('c1'));
+  M.db.transactions.push({ id: 'p1', type: 'cardpay', date: '2026-12-28', amount: 5000, accountId: 'a1', toCardId: 'c1', note: 'سداد' });
+  L = M.cardStatement('c1', '2026-12-30');
+  ok('السداد قفل كشف ديسمبر', near(L.billed, 0), L.billed);
+  ok('والباقي في الكشف الجاي 1200', near(L.open, 1200), L.open);
 })();
 
 console.log('\n— التخزين —');

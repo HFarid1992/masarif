@@ -576,7 +576,6 @@
         '<div class="field"><label>يوم كشف الحساب</label><input class="input" name="statementDay" type="number" min="1" max="28" value="' + U.num(c.statementDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>يوم السداد</label><input class="input" name="dueDay" type="number" min="1" max="28" value="' + U.num(c.dueDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>أقل نسبة سداد %</label><input class="input" name="minPercent" type="number" step="any" min="0" max="100" value="' + (c.minPercent || 5) + '"><div class="hint">البنوك غالباً 5%</div></div>' +
-        '<div class="field"><label>بداية المتابعة <span class="muted" style="font-weight:400">(اختياري)</span></label><input class="input" name="trackFrom" type="date" value="' + U.esc(String(c.trackFrom || U.todayISO()).slice(0, 10)) + '">' +
         '<div class="hint">الافتراضي تاريخ أول حركة على الكارت. لو حطيت تاريخ، أي كشف اتقفل قبله بيتجمّع في رصيد واحد مستحق في ميعاد السداد الجاي.</div></div>' +
         VH.colorField('card-colors', c.color || '', 'لون الكارت', 'اللون ده بيظهر في الكارت وفي الرئيسية.') +
         '</form>',
@@ -594,7 +593,6 @@
             statementDay: Math.min(28, Math.max(1, U.num(fd.get('statementDay')) || 1)),
             dueDay: Math.min(28, Math.max(1, U.num(fd.get('dueDay')) || 25)),
             minPercent: U.num(fd.get('minPercent')) || 5,
-            trackFrom: String(fd.get('trackFrom') || c.trackFrom || U.todayISO()).slice(0, 10),
             color: getCardColor() || c.color || M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length]
           };
           var clast4 = String(fd.get('last4') || '').replace(/\D/g, '').slice(-4);
