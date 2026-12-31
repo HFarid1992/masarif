@@ -414,6 +414,58 @@ console.log('\n— حدود الكشف: حركة يوم الكشف نفسه، و
   });
 })();
 
+console.log('\n— تغيير يوم الكشف بعد ما فيه حركات: كل الدورة بتتحسب من جديد —');
+(function () {
+  function db(st, due, track) {
+    return {
+      accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 0, color: '#0e7c6b' }],
+      cards: [{ id: 'c1', name: 'Bank Saib', bank: 'saib', limit: 166000, statementDay: st, dueDay: due, minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: track }],
+      categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+      parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+    };
+  }
+  function chg(date, amount) {
+    M.db.transactions.push({ id: U.uid('t'), type: 'expense', date: date, amount: amount, categoryId: 'cat-food', note: 'شراء', cardId: 'c1', payKind: 'card', qty: 1, unitPrice: amount });
+  }
+  /* كارت قديم: كشف 20 / سداد 10 — والحركات من 1 لـ20 ديسمبر */
+  M.init(null, db(20, 10, '2026-12-31'));
+  chg('2026-12-05', 79938.80);
+  chg('2026-12-25', 51954.82);
+  let st = M.cardStatement('c1', '2026-12-31');
+  ok('قبل التغيير: فيه مستحق مقفول', near(st.billed, 79938.80) && near(st.legacy, 79938.80), [st.billed, st.legacy]);
+  ok('قبل التغيير: الباقي مفتوح', near(st.open, 51954.82), st.open);
+  const oldDue = st.due;
+  const oldDeadline = M.cardsPaySummary('2026-12-31').deadline;
+
+  /* يغيّر الإعداد لـ1/25 — لازم كل حاجة تتحسب من جديد */
+  M.updateCard('c1', { statementDay: 1, dueDay: 25 });
+  st = M.cardStatement('c1', '2026-12-31');
+  ok('بعد التغيير: مفيش مستحق ولا رصيد قديم', st.billed === 0 && st.legacy === 0, [st.billed, st.legacy]);
+  ok('بعد التغيير: كله في كشف واحد بيتقفل 1 يناير', st.statements.length === 1 && st.statements[0].close === '2027-01-01', st.statements);
+  ok('بعد التغيير: المستخدم زي ما هو', near(M.cardUsed('c1'), 131893.62), M.cardUsed('c1'));
+  ok('بعد التغيير: المفتوح = المستخدم كله', near(st.open, 131893.62), st.open);
+  ok('بعد التغيير: المطلوب دفعه = المستخدم وميعاده 25 يناير', near(st.payAmount, 131893.62) && st.payDate === '2027-01-25', [st.payAmount, st.payDate]);
+  ok('بعد التغيير: أقرب ميعاد في الملخص اتغيّر', M.cardsPaySummary('2026-12-31').deadline === '2027-01-25' && M.cardsPaySummary('2026-12-31').deadline !== oldDeadline, [oldDeadline, M.cardsPaySummary('2026-12-31').deadline]);
+  ok('بعد التغيير: ميعاد السداد القديم اتشال', st.due !== oldDue && st.due === '2027-01-25', [oldDue, st.due]);
+
+  /* يرجّع الإعداد القديم — لازم يرجع بالظبط زي الأول */
+  M.updateCard('c1', { statementDay: 20, dueDay: 10 });
+  st = M.cardStatement('c1', '2026-12-31');
+  ok('لما يرجّع 20/10: المستحق رجع 79,938.80', near(st.billed, 79938.80), st.billed);
+  ok('ولما يرجّع: المفتوح رجع 51,954.82', near(st.open, 51954.82), st.open);
+  ok('ولما يرجّع: الميعاد رجع زي الأول', st.due === oldDue, [oldDue, st.due]);
+  ok('ولما يرجّع: المستخدم ما اتغيّرش في الحالتين', near(M.cardUsed('c1'), 131893.62), M.cardUsed('c1'));
+
+  /* نرجّع قاعدة فيها حساب بنكي وكارت عشان البلوك اللي بعده */
+  M.init(null, {
+    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 5000, color: '#0e7c6b' },
+               { id: 'a2', name: 'بنك', kind: 'bank', opening: 20000, color: '#3c7dd9' }],
+    cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: '2026-12-01' }],
+    categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+  });
+})();
+
 console.log('\n— مطابقة الرصيد (عرض بس، زي عدّاد الفئات) —');
 /* مطابقة رصيد حساب: بتتحفظ على الحساب، ومش بتلمس الرصيد ولا بتسجل حركة */
 const matchAcc = M.db.accounts.find(a => a.kind === 'bank');
