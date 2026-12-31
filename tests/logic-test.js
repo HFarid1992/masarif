@@ -258,7 +258,7 @@ const series = M.monthlySeries(6);
 ok('سلسلة 6 شهور', series.length === 6 && series[5].key === m, series.map(x => x.key));
 ok('فيها شهور فيها دخل', series.filter(x => x.income > 0).length >= 3);
 
-console.log('\n— ميزانية الصنف الرئيسي = مجموع بنوده —');
+console.log('\n— ميزانية الصنف الرئيسي = «بند رئيسي» + بنوده —');
 (function () {
   const main = M.mainCats('expense')[0];
   const kidA = M.addCategory('بند أ', 'expense', main.id);
@@ -267,24 +267,33 @@ console.log('\n— ميزانية الصنف الرئيسي = مجموع بنو�
   M.setBudget(kidA.id, 1200);
   M.setBudget(kidB.id, 800);
   const eff = M.effectiveBudget(main.id);
-  ok('الرئيسي بيعرض مجموع بنوده', eff.amount === 2000 && eff.source === 'children', eff);
+  ok('الرئيسي بيعرض مجموع بنوده', eff.amount === 2000 && eff.source === 'items', eff);
+  ok('«بند رئيسي» بصفر = مش داخل في المجموع', eff.own === 0 && eff.items === 2000, eff);
   const tot = M.budgetTotals(m);
   const mainsSum = U.sum(M.mainCats('expense'), function (x) { return M.effectiveBudget(x.id).amount; });
   ok('إجمالي الشهر = مجموع الأصناف الرئيسية', Math.abs(tot.budget - mainsSum) < 0.01, [tot.budget, mainsSum]);
-  ok('مفيش عدّ مزدوج: الرئيسي بيدخل بـ 2000 مرة واحدة', eff.amount === 2000 && M.budgetFor(main.id) === 0, [eff.amount, M.budgetFor(main.id)]);
   ok('سقف البنود نفسه ما اتغيرش', M.budgetFor(kidA.id) === 1200 && M.budgetFor(kidB.id) === 800, [M.budgetFor(kidA.id), M.budgetFor(kidB.id)]);
 
-  /* لو الرئيسي ليه سقف خاص، سقفه هو اللي يتحسب مش مجموع بنوده */
+  /* «بند رئيسي» له رقم: بيدخل مع البنود مرة واحدة، مفيش استبدال ولا عدّ مزدوج */
   M.setBudget(main.id, 5000);
   const eff2 = M.effectiveBudget(main.id);
-  ok('سقف الرئيسي بيكسب على مجموع البنود', eff2.amount === 5000 && eff2.source === 'own', eff2);
+  ok('«بند رئيسي» بيتجمع مع بنوده', eff2.amount === 7000, eff2);
+  ok('وبيتفصل في العرض: 5000 لوحده و2000 للبنود', eff2.own === 5000 && eff2.items === 2000, eff2);
   const tot2 = M.budgetTotals(m);
-  ok('والإجمالي مبيتضاعفش', Math.abs(tot2.budget - (mainsSum - 2000 + 5000)) < 0.01, [tot2.budget, mainsSum]);
+  ok('والإجمالي مبيتضاعفش', Math.abs(tot2.budget - (mainsSum + 5000)) < 0.01, [tot2.budget, mainsSum]);
+  ok('عدد البنود اللي ليها سقف = 3', eff2.lines === 3, eff2.lines);
+
+  /* الرئيسي من غير أي بنود: «بند رئيسي» لوحده هو الميزانية */
+  const lonely = M.addCategory('صنف لوحده', 'expense', null);
+  M.setBudget(lonely.id, 900);
+  const eff3 = M.effectiveBudget(lonely.id);
+  ok('صنف من غير بنود = سقفه هو', eff3.amount === 900 && eff3.items === 0, eff3);
 
   /* رجّع الحالة زي ما كانت */
   M.setBudget(main.id, 0);
   M.setBudget(kidA.id, 0);
   M.setBudget(kidB.id, 0);
+  M.setBudget(lonely.id, 0);
   ok('من غير سقوف = صفر ومن غير مصدر', M.effectiveBudget(main.id).amount === 0 && M.effectiveBudget(main.id).source === 'none', M.effectiveBudget(main.id));
 })();
 

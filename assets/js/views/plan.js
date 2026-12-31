@@ -88,19 +88,24 @@
         '<th>الفئة</th><th>الميزانية</th><th>المصروف</th><th style="width:30%">الاستهلاك</th><th></th>' +
         '</tr></thead><tbody>';
 
-      function budgetRow(c, b, spent, isSub, toggle, src) {
+      /* صف في جدول الميزانية.
+         opts: { sub, toggle:{open}, hint, readonly, inputId, name } */
+      function budgetRow(c, b, spent, opts) {
+        opts = opts || {};
+        var isSub = !!opts.sub;
         var p = U.pct(spent, b || 1);
         var over = b > 0 && spent > b;
-        var fromKids = src === 'children';
+        var inputId = opts.inputId || c.id;
+        var nm = opts.name || c.name;
         return '<tr data-cat="' + c.id + '"' + (isSub ? ' class="sub"' : '') + '>' +
           '<td><div class="row" style="gap:8px' + (isSub ? ';padding-right:18px' : '') + '">' +
-          (toggle ? VH.chev(c.id, toggle.open) : '<span style="width:22px;display:inline-block"></span>') +
+          (opts.toggle ? VH.chev(c.id, opts.toggle.open) : '<span style="width:22px;display:inline-block"></span>') +
           '<span class="cat-dot" style="background:' + M.catColor(c) + ';opacity:' + (isSub ? '.7' : '1') + '"></span>' +
-          (isSub ? '<span class="muted">— ' + U.esc(c.name) + '</span>' : '<b>' + U.esc(c.name) + '</b>') + '</div></td>' +
-          '<td>' + (VH.can('budgets')
-            ? '<input class="input" style="height:36px;width:110px;font-size:13px" type="number" step="any" min="0" value="' + b + '" data-budget="' + c.id + '">'
+          (isSub ? '<span class="muted">— ' + U.esc(nm) + '</span>' : '<b>' + U.esc(nm) + '</b>') + '</div></td>' +
+          '<td>' + (!opts.readonly && VH.can('budgets')
+            ? '<input class="input" style="height:36px;width:110px;font-size:13px" type="number" step="any" min="0" value="' + b + '" data-budget="' + inputId + '">'
             : '<span class="num">' + U.money(b) + '</span>') +
-            (fromKids ? '<div class="small muted" style="margin-top:3px">مجموع البنود</div>' : '') + '</td>' +
+            (opts.hint ? '<div class="small muted" style="margin-top:3px">' + opts.hint + '</div>' : '') + '</td>' +
           '<td class="num exp">' + U.money(spent) + '</td>' +
           '<td>' + (b
             ? '<div class="progress ' + (over ? 'over' : p > 80 ? 'warn' : '') + '"><i style="width:' + Math.min(100, p) + '%"></i></div>' +
@@ -112,12 +117,16 @@
       M.mainCats('expense').forEach(function (mn) {
         var kids = M.childrenOf(mn.id);
         var open = VH.catOpen(mn.id);
-        /* الصف الرئيسي بيعرض إجمالي ميزانيته: سقفه هو، أو مجموع سقوف بنوده */
+        /* الصف الرئيسي = إجمالي ميزانية كل بنوده، ومعاهم «بند رئيسي» (سقف الصنف نفسه) */
         var eff = M.effectiveBudget(mn.id);
-        html += budgetRow(mn, eff.amount, M.spentInCategory(mn.id, m), false, kids.length ? { open: open } : null, eff.source);
+        html += budgetRow(mn, eff.amount, M.spentInCategory(mn.id, m),
+          { toggle: { open: open }, hint: 'إجمالي البنود', readonly: true });
         if (!open) return;
+        /* «بند رئيسي»: سقف الصنف الرئيسي نفسه، بيتعامل زي أي بند */
+        html += budgetRow(mn, M.budgetFor(mn.id), M.directSpent(mn.id, m),
+          { sub: true, name: 'بند رئيسي', inputId: mn.id });
         kids.forEach(function (k) {
-          html += budgetRow(k, M.budgetFor(k.id), M.directSpent(k.id, m), true);
+          html += budgetRow(k, M.budgetFor(k.id), M.directSpent(k.id, m), { sub: true });
         });
       });
 

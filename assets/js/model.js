@@ -709,15 +709,20 @@
       });
     },
     /* إجمالي الميزانية: سقف الرئيسي، ولو مالوش سقف بنجمع سقوف بنوده */
-    /* السقف الفعلي للصنف: لو الصنف الرئيسي ليه سقف بنستخدمه،
-       ولو مالوش سقف بنجمع سقوف بنوده — من غير أي عدّ مزدوج */
+    /* السقف الفعلي للصنف الرئيسي = «بند رئيسي» (سقف الصنف نفسه) + سقوف بنوده.
+       كل بند بيدخل في المجموع مرة واحدة — مفيش أي عدّ مزدوج. */
     effectiveBudget: function (catId) {
       var own = M.budgetFor(catId);
       var kids = M.childrenOf(catId);
-      if (own > 0) return { amount: own, source: 'own' };
-      if (!kids.length) return { amount: 0, source: 'none' };
-      var sum = U.sum(kids, function (k) { return M.budgetFor(k.id); });
-      return { amount: sum, source: sum > 0 ? 'children' : 'none' };
+      var items = U.sum(kids, function (k) { return M.budgetFor(k.id); });
+      var total = own + items;
+      return {
+        amount: total,
+        own: own,
+        items: items,
+        lines: (own > 0 ? 1 : 0) + kids.filter(function (k) { return M.budgetFor(k.id) > 0; }).length,
+        source: total > 0 ? 'items' : 'none'
+      };
     },
     budgetTotals: function (monthKey) {
       var budget = 0, spent = 0;

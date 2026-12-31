@@ -225,9 +225,9 @@
 
     var nMonths = months.length || 1;
     r.budget = M.mainCats('expense').map(function (m) {
-      var monthly = U.num(M.budgetFor(m.id));
       var kids = M.childrenOf(m.id);
-      if (!monthly) monthly = U.sum(kids, function (k) { return M.budgetFor(k.id); });
+      /* «بند رئيسي» (سقف الصنف نفسه) + سقوف بنوده */
+      var monthly = U.num(M.budgetFor(m.id)) + U.sum(kids, function (k) { return M.budgetFor(k.id); });
       if (!monthly) return null;
       var spent = (byCat[m.id] || 0) + U.sum(kids, function (k) { return byCat[k.id] || 0; });
       return { name: m.name, monthly: monthly, period: monthly * nMonths, spent: spent, left: monthly * nMonths - spent };
