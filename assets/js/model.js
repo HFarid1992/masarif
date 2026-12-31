@@ -783,6 +783,18 @@
       return U.sum(c.installments, function (i) { return i.monthly; });
     },
 
+    /* تاريخ أول حركة على الكارت (أو null) */
+    earliestCardTxn: function (id) {
+      var d = '';
+      (M.db.transactions || []).forEach(function (t) {
+        if (!t || t.historical) return;
+        var onCard = (t.payKind === 'card' && t.cardId === id) || (t.type === 'cardpay' && t.toCardId === id);
+        if (!onCard || !t.date) return;
+        var iso = String(t.date).slice(0, 10);
+        if (!d || iso < d) d = iso;
+      });
+      return d || null;
+    },
     /* ---------- دورة الكشف والسداد ---------- */
     /* إعداد الكارت: يوم الكشف ويوم السداد (1–28) — لكل كارت على حدة */
     cardCycleDays: function (c) {
@@ -1158,6 +1170,13 @@
       t.id = t.id || U.uid('txn');
       t.createdAt = new Date().toISOString();
       M.db.transactions.unshift(t);
+      /* لو الكارت بداية متابعته تلقائية ودي حركة أقدم، بنرجّع بداية المتابعة لتاريخ الحركة
+         عشان كشف حقيقي ميتحولش لرصيد قديم */
+      var cid = (t.payKind === 'card' && t.cardId) ? t.cardId : (t.type === 'cardpay' ? t.toCardId : null);
+      var cd = cid ? M.card(cid) : null;
+      if (cd && cd.trackFromAuto && t.date && String(t.date).slice(0, 10) < String(cd.trackFrom || '').slice(0, 10)) {
+        cd.trackFrom = String(t.date).slice(0, 10);
+      }
       sortTxns();
       M.persist();
       if (!opts || !opts.silent) {
@@ -1475,7 +1494,8 @@
       c.limit = U.num(c.limit);
       if (c.color != null) { c.color = cleanColor(c.color); if (!c.color) delete c.color; }
       c.installments = c.installments || [];
-      if (!c.trackFrom) c.trackFrom = U.todayISO();
+      /* بداية المتابعة الافتراضية = تاريخ أول حركة على الكارت (مش النهاردة) عشان مفيش كشف حقيقي يتحوّل لرصيد قديم */
+      if (!c.trackFrom) { c.trackFrom = M.earliestCardTxn(c.id) || U.todayISO(); c.trackFromAuto = true; }
       if (!c.dayHistory || !c.dayHistory.length) {
         c.dayHistory = [{ from: U.todayISO().slice(0, 7), statementDay: Math.min(28, Math.max(1, Math.round(U.num(c.statementDay)) || 1)), dueDay: Math.min(28, Math.max(1, Math.round(U.num(c.dueDay)) || 25)) }];
       }
@@ -1494,9 +1514,13 @@
         if (M.dupIn(M.db.cards, patch.name, id)) return null;
       }
       var prevS = U.num(c.statementDay), prevD = U.num(c.dueDay);
+      var prevTrack = String(c.trackFrom || '');
       for (var k in patch) c[k] = patch[k];
       c.limit = U.num(c.limit);
       /* تغيير يوم الكشف أو السداد بيسري من الشهر الحالي — والشهور اللي فاتت بتفضل زي ما كانت */
+      if (patch && patch.trackFrom != null && String(patch.trackFrom).slice(0, 10) !== prevTrack.slice(0, 10)) {
+        c.trackFromAuto = false;
+      }
       if (U.num(c.statementDay) !== prevS || U.num(c.dueDay) !== prevD) {
         var mk = U.todayISO().slice(0, 7);
         c.dayHistory = (c.dayHistory || []).filter(function (h) { return String(h.from || '').slice(0, 7) !== mk; });
@@ -2427,6 +2451,18 @@
 
   var needsSave = false;   /* normalize كمّلت حقل ناقص → لازم يتحفظ مرة واحدة */
 
+  /* تاريخ أول حركة على كارت معيّن */
+  function earliestTxnOnCard(db, cardId) {
+    var d = '';
+    (db.transactions || []).forEach(function (t) {
+      if (!t || t.historical || !t.date) return;
+      var onCard = (t.payKind === 'card' && t.cardId === cardId) || (t.type === 'cardpay' && t.toCardId === cardId);
+      if (!onCard) return;
+      var iso = String(t.date).slice(0, 10);
+      if (!d || iso < d) d = iso;
+    });
+    return d || null;
+  }
   function normalize(db) {
     if (!db || typeof db !== 'object') return emptyDb();
     db.accounts = db.accounts || [];
@@ -2512,9 +2548,23 @@
     db.log = db.log || [];
     db.cards.forEach(function (c) {
       c.installments = c.installments || [];
-      /* بداية المتابعة: يوم ما الكارت بدأ يتابع دورة الكشف. لو مش متسجل، بيتثبت على النهاردة مرة واحدة */
-      if (!c.trackFrom) { c.trackFrom = U.todayISO(); needsSave = true; }
+      /* بداية المتابعة: الافتراضي تاريخ أول حركة على الكارت (مش النهاردة) */
+      if (!c.trackFrom) { c.trackFrom = earliestTxnOnCard(db, c.id) || U.todayISO(); needsSave = true; }
     });
+    /* مرة واحدة: كروت كان «بداية المتابعة» فيها متثبت على النهاردة (الافتراضي القديم) بتحوّل
+       كشوف حقيقية لرصيد قديم. بنرجّعها لأول حركة على الكارت. */
+    if (!db.settings.trackFromFixed) {
+      db.cards.forEach(function (c) {
+        var first = earliestTxnOnCard(db, c.id);
+        if (first && c.trackFrom && String(c.trackFrom).slice(0, 10) > first) {
+          c.trackFrom = first;
+          c.trackFromAuto = true;
+          needsSave = true;
+        }
+      });
+      db.settings.trackFromFixed = true;
+      needsSave = true;
+    }
     db.transactions.forEach(function (t) {
       t.amount = U.num(t.amount);
       t.qty = U.num(t.qty) || 1;

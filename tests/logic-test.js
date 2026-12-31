@@ -538,6 +538,39 @@ console.log('\n— تغيير يوم الكشف بيسري من شهر التغ�
   });
 })();
 
+console.log('\n— بداية المتابعة الافتراضية = أول حركة (مفيش رصيد قديم من غير سبب) —');
+(function () {
+  M.init(null, {
+    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 0, color: '#0e7c6b' }],
+    cards: [], categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true, trackFromFixed: true }
+  });
+  const k = M.addCard({ name: 'كارت جديد', bank: 'بنك', limit: 200000, statementDay: 20, dueDay: 10, minPercent: 5 });
+  ok('كارت جديد: بداية المتابعة = النهاردة و متعلّمة تلقائية', M.card(k.id).trackFrom === U.todayISO() && M.card(k.id).trackFromAuto === true, [M.card(k.id).trackFrom, M.card(k.id).trackFromAuto]);
+  M.addTxn({ type: 'expense', date: '2026-12-05', amount: 79938.80, note: 'أ', categoryId: 'cat-food', cardId: k.id, payKind: 'card', qty: 1, unitPrice: 79938.80 });
+  ok('أول حركة أقدم من بداية المتابعة → بترجع لتاريخها', M.card(k.id).trackFrom === '2026-12-05', M.card(k.id).trackFrom);
+  let st = M.cardStatement(k.id, '2026-12-31');
+  ok('ومفيش رصيد قديم متجمّع', st.legacy === 0, st.legacy);
+  ok('والكشف حقيقي ومقفول بمبلغه', near(st.billed, 79938.80) && st.statements[0].close === '2026-12-20', st.statements);
+
+  /* لو المستخدم حدّد بداية المتابعة بنفسه، متتغيّرش لوحدها */
+  M.updateCard(k.id, { trackFrom: '2026-12-01' });
+  ok('تاريخ حدّده المستخدم بيتحفظ زي ما هو', M.card(k.id).trackFrom === '2026-12-01' && M.card(k.id).trackFromAuto === false, [M.card(k.id).trackFrom, M.card(k.id).trackFromAuto]);
+  M.addTxn({ type: 'expense', date: '2026-11-05', amount: 500, note: 'قديم', categoryId: 'cat-food', cardId: k.id, payKind: 'card', qty: 1, unitPrice: 500 });
+  ok('وحركة أقدم منه مغيرتش التاريخ المحدد', M.card(k.id).trackFrom === '2026-12-01', M.card(k.id).trackFrom);
+  st = M.cardStatement(k.id, '2026-12-31');
+  ok('والكشف اللي قبل التاريخ اتجمّع كرصيد قديم', st.legacy > 0, st.legacy);
+
+  /* نرجّع قاعدة فيها حساب بنكي وكارت عشان البلوك اللي بعده */
+  M.init(null, {
+    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 5000, color: '#0e7c6b' },
+               { id: 'a2', name: 'بنك', kind: 'bank', opening: 20000, color: '#3c7dd9' }],
+    cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: '2026-12-01' }],
+    categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+  });
+})();
+
 console.log('\n— مطابقة الرصيد (عرض بس، زي عدّاد الفئات) —');
 /* مطابقة رصيد حساب: بتتحفظ على الحساب، ومش بتلمس الرصيد ولا بتسجل حركة */
 const matchAcc = M.db.accounts.find(a => a.kind === 'bank');
