@@ -402,6 +402,9 @@
         .filter(Boolean).sort().pop() || '';
       /* الرصيد القديم المتجمّع (اللي قبل «بداية المتابعة») بيتعرض باسمه، مش كأنه كشف اتقفل */
       var legacySum = U.sum(M.db.cards, function (c) { var st = M.cardStatement(c.id); return st ? (st.legacy || 0) : 0; });
+      /* تاريخ بداية المتابعة اللي عمل الرصيد القديم — عشان السبب يبان على الشاشة */
+      var legacyTrack = M.db.cards.map(function (c) { var st = M.cardStatement(c.id); return (st && st.legacy > 0.004) ? String(c.trackFrom || '') : ''; })
+        .filter(Boolean).sort().pop() || '';
       var nearest = M.db.cards.map(function (c) { return M.cardStatement(c.id); })
         .filter(function (st) { return st && st.hasBilled; })
         .sort(function (a, b) { return a.days - b.days; })[0] || null;
@@ -415,7 +418,7 @@
           ? (nearest && nearest.overdue > 0 ? 'متأخر ' + Math.abs(nearest.days) + ' يوم · ' : '') +
             (closedSum > 0.004
               ? (legacySum >= closedSum - 0.004
-                  ? 'منه ' + U.money(closedSum) + ' رصيد قديم متجمّع'
+                  ? 'منه ' + U.money(closedSum) + ' رصيد قديم متجمّع' + (legacyTrack ? ' (قبل بداية المتابعة ' + U.fmtDate(legacyTrack) + ')' : '')
                   : 'منه ' + U.money(closedSum) + ' كشف اتقفل' + (lastClose ? ' ' + U.fmtDate(lastClose) : '') + (legacySum > 0.004 ? ' (منه ' + U.money(legacySum) + ' رصيد قديم)' : ''))
               : '') +
             (paySum.total - closedSum > 0.004
