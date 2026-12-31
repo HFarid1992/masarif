@@ -614,6 +614,43 @@ console.log('\n— ضمانات وحدة الكارت: كشف واحد لكل د
   });
 })();
 
+console.log('\n— الرصيد الافتتاحي بيتحسب على الدورة الجارية مش على تاريخه —');
+(function () {
+  function db() {
+    return {
+      accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 0, color: '#0e7c6b' }],
+      cards: [{ id: 'c1', name: 'Bank Saib', bank: 'saib', limit: 105000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9' }],
+      categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+      parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true, trackFromFixed: true }
+    };
+  }
+  M.init(null, db());
+  /* رصيد افتتاحي بتاريخ السنة اللي فاتت + حركات ديسمبر */
+  M.db.transactions.push({ id: 'op1', type: 'expense', date: '2025-12-31', amount: 50876.18, note: 'رصيد افتتاحي — Bank Saib', categoryId: 'cat-food', cardId: 'c1', payKind: 'card', qty: 1, unitPrice: 50876.18 });
+  M.db.transactions.push({ id: 'x1', type: 'expense', date: '2026-12-27', amount: 12611.20, note: 'شراء', categoryId: 'cat-food', cardId: 'c1', payKind: 'card', qty: 1, unitPrice: 12611.20 });
+  M.db.transactions.push({ id: 'p1', type: 'cardpay', date: '2026-12-27', amount: 1237.38, accountId: 'a1', toCardId: 'c1', note: 'سداد' });
+  const st = M.cardStatement('c1', '2026-12-31');
+  ok('الرصيد الافتتاحي بيتعرف من ملاحظته حتى لو مش متعلّم', /رصيد\s*افتتاحي/.test(M.db.transactions[0].note), M.db.transactions[0].note);
+  ok('كشف واحد بس (الدورة الجارية)', st.statements.length === 1 && st.statements[0].close === '2027-01-01', st.statements.map(function (r) { return r.close; }));
+  ok('مفيش مستحق ولا متأخر', st.billed === 0 && st.overdue === 0, [st.billed, st.overdue]);
+  ok('المستخدم = المفتوح = 62,249.00', near(M.cardUsed('c1'), 62250.00), M.cardUsed('c1'));
+  ok('وميعاد السداد 25 يناير 2027', st.due === '2027-01-25', st.due);
+
+  /* حركة قديمة عادية (مش رصيد افتتاحي) لسه بتعمل كشفها بتاريخها */
+  M.db.transactions.push({ id: 'old1', type: 'expense', date: '2026-11-10', amount: 900, note: 'شراء قديم', categoryId: 'cat-food', cardId: 'c1', payKind: 'card', qty: 1, unitPrice: 900 });
+  const st2 = M.cardStatement('c1', '2026-12-31');
+  ok('الحركة القديمة العادية عملت كشف 1 ديسمبر', st2.statements.some(function (r) { return r.close === '2026-12-01'; }), st2.statements.map(function (r) { return r.close; }));
+
+  /* نرجّع قاعدة فيها حساب بنكي وكارت عشان البلوك اللي بعده */
+  M.init(null, {
+    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 5000, color: '#0e7c6b' },
+               { id: 'a2', name: 'بنك', kind: 'bank', opening: 20000, color: '#3c7dd9' }],
+    cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9' }],
+    categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+  });
+})();
+
 console.log('\n— مطابقة الرصيد (عرض بس، زي عدّاد الفئات) —');
 /* مطابقة رصيد حساب: بتتحفظ على الحساب، ومش بتلمس الرصيد ولا بتسجل حركة */
 const matchAcc = M.db.accounts.find(a => a.kind === 'bank');

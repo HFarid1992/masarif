@@ -396,7 +396,7 @@
       var instSum = U.sum(M.db.cards, function (c) { return M.cardInstallmentsMonthly(c.id); });
       /* المستحق = اللي بيتسدد فعلًا في الميعاد: الكشوف المقفولة + أي كشف بيتقفل وميعاد سداده
          في نفس الميعاد ده. كده الرقم بيطابق «المطلوب دفعه قبل …» و«المستخدم» من غير تناقض. */
-      var closedSum = U.sum(M.db.cards, function (c) { var st = M.cardStatement(c.id); return st ? st.billed : 0; });
+      var closedSum = 0;   /* الجزء المقفول داخل في «المطلوب دفعه» — بيتحسب من نفس تفصيل كل كارت */
       /* آخر تاريخ إقفال كشف داخل في المستحق (للعرض: «كشف اتقفل 25 ديسمبر») */
       var lastClose = M.db.cards.map(function (c) { var st = M.cardStatement(c.id); return st ? st.billedCloseDate : ''; })
         .filter(Boolean).sort().pop() || '';
@@ -410,6 +410,7 @@
         .sort(function (a, b) { return a.days - b.days; })[0] || null;
 
       var paySum = M.cardsPaySummary();
+      closedSum = U.sum(paySum.rows, function (r) { return r.billed || 0; });
       var html = VH.payHero(paySum, { compact: true }) + '<div class="grid kpis" style="margin-bottom:16px">' +
         VH.kpi({ label: 'إجمالي الحدود', value: totalLimit, icon: 'card', hint: '<span>' + M.db.cards.length + ' كارت</span>' }) +
         VH.kpi({ label: 'المستخدم', value: used, icon: 'arrowUp', cls: 'neg', hint: '<span>' + Math.round(U.pct(used, totalLimit || 1)) + '% من الحدود</span>' }) +

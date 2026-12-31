@@ -815,6 +815,10 @@
         if (!from) return;
         byMonth[from] = { from: from, statementDay: U.num(h.statementDay), dueDay: U.num(h.dueDay) };
       });
+      /* أهم ضمان: الشهر الحالي دايمًا بيمشي على الإعداد اللي المستخدم شايفه في شاشة الكارت.
+         أي فترة قديمة متبقية لنفس الشهر بتتشال — عشان مفيش كشف من إعداد مسحوب يفضل شغال. */
+      var mk = U.todayISO().slice(0, 7);
+      byMonth[mk] = { from: mk, statementDay: U.num(card.statementDay), dueDay: U.num(card.dueDay) };
       var out = Object.keys(byMonth).sort().map(function (k) { return byMonth[k]; });
       card.dayHistory = out;
       return out;
@@ -912,10 +916,14 @@
         if (!rows[cy.close]) { rows[cy.close] = { close: cy.close, due: cy.due, charged: 0, paid: 0 }; order.push(cy.close); }
         return rows[cy.close];
       }
+      /* الرصيد الافتتاحي مش حركة مشتريات بتاريخ: بيتحسب على الدورة الجارية (الجاي إقفالها)،
+         عشان ميعملش كشف قديم متأخر من سنة */
+      var openCycle = M.cardCycleOf(c, today);
       M.db.transactions.forEach(function (t) {
         if (t.historical || t.cardId !== id || t.payKind !== 'card') return;
         if (t.type !== 'expense' && t.type !== 'loan') return;
-        rowOf(M.cardCycleOf(c, t.date)).charged += U.num(t.amount);
+        var isOpening = t.opening || /رصيد\s*افتتاحي/.test(String(t.note || ''));
+        rowOf(isOpening ? openCycle : M.cardCycleOf(c, t.date)).charged += U.num(t.amount);
       });
       order.sort();
       var list = order.map(function (k) { return rows[k]; });
@@ -2575,6 +2583,11 @@
       needsSave = true;
     }
     db.transactions.forEach(function (t) {
+      /* ترحيل: أي حركة كارت ملاحظتها «رصيد افتتاحي» بتتعامل كرصيد افتتاحي */
+      if (!t.opening && t.payKind === 'card' && t.cardId && /رصيد\s*افتتاحي/.test(String(t.note || ''))) {
+        t.opening = true;
+        needsSave = true;
+      }
       t.amount = U.num(t.amount);
       t.qty = U.num(t.qty) || 1;
       t.unitPrice = U.num(t.unitPrice) || t.amount;

@@ -49,6 +49,38 @@
       }
     },
 
+    /* فحص النسخة: لو الملف اللي على السيرفر أحدث من اللي شغال، بنقول للمستخدم يحدّث
+       بدل ما يفضل شغال على كود قديم من الكاش */
+    checkForUpdate: function () {
+      if (!window.fetch) return;
+      var cur = App.versionInfo().version;
+      if (!cur) return;
+      var tick = function () {
+        fetch('assets/js/version.js?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.text(); })
+          .then(function (t) {
+            var m = t.match(/version\s*:\s*'([^']+)'/);
+            if (m && m[1] && m[1] !== cur) App.showUpdateBar(m[1]);
+          })
+          .catch(function () {});
+      };
+      setTimeout(tick, 1500);
+      setInterval(tick, 120000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+    },
+    showUpdateBar: function (remote) {
+      if (document.getElementById('update-bar')) return;
+      var bar = document.createElement('div');
+      bar.id = 'update-bar';
+      bar.className = 'update-bar';
+      bar.innerHTML = '<span>فيه نسخة جديدة (' + U.esc(String(remote)) + ') — حدّث عشان تشوف آخر تعديل</span>' +
+        '<button type="button" class="btn btn-sm btn-primary" id="update-now">تحديث</button>';
+      document.body.appendChild(bar);
+      bar.querySelector('#update-now').onclick = function () {
+        var u = location.pathname + '?u=' + Date.now() + (location.hash || '');
+        location.replace(u);
+      };
+    },
     /* رقم النسخة من مصدر واحد (assets/js/version.js) — البناء هو اللي بيكتبه */
     version: function () {
       var v = window.APP_VERSION || {};
@@ -81,6 +113,7 @@
       if (rec && rec.ok && window.AuthUI && AuthUI.reset) { AuthUI.reset(); return; }
       if (rec && rec.stale && window.AuthUI && AuthUI.resetStale) { AuthUI.resetStale(rec); return; }
       App.bind();
+      App.checkForUpdate();
       Auth.init().then(function (st) {
         if (st.status === 'login') { AuthUI.login({ onDone: App.boot }); return; }
         if (st.status === 'nomember') { AuthUI.noMember({ email: st.email, onDone: App.boot }); return; }

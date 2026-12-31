@@ -979,3 +979,9 @@ html[data-theme="light"] .brand-mark img.ico-dark{display:none}
 .duo-total .dt b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
 .duo-total .dt.pay b{color:var(--red)}
 @media (max-width:520px){.duo-total{padding:10px 14px;gap:8px}.duo-total .dt b{font-size:14px}}
+
+/* ---------- شريط «فيه نسخة جديدة» ---------- */
+.update-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:120;display:flex;align-items:center;gap:12px;
+  background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 12px 30px rgba(0,0,0,.18);
+  border-radius:14px;padding:10px 14px;font-size:13px;font-weight:600;max-width:calc(100vw - 24px)}
+@media (max-width:860px){.update-bar{bottom:84px;font-size:12px;padding:8px 12px;gap:8px}}
