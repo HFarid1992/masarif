@@ -363,6 +363,57 @@ console.log('\n— الاختبار الإلزامي: كشف يوم 1 والسد
   });
 })();
 
+console.log('\n— حدود الكشف: حركة يوم الكشف نفسه، وإمتى الكشف يتعدّ مقفول —');
+(function () {
+  function db(st, due) {
+    return {
+      accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 0, color: '#0e7c6b' }],
+      cards: [{ id: 'c1', name: 'كارت', bank: 'ب', limit: 500000, statementDay: st, dueDay: due, minPercent: 5, installments: [], color: '#3c7dd9' }],
+      categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+      parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+    };
+  }
+  function chg(date, amount) {
+    M.db.transactions.push({ id: U.uid('t'), type: 'expense', date: date, amount: amount, categoryId: 'cat-food', note: 'شراء', cardId: 'c1', payKind: 'card', qty: 1, unitPrice: amount });
+  }
+
+  /* 1) كشف يوم 1: حركة بتاريخ 1-12 نفسه بتدخل كشف 1-1 (مش كشف 1-12) */
+  M.init(null, db(1, 25));
+  const c1 = M.cardCycleOf(M.card('c1'), '2026-12-01');
+  ok('حركة 1-12 بالظبط → كشف 1-1-2027 وسداد 25-1-2027', c1.close === '2027-01-01' && c1.due === '2027-01-25', c1);
+  chg('2026-12-01', 1000);
+  let st = M.cardStatement('c1', '2026-12-31');
+  ok('يوم 31-12: كشف 1 يناير لسه مش مقفول (مفيش مستحق)', st.billed === 0 && st.open === 1000, [st.billed, st.open]);
+  ok('والمستخدم = 1000', M.cardUsed('c1') === 1000, M.cardUsed('c1'));
+
+  /* 2) كشف يوم 25: نفس حركاته بتتقسّم كشف مقفول + كشف جاي — وده اللي بيفسّر الرقمين */
+  M.init(null, db(25, 25));
+  chg('2026-12-10', 79938.80);
+  chg('2026-12-28', 51954.82);
+  st = M.cardStatement('c1', '2026-12-31');
+  ok('كشف 25 ديسمبر اتقفل ومستحق 25 يناير', st.billed === 79938.80 && st.due === '2027-01-25', [st.billed, st.due]);
+  /* الحركة دي قبل «بداية المتابعة» (اللي بتتثبت على النهاردة) → بتتجمّع كرصيد قديم، مش كشف اتقفل */
+  ok('الكشف اللي قبل بداية المتابعة بيتعلّم رصيد قديم', st.legacy === 79938.80 && st.billedCloseDate === '', [st.legacy, st.billedCloseDate]);
+  ok('واللي بعد 25 ديسمبر لسه في الكشف الجاي', near(st.open, 51954.82) && st.openClose === '2027-01-25', [st.open, st.openClose]);
+  ok('والمستخدم = الاتنين مع بعض', near(M.cardUsed('c1'), 131893.62), M.cardUsed('c1'));
+  ok('والمطلوب دفعه قبل 25 يناير = الاتنين (لأن الميعاد واحد)', near(M.cardStatement('c1', '2026-12-31').payAmount, 79938.80), M.cardStatement('c1', '2026-12-31').payAmount);
+
+  /* 3) كشف يوم 1 + حركة 1-12: لازم يفضل مفتوح مهما كان اليوم */
+  M.init(null, db(1, 25));
+  chg('2026-12-01', 500);
+  st = M.cardStatement('c1', '2027-01-01');
+  ok('أول ما اليوم يبقى 1-1: الكشف بيتقفل ويبقى مستحق', st.billed === 500, st.billed);
+
+  /* نرجّع قاعدة فيها حساب بنكي وكارت عشان البلوك اللي بعده */
+  M.init(null, {
+    accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 5000, color: '#0e7c6b' },
+               { id: 'a2', name: 'بنك', kind: 'bank', opening: 20000, color: '#3c7dd9' }],
+    cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: '2026-12-01' }],
+    categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+    parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+  });
+})();
+
 console.log('\n— مطابقة الرصيد (عرض بس، زي عدّاد الفئات) —');
 /* مطابقة رصيد حساب: بتتحفظ على الحساب، ومش بتلمس الرصيد ولا بتسجل حركة */
 const matchAcc = M.db.accounts.find(a => a.kind === 'bank');

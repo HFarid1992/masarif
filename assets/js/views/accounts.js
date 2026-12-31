@@ -397,6 +397,11 @@
       /* المستحق = اللي بيتسدد فعلًا في الميعاد: الكشوف المقفولة + أي كشف بيتقفل وميعاد سداده
          في نفس الميعاد ده. كده الرقم بيطابق «المطلوب دفعه قبل …» و«المستخدم» من غير تناقض. */
       var closedSum = U.sum(M.db.cards, function (c) { var st = M.cardStatement(c.id); return st ? st.billed : 0; });
+      /* آخر تاريخ إقفال كشف داخل في المستحق (للعرض: «كشف اتقفل 25 ديسمبر») */
+      var lastClose = M.db.cards.map(function (c) { var st = M.cardStatement(c.id); return st ? st.billedCloseDate : ''; })
+        .filter(Boolean).sort().pop() || '';
+      /* الرصيد القديم المتجمّع (اللي قبل «بداية المتابعة») بيتعرض باسمه، مش كأنه كشف اتقفل */
+      var legacySum = U.sum(M.db.cards, function (c) { var st = M.cardStatement(c.id); return st ? (st.legacy || 0) : 0; });
       var nearest = M.db.cards.map(function (c) { return M.cardStatement(c.id); })
         .filter(function (st) { return st && st.hasBilled; })
         .sort(function (a, b) { return a.days - b.days; })[0] || null;
@@ -408,7 +413,11 @@
         VH.kpi({ label: 'المتاح', value: Math.max(0, totalLimit - used), icon: 'arrowDown', hint: '<span>تقدر تصرف لحد كده</span>' }) +
         VH.kpi({ label: 'المستحق للسداد', value: paySum.total, icon: 'clock', cls: 'gold', hint: '<span>' + (paySum.total > 0.004
           ? (nearest && nearest.overdue > 0 ? 'متأخر ' + Math.abs(nearest.days) + ' يوم · ' : '') +
-            (closedSum > 0.004 ? 'منه ' + U.money(closedSum) + ' كشف اتقفل' : '') +
+            (closedSum > 0.004
+              ? (legacySum >= closedSum - 0.004
+                  ? 'منه ' + U.money(closedSum) + ' رصيد قديم متجمّع'
+                  : 'منه ' + U.money(closedSum) + ' كشف اتقفل' + (lastClose ? ' ' + U.fmtDate(lastClose) : '') + (legacySum > 0.004 ? ' (منه ' + U.money(legacySum) + ' رصيد قديم)' : ''))
+              : '') +
             (paySum.total - closedSum > 0.004
               ? (closedSum > 0.004 ? ' + ' : 'كله ') + U.money(Math.round((paySum.total - closedSum) * 100) / 100) + ' لسه في الكشف الجاي'
               : '') +

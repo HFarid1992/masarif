@@ -937,6 +937,11 @@
       });
       var payIncludesOpen = payOpen > 0.004;
       var payAmount = Math.round((billed + payOpen) * 100) / 100;
+      /* آخر تاريخ إقفال لكشف داخل في المستحق — للعرض في الشرح */
+      var closedCloses = list.filter(function (r) {
+        return !r.legacy && r.close <= today && r.remaining > 0.004;
+      }).map(function (r) { return r.close; }).sort();
+      var billedCloseDate = closedCloses.length ? closedCloses[closedCloses.length - 1] : '';
       return {
         card: c,
         billed: billed,
@@ -950,6 +955,7 @@
         payDate: payDate,
         payIncludesOpen: payIncludesOpen,
         billedClose: hasBilled ? billedClose : '',
+        billedCloseDate: billedCloseDate,
         days: U.daysBetween(today, outDue),
         overdue: Math.round(overdue * 100) / 100,
         open: open,
