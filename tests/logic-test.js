@@ -851,6 +851,68 @@ console.log('\n— «الكشف الجاي»: تحويل حركة لكشف ال�
   ok('وكشف 1 يناير لسه صفر', near(st.billed, 0), st.billed);
 })();
 
+console.log('\n— ظبط كشف البنك (مطابقة رقم البنك بالحركات) —');
+(function () {
+  function db(txns) {
+    return {
+      accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 10000, color: '#0e7c6b' }],
+      cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: '2026-12-01' }],
+      categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+      parties: [], budgets: [], transactions: txns || [], log: [], settings: { cardDaysMigrated: true }
+    };
+  }
+  function charge(id, date, amount) {
+    return { id: id, type: 'expense', date: date, amount: amount, categoryId: 'cat-food', note: 'حركة ' + id, cardId: 'c1', payKind: 'card', qty: 1, unitPrice: amount };
+  }
+
+  /* 1) الحركات الناقصة هي آخر الشهر → البرنامج بيلاقيهم كـ«ذيل» */
+  M.init(null, db([charge('t1', '2026-12-10', 1000), charge('t2', '2026-12-20', 2000), charge('t3', '2026-12-25', 3000), charge('t4', '2026-12-28', 500)]));
+  let p = M.stmtReconPlan('c1', 3000);
+  ok('البرنامج حاسب 6,500 على الكشف', near(p.appTotal, 6500), p.appTotal);
+  ok('الفرق 3,500', near(p.need, 3500) && p.direction === 'out', [p.need, p.direction]);
+  ok('لقى مطابقة بالمليم', p.exact === true, p.kind);
+  ok('المجموعة المطابقة = 3000 + 500 (آخر حركتين)', p.ids.sort().join(',') === 't3,t4', p.ids);
+  ok('ونوع المطابقة «ذيل»', p.kind === 'tail', p.kind);
+  ok('الكشف الجاي 1 فبراير مستحق 25 فبراير', p.nextClose === '2027-02-01' && p.nextDue === '2027-02-25', [p.nextClose, p.nextDue]);
+
+  /* 2) الحركة الناقصة في أول الشهر مش في آخره → مطابقة بأي مجموعة */
+  M.init(null, db([charge('a', '2026-12-01', 500), charge('b', '2026-12-02', 1000), charge('c', '2026-12-28', 700)]));
+  p = M.stmtReconPlan('c1', 1700);
+  ok('الفرق 500 والحركة الناقصة أول الشهر', near(p.need, 500) && p.ids.join(',') === 'a', [p.need, p.ids, p.kind]);
+  ok('مطابقة مش ذيل', p.exact === true && p.kind === 'subset', p.kind);
+
+  /* 3) مفيش مطابقة بالمليم → أقرب مطابقة مع تنبيه */
+  M.init(null, db([charge('x', '2026-12-10', 1000), charge('y', '2026-12-20', 2000)]));
+  p = M.stmtReconPlan('c1', 2500);
+  ok('مفيش مطابقة بالمليم', p.exact === false, p.kind);
+  ok('وبيعرض أقرب مطابقة 1,000', p.closest && near(p.closest.total, 1000), p.closest);
+
+  /* 4) البنك بيقول أكتر من المتسجل → بيرجّع حركات متحوّلة غلط */
+  M.init(null, db([charge('m1', '2026-12-10', 1000), charge('m2', '2026-12-20', 2000)]));
+  M.txn('m2').stmtNext = true;                      /* اتحوّلت للكشف الجاي بالغلط */
+  p = M.stmtReconPlan('c1', 3000);
+  ok('الاتجاه «in» والفرق 2,000', p.direction === 'in' && near(p.need, 2000), [p.direction, p.need]);
+  ok('بيرشّح الحركة المتحوّلة m2 بس', p.ids.join(',') === 'm2', p.ids);
+
+  /* 5) التطبيق: التحويل بيغيّر الكشف بالظبط */
+  M.init(null, db([charge('t1', '2026-12-10', 1000), charge('t2', '2026-12-20', 2000), charge('t3', '2026-12-25', 3000), charge('t4', '2026-12-28', 500)]));
+  p = M.stmtReconPlan('c1', 3000);
+  const n = M.applyStmtRecon(p.ids, true);
+  ok('اتحوّلت حركتين', n === 2, n);
+  let st = M.cardStatement('c1');
+  ok('كشف 1 يناير بقى 3,000', near(st.billed, 3000), st.billed);
+  ok('وكشف 1 فبراير بقى 3,500', near(st.open, 3500) && st.openDue === '2027-02-25', [st.open, st.openDue]);
+  ok('والمستخدم زي ما هو 6,500', near(M.cardUsed('c1'), 6500), M.cardUsed('c1'));
+  p = M.stmtReconPlan('c1', 3000);
+  ok('وبعد الظبط الخطة بقت مطابقة', p.direction === 'none', p.direction);
+
+  /* 6) الرجوع: الحركات اللي اتحوّلت بترجع بكشفها */
+  const n2 = M.applyStmtRecon(['t3', 't4'], false);
+  st = M.cardStatement('c1');
+  ok('الرجوع رجّع حركتين', n2 === 2, n2);
+  ok('وكشف 1 يناير رجع 6,500', near(st.billed, 6500) && near(st.open, 0), [st.billed, st.open]);
+})();
+
 console.log('\n— التخزين —');
 const ad = new Store.LocalAdapter();
 ad.save(M.db).then(() => ad.load()).then((loaded) => {

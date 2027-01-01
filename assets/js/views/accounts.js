@@ -144,6 +144,129 @@
     });
   }
 
+  /* ============================ ظبط كشف البنك ============================
+     البنك ساعات بيحط حركة يوم 28 في كشف الشهر وساعات لأ. فاللي بيعمل الحساب هو الرقم:
+     بيكتب إجمالي الكشف اللي البنك بعته، والبرنامج يلاقي حركات الكارت اللي مجموعها
+     بيساوي الفرق ويعرضها عليه قبل ما يحوّلها للكشف الجاي. */
+  function stmtReconModal(card, closeCard) {
+    if (!card) return;
+    function word(n) { return n === 1 ? 'حركة واحدة' : n === 2 ? 'حركتين' : n <= 10 ? n + ' حركات' : n + ' حركة'; }
+    var base = M.stmtReconPlan(card.id, 0);
+    if (!base || !base.ok) { U.toast('مفيش كشف على الكارت ده لسه', 'err'); return; }
+    var canEdit = M.can('edit_txn');
+    U.modal({
+      title: 'ظبط كشف البنك — ' + card.name,
+      body: '<form id="sr-form" class="form-grid" novalidate>' +
+        '<div class="field span2"><label for="sr-total">إجمالي كشف البنك — كشف ' + U.fmtDate(base.close) + ' (مستحق ' + U.fmtDate(base.due) + ')</label>' +
+        '<input id="sr-total" class="input input-lg" type="number" inputmode="decimal" step="any" min="0" placeholder="0">' +
+        '<div class="hint">البرنامج حاسب <b>' + U.money(base.appTotal) + '</b> على الكشف ده. اكتب الرقم اللي البنك بعته، والبرنامج يلاقي الحركات اللي ناقصة ويعرضها عليك قبل ما تحوّلها.</div></div>' +
+        '<div class="span2" data-sr-out></div>' +
+        '</form>',
+      footer: '<button class="btn btn-ghost" data-close>إلغاء</button>' +
+        '<button class="btn btn-primary" type="button" data-sr-apply disabled>حوّل المختار للكشف الجاي</button>',
+      onMount: function (m, close) {
+        var input = m.querySelector('#sr-total');
+        var out = m.querySelector('[data-sr-out]');
+        var apply = m.querySelector('[data-sr-apply]');
+        var sel = {};
+        var plan = null;
+
+        function picked() {
+          return Object.keys(sel).filter(function (k) { return sel[k]; });
+        }
+        function selSum() {
+          var s = 0;
+          picked().forEach(function (id) { var t = M.txn(id); if (t) s += U.num(t.amount); });
+          return Math.round(s * 100) / 100;
+        }
+        function row(t) {
+          return '<label class="sr-row">' +
+            '<input type="checkbox" data-sr-id="' + U.esc(t.id) + '"' + (sel[t.id] ? ' checked' : '') + '>' +
+            '<span class="sr-d">' + U.fmtDate(t.date) + '</span>' +
+            '<span class="sr-n">' + U.esc(t.note || 'حركة') + '</span>' +
+            '<b class="sr-a">' + U.money(t.amount) + '</b></label>';
+        }
+        function paint() {
+          var raw = String(input.value == null ? '' : input.value);
+          if (raw === '') { out.innerHTML = ''; apply.disabled = true; sel = {}; plan = null; return; }
+          plan = M.stmtReconPlan(card.id, U.amount(raw));
+          if (!plan || !plan.ok) { out.innerHTML = '<div class="inline-note">مفيش كشف على الكارت ده لسه.</div>'; apply.disabled = true; return; }
+          if (plan.direction === 'none') {
+            out.innerHTML = '<div class="inline-note">الرقم مطابق للبرنامج — مفيش حاجة تتحوّل.</div>';
+            apply.disabled = true; sel = {}; return;
+          }
+          /* التحديد الافتراضي: المطابقة اللي البرنامج لاقاها */
+          sel = {};
+          (plan.exact ? plan.ids : (plan.closest ? plan.closest.ids : [])).forEach(function (id) { sel[id] = 1; });
+          var back = plan.direction === 'in';
+          var head = '<div class="sr-head">' +
+            '<div class="row-between"><span class="small muted">البرنامج</span><b>' + U.money(plan.appTotal) + '</b></div>' +
+            '<div class="row-between"><span class="small muted">البنك</span><b>' + U.money(plan.bankTotal) + '</b></div>' +
+            '<div class="row-between"><span class="small muted">' + (back ? 'البنك بيقول أكتر بـ' : 'الفرق') + '</span><b>' + U.money(plan.need) + '</b></div>' +
+            '</div>';
+          var note;
+          if (plan.exact) {
+            note = '<div class="small" style="color:var(--brand-dark);font-weight:700;margin:8px 0 4px">' +
+              'لقيت ' + word(picked().length) + ' مجموعها ' + U.money(plan.matched) +
+              ' — ' + (back ? 'ترجع لكشف ' + U.fmtDate(plan.close) : 'تنزل كشف ' + U.fmtDate(plan.nextClose) + ' (سداد ' + U.fmtDate(plan.nextDue) + ')') + '</div>';
+          } else {
+            note = '<div class="small" style="color:var(--danger);font-weight:700;margin:8px 0 4px">' +
+              'مفيش مجموعة حركات مجموعها بالمليم = ' + U.money(plan.need) +
+              (plan.closest ? ' — دي أقرب مطابقة (' + U.money(plan.closest.total) + ')' : '') +
+              '. علّم اللي البنك مش نزّله بنفسك.</div>';
+          }
+          var all = plan.candidates || [];
+          out.innerHTML = head + note +
+            (all.length ? '<div class="sr-list">' + all.map(row).join('') + '</div>' : '<div class="inline-note">مفيش حركات على الكشف ده.</div>') +
+            '<div class="sr-live" data-sr-live></div>';
+          live();
+          wire();
+        }
+        function live() {
+          var box = out.querySelector('[data-sr-live]');
+          if (!box || !plan) return;
+          var s = selSum();
+          var left = Math.round((plan.appTotal - s) * 100) / 100;
+          var okNow = Math.abs(left - plan.bankTotal) < 0.005;
+          box.innerHTML = '<div class="row-between"><span class="small muted">المختار</span><b>' + U.money(s) + '</b></div>' +
+            '<div class="row-between"><span class="small muted">' + (plan.direction === 'in' ? 'كشف ' + U.fmtDate(plan.close) : 'الباقي على كشف ' + U.fmtDate(plan.close)) + '</span>' +
+            '<b style="color:' + (okNow ? 'var(--brand-dark)' : 'var(--danger)') + '">' + U.money(plan.direction === 'in' ? plan.appTotal + s : left) + '</b></div>' +
+            (okNow ? '<div class="small" style="color:var(--brand-dark);font-weight:700">مطابق لرقم البنك ✓</div>' : '');
+          var n = picked().length;
+          apply.disabled = !n;
+          apply.textContent = plan.direction === 'in'
+            ? (n ? 'رجّع ' + word(n) + ' لكشف ' + U.fmtDate(plan.close) : 'رجّع المختار لكشف الشهر')
+            : (n ? 'حوّل ' + word(n) + ' للكشف الجاي' : 'حوّل المختار للكشف الجاي');
+        }
+        function wire() {
+          out.querySelectorAll('[data-sr-id]').forEach(function (cb) {
+            cb.onchange = function () {
+              sel[cb.getAttribute('data-sr-id')] = cb.checked ? 1 : 0;
+              live();
+            };
+          });
+        }
+        input.addEventListener('input', U.debounce(paint, 220));
+        setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
+
+        apply.onclick = function () {
+          if (!plan) return;
+          var ids = picked();
+          if (!ids.length) return;
+          if (!canEdit) { U.toast('مش مسموح لك تعدّل حركة.', 'err'); return; }
+          var n = M.applyStmtRecon(ids, plan.direction !== 'in');
+          if (!n) { U.toast('مفيش حاجة اتغيّرت', 'err'); return; }
+          close();
+          if (closeCard) closeCard();
+          U.toast(plan.direction === 'in'
+            ? 'رجّعت ' + word(n) + ' لكشف ' + U.fmtDate(plan.close)
+            : 'حوّلت ' + word(n) + ' لكشف ' + U.fmtDate(plan.nextClose) + ' — مستحق ' + U.fmtDate(plan.nextDue), 'ok');
+          App.render();
+        };
+      }
+    });
+  }
+
   /* ============================ الحسابات ============================ */
   Views.accounts = {
     title: 'الأرصدة',
@@ -570,6 +693,9 @@
           '<div class="row-between"><span class="small muted">المطلوب دفعه قبل ' + U.fmtDate(due.date) + '</span><b>' + U.money(due.amount) + '</b></div>' +
           (parts.length ? '<div class="small muted" style="margin-top:6px">منه ' + parts.join(' + ') + (st.overdue > 0.004 ? ' · متأخر ' + U.money(st.overdue) + ' من ' + U.fmtDate(st.due) : '') + '</div>' : '') +
           '<div class="stmt-title">الكشوف الشهرية</div>' + stmtHtml +
+          '<button type="button" class="btn btn-sm btn-ghost stmt-recon-btn" data-stmt-recon="' + U.esc(c.id) + '">' +
+          U.icon('check', 15) + ' ظبط كشف البنك</button>' +
+          '<div class="hint" style="margin-top:6px">لو البنك بعت رقم غير اللي فوق، اكتبه هنا والبرنامج يلاقي الحركات اللي مش في الكشف.</div>' +
           '</div>';
       })()) +
         '<form id="card-form" class="form-grid" novalidate>' +
@@ -584,6 +710,10 @@
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="card-form">حفظ</button>',
       onMount: function (m, close) {
+        var reconBtn = m.querySelector('[data-stmt-recon]');
+        if (reconBtn) reconBtn.onclick = function () {
+          stmtReconModal(M.card(reconBtn.getAttribute('data-stmt-recon')), close);
+        };
         var getCardColor = VH.colorWire(m, 'card-colors', c.color || M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length]);
         m.querySelector('#card-form').onsubmit = function (e) {
           e.preventDefault();

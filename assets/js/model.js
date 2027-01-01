@@ -1040,6 +1040,78 @@
       };
     },
 
+    /* ---------- مطابقة كشف البنك ---------- */
+    /* بندوّر على حركات الكارت اللي البنك مش حاططها في الكشف المستحق، بالرقم مش بالتاريخ */
+    stmtReconPlan: function (id, bankTotal) {
+      var c = M.card(id);
+      if (!c) return null;
+      var st = M.cardStatement(id);
+      var today = st.today;
+      var target = null;
+      if (st.hasBilled && st.billedCloseDate) {
+        target = (st.statements || []).filter(function (r) { return r.close === st.billedCloseDate; })[0] || null;
+      }
+      if (!target) target = (st.statements || []).filter(function (r) { return r.close > today && r.remaining > 0.004; })[0] || null;
+      if (!target) return { ok: false, reason: 'no-statement', card: c };
+      var appTotal = Math.round(U.num(target.remaining) * 100) / 100;
+      var bank = Math.round(U.num(bankTotal) * 100) / 100;
+      var diff = Math.round((appTotal - bank) * 100) / 100;
+      var direction = diff > 0.004 ? 'out' : diff < -0.004 ? 'in' : 'none';
+      var items = [];
+      M.db.transactions.forEach(function (t) {
+        if (t.historical || t.cardId !== id || t.payKind !== 'card') return;
+        if (t.type !== 'expense' && t.type !== 'loan') return;
+        /* الرصيد الافتتاحي مش حركة مشتريات بتاريخ — مش بندخّله في المطابقة */
+        if (t.opening || /رصيد\s*افتتاحي/.test(String(t.note || ''))) return;
+        if (M.cardCycleOf(c, t.date).close !== target.close) return;
+        if (direction === 'in' ? !t.stmtNext : !!t.stmtNext) return;
+        items.push({ id: t.id, date: t.date, cents: Math.round(U.num(t.amount) * 100), amount: U.num(t.amount), note: t.note || '' });
+      });
+      var need = Math.abs(diff);
+      var m = direction === 'none' ? { ids: [], cents: 0, exact: true, kind: '', closest: null } : reconMatch(items, Math.round(need * 100));
+      var nextCy = M.cardCycleOf(c, target.close);
+      return {
+        ok: true,
+        card: c,
+        close: target.close,
+        due: target.due,
+        appTotal: appTotal,
+        bankTotal: bank,
+        diff: diff,
+        direction: direction,
+        need: Math.round(need * 100) / 100,
+        candidates: items,
+        ids: m.ids,
+        matched: Math.round(m.cents) / 100,
+        exact: !!m.exact,
+        kind: m.kind || '',
+        closest: m.closest ? { ids: m.closest.ids, total: Math.round(m.closest.cents) / 100 } : null,
+        nextClose: nextCy.close,
+        nextDue: nextCy.due
+      };
+    },
+
+    /* تحويل مجموعة حركات لكشف الشهر الجاي (أو رجّعها) بحفظ واحد وسجل واحد */
+    applyStmtRecon: function (ids, next) {
+      if (!M.can('edit_txn')) return M.denied('مش مسموح لك تعدّل حركة.');
+      var n = 0, sum = 0;
+      (ids || []).forEach(function (id) {
+        var t = M.txn(id);
+        if (!t) return;
+        var val = next ? true : null;
+        if ((t.stmtNext || null) === val) return;
+        t.stmtNext = val;
+        sum += U.num(t.amount);
+        n++;
+        M.op({ op: 'txn_update', id: id, patch: { stmtNext: val }, kind: 'txn', action: next ? 'حوّل للكشف الجاي' : 'رجّع للكشف', summary: M.txnSummary(t) });
+      });
+      if (!n) return 0;
+      sortTxns();
+      M.persist();
+      M.log('txn', next ? 'حوّل للكشف الجاي' : 'رجّع للكشف', n + ' حركة — ' + U.money(sum));
+      return n;
+    },
+
     /* ---------- الحركات ---------- */
     personalAmount: function (t) {
       if (t.type !== 'expense') return 0;
@@ -2448,6 +2520,80 @@
 
     importDb: function (obj) { if (M.isMember() || !M.canWrite()) return M.denied('ده للمالك بس.'); var l = (M.db && M.db.log) || []; M.db = normalize(obj); M.db.log = l; M.log('data', 'استورد', 'نسخة احتياطية'); M.persist(); }
   };
+
+  /* ---------- مطابقة كشف البنك: نلاقي الحركات اللي البنك مش حاططها في الكشف ----------
+     البنك ساعات بياخد حركة يوم 28 في الكشف وساعات لأ، فالمطابقة بالرقم مش بالتاريخ:
+     بندوّر على مجموعة حركات مجموعها بيساوي الفرق بالمليم. أول حاجة بنجرّب «آخر الحركات»
+     لأن ده اللي بيحصل غالباً، وبعدها أي مجموعة مطابقة بأقل عدد حركات. */
+  function popcount(x) { var n = 0; while (x) { n += x & 1; x >>>= 1; } return n; }
+  function reconMatch(items, targetCents) {
+    var res = { ids: [], cents: 0, exact: false, kind: '', closest: null };
+    if (!items.length || targetCents <= 0) return res;
+    /* الأحدث الأول — عشان «آخر الحركات» تبقى هي أول تجربة */
+    var sorted = items.slice().sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      return 0;
+    });
+    /* 1) ذيل متصل: آخر k حركة */
+    var run = 0, tail = [];
+    for (var i = 0; i < sorted.length; i++) {
+      run += sorted[i].cents; tail.push(sorted[i].id);
+      if (run === targetCents) return { ids: tail.slice(), cents: run, exact: true, kind: 'tail', closest: null };
+      if (run > targetCents) break;
+    }
+    /* 2) أي مجموعة مطابقة — نتقابل في النص (أقل عدد حركات) */
+    var list = sorted.slice(0, 26);
+    var n = list.length, h = Math.floor(n / 2);
+    function sums(arr) {
+      var out = [{ s: 0, mask: 0 }];
+      for (var i = 0; i < arr.length; i++) {
+        var c = arr[i].cents, len = out.length;
+        for (var j = 0; j < len; j++) out.push({ s: out[j].s + c, mask: out[j].mask | (1 << i) });
+      }
+      return out;
+    }
+    var L = sums(list.slice(0, h)), R = sums(list.slice(h));
+    var rmap = {}, rsorted = [];
+    R.forEach(function (x) {
+      var cur = rmap[x.s];
+      var cnt = popcount(x.mask);
+      if (!cur) { rsorted.push(x.s); rmap[x.s] = { mask: x.mask, cnt: cnt }; }
+      else if (cnt < cur.cnt) rmap[x.s] = { mask: x.mask, cnt: cnt };
+    });
+    var best = null, bestCnt = 0;
+    L.forEach(function (x) {
+      var hit = rmap[targetCents - x.s];
+      if (!hit) return;
+      var total = popcount(x.mask) + hit.cnt;
+      if (!best || total < bestCnt) { best = { lm: x.mask, rm: hit.mask }; bestCnt = total; }
+    });
+    function idsOf(lm, rm) {
+      var out = [];
+      for (var i = 0; i < h; i++) if (lm & (1 << i)) out.push(list[i].id);
+      for (var j = 0; j < n - h; j++) if (rm & (1 << j)) out.push(list[h + j].id);
+      return out;
+    }
+    if (best) return { ids: idsOf(best.lm, best.rm), cents: targetCents, exact: true, kind: 'subset', closest: null };
+
+    /* 3) مفيش مطابقة بالمليم — أقرب مجموع (للعرض بس، لازم يختار بنفسه) */
+    rsorted.sort(function (a, b) { return a - b; });
+    var near = null;
+    L.forEach(function (x) {
+      var need = targetCents - x.s, lo = 0, hi = rsorted.length - 1, bestI = -1;
+      while (lo <= hi) {
+        var mid = (lo + hi) >> 1;
+        if (rsorted[mid] <= need) { bestI = mid; lo = mid + 1; } else hi = mid - 1;
+      }
+      [bestI, bestI + 1].forEach(function (idx) {
+        if (idx < 0 || idx >= rsorted.length) return;
+        var s = x.s + rsorted[idx], d = Math.abs(s - targetCents);
+        if (s <= 0) return;
+        if (!near || d < near.d) near = { lm: x.mask, rm: rmap[rsorted[idx]].mask, s: s, d: d };
+      });
+    });
+    if (near) res.closest = { ids: idsOf(near.lm, near.rm), cents: near.s };
+    return res;
+  }
 
   function sortTxns() {
     M.db.transactions.sort(function (a, b) {
