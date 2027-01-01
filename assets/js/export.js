@@ -154,6 +154,7 @@
         source: M.txnSourceName(t),
         note: t.note || '',
         amount: U.num(t.amount),
+        stmt: (t.payKind === 'card') ? (t.stmtNext ? 'الكشف الجاي' : 'تلقائي') : '',
         party: (t.thirdParty && t.thirdParty.name) ? (t.thirdParty.name + (rem > 0 ? ' (باقي ' + money(rem) + ')' : '')) : ''
       };
     });
@@ -491,16 +492,16 @@
   }
   function sheetTxn(r) {
     var rows = head('الحركات', r.rangeLabel + ' — ' + r.txns.length + ' حركة');
-    rows.push([H('التاريخ'), H('النوع'), H('التصنيف'), H('الجهة/الحساب'), H('الملاحظة'), H('المبلغ'), H('طرف تالت')]);
-    if (!r.txns.length) rows.push([C('مفيش حركات في الفترة دي', 6)]);
+    rows.push([H('التاريخ'), H('النوع'), H('التصنيف'), H('الجهة/الحساب'), H('الملاحظة'), H('المبلغ'), H('الكشف'), H('طرف تالت')]);
+    if (!r.txns.length) rows.push([C('مفيش حركات في الفترة دي', 7)]);
     r.txns.forEach(function (t) {
-      rows.push([C(dmy(t.date)), C(t.type), C(t.cat), C(t.source), C(t.note), N(t.amount), C(t.party)]);
+      rows.push([C(dmy(t.date)), C(t.type), C(t.cat), C(t.source), C(t.note), N(t.amount), C(t.stmt || ''), C(t.party)]);
     });
     rows.push([]);
     rows.push([C('إجمالي دخل الفترة', 3), N(r.totalIncome, 4)]);
     rows.push([C('إجمالي مصاريف الفترة', 3), N(r.totalExpense, 4)]);
     rows.push([C('الصافي', 3), N(r.totalNet, 4)]);
-    return { name: 'الحركات', rows: rows, cols: [12, 11, 18, 24, 34, 14, 26], freeze: 4 };
+    return { name: 'الحركات', rows: rows, cols: [12, 11, 18, 24, 34, 14, 13, 26], freeze: 4 };
   }
   function sheetBalances(r) {
     var rows = head('الأرصدة', 'الرصيد الحالي لحد دلوقتي — ' + nowStamp());
@@ -915,9 +916,9 @@
       sectionTitle('الحركات');
       table([
         { t: 'التاريخ', w: 0.8 }, { t: 'النوع', w: 0.7 }, { t: 'التصنيف', w: 1 }, { t: 'الجهة/الحساب', w: 1.2 },
-        { t: 'الملاحظة', w: 1.7 }, { t: 'المبلغ', w: 0.9 }
+        { t: 'الملاحظة', w: 1.6 }, { t: 'المبلغ', w: 0.9 }, { t: 'الكشف', w: 0.8 }
       ], r.txns.map(function (t) {
-        return [dmy(t.date), t.type, t.cat, t.source, t.note + (t.party ? ' · ' + t.party : ''), money(t.amount)];
+        return [dmy(t.date), t.type, t.cat, t.source, t.note + (t.party ? ' · ' + t.party : ''), money(t.amount), t.stmt || ''];
       }), { empty: 'مفيش حركات في الفترة دي' });
       y += 4;
       kv('إجمالي دخل الفترة', money(r.totalIncome), { rule: true });

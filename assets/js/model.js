@@ -858,13 +858,19 @@
       if (due <= close) due = new Date(close.getFullYear(), close.getMonth() + 1, days.d);
       return { close: U.isoOf(close), due: U.isoOf(due) };
     },
+    /* دورة الحركة على الكارت: تلقائي (حسب تاريخها) أو «الكشف الجاي» لو المستخدم نقلها */
+    cardTxnCycle: function (c, t) {
+      var cy = M.cardCycleOf(c, t.date);
+      if (t && t.stmtNext) cy = M.cardCycleOf(c, cy.close);
+      return cy;
+    },
     /* ميعاد سداد حركة على كارت — للعرض في السجل وتفاصيل الحركة */
     txnCardDue: function (t) {
       if (!t || t.historical || t.payKind !== 'card' || !t.cardId) return null;
       if (t.type !== 'expense' && t.type !== 'loan') return null;
       var c = M.card(t.cardId);
       if (!c) return null;
-      var cy = M.cardCycleOf(c, t.date);
+      var cy = M.cardTxnCycle(c, t);
       cy.card = c;
       return cy;
     },
@@ -942,7 +948,7 @@
         if (t.historical || t.cardId !== id || t.payKind !== 'card') return;
         if (t.type !== 'expense' && t.type !== 'loan') return;
         var isOpening = t.opening || /رصيد\s*افتتاحي/.test(String(t.note || ''));
-        rowOf(isOpening ? openCycle : M.cardCycleOf(c, t.date)).charged += U.num(t.amount);
+        rowOf(isOpening ? openCycle : M.cardTxnCycle(c, t)).charged += U.num(t.amount);
       });
       order.sort();
       var list = order.map(function (k) { return rows[k]; });

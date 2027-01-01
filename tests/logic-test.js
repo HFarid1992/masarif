@@ -813,6 +813,44 @@ console.log('\n— مفيش رصيد قديم متجمّع: كل كشف بيتح
   ok('والباقي في الكشف الجاي 1200', near(L.open, 1200), L.open);
 })();
 
+console.log('\n— «الكشف الجاي»: تحويل حركة لكشف الشهر اللي بعده —');
+(function () {
+  function db() {
+    return {
+      accounts: [{ id: 'a1', name: 'خزنة', kind: 'cash', opening: 10000, color: '#0e7c6b' }],
+      cards: [{ id: 'c1', name: 'فيزا', bank: 'بنك', limit: 100000, statementDay: 1, dueDay: 25, minPercent: 5, installments: [], color: '#3c7dd9', trackFrom: '2026-12-01' }],
+      categories: [{ id: 'cat-food', name: 'أكل', kind: 'expense', color: '#d98b3a' }],
+      parties: [], budgets: [], transactions: [], log: [], settings: { cardDaysMigrated: true }
+    };
+  }
+  M.init(null, db());
+  M.db.transactions.push({ id: 't1', type: 'expense', date: '2026-12-27', amount: 750, categoryId: 'cat-food', note: 'إنترنت', cardId: 'c1', payKind: 'card', qty: 1, unitPrice: 750 });
+  let st = M.cardStatement('c1', '2027-01-01');
+  ok('قبل التحويل: الحركة في كشف 1 يناير وميعادها 25 يناير', near(st.billed, 750) && st.due === '2027-01-25', [st.billed, st.due]);
+  ok('ميعاد سداد الحركة 25 يناير', M.txnCardDue(M.txn('t1')).due === '2027-01-25', M.txnCardDue(M.txn('t1')));
+
+  /* نحولها للكشف الجاي — التاريخ الحقيقي ما بيتغيّرش */
+  M.txn('t1').stmtNext = true;
+  st = M.cardStatement('c1', '2027-01-01');
+  ok('بعد التحويل: كشف 1 يناير فضى', near(st.billed, 0), st.billed);
+  ok('وظهر كشف 1 فبراير بـ750 مستحق 25 فبراير', near(st.open, 750) && st.openClose === '2027-02-01' && st.openDue === '2027-02-25', [st.open, st.openClose, st.openDue]);
+  ok('تاريخ الحركة زي ما هو', M.txn('t1').date === '2026-12-27', M.txn('t1').date);
+  ok('ميعاد سدادها بقى 25 فبراير', M.txnCardDue(M.txn('t1')).due === '2027-02-25', M.txnCardDue(M.txn('t1')));
+  ok('المستخدم ما اتغيرش', near(M.cardUsed('c1'), 750), M.cardUsed('c1'));
+
+  /* الرجوع لتلقائي بيرجّعها لكشف يناير */
+  M.txn('t1').stmtNext = null;
+  st = M.cardStatement('c1', '2027-01-01');
+  ok('الرجوع لـ«تلقائي» بيرجّع الحركة لكشف 1 يناير', near(st.billed, 750) && near(st.open, 0), [st.billed, st.open]);
+
+  /* سداد جزء في يناير بيتخصم من الكشف اللي فيه الحركة (1 فبراير) — لأن كشف يناير بقى فاضي */
+  M.txn('t1').stmtNext = true;
+  M.db.transactions.push({ id: 'p1', type: 'cardpay', date: '2027-01-20', amount: 300, accountId: 'a1', toCardId: 'c1', note: 'سداد' });
+  st = M.cardStatement('c1', '2027-01-21');
+  ok('سداد 300 في يناير نزل على كشف 1 فبراير والباقي 450', near(st.open, 450), st.open);
+  ok('وكشف 1 يناير لسه صفر', near(st.billed, 0), st.billed);
+})();
+
 console.log('\n— التخزين —');
 const ad = new Store.LocalAdapter();
 ad.save(M.db).then(() => ad.load()).then((loaded) => {

@@ -168,6 +168,13 @@
           }).join('') + '</select></div>' +
           '<div class="pr-acc"><label for="f-pay" class="lbl-sm">الحساب</label>' +
           '<select id="f-pay" class="select">' + VH.payOptionsOf(VH.payTypeOf(d.pay), d.pay) + '</select></div>' +
+          /* على الكارت بس: تنقل الحركة لكشف الشهر الجاي من غير ما تغيّر تاريخها */
+          '<div class="pr-stmt" id="stmt-wrap"' + (VH.payTypeOf(d.pay) === 'card' ? '' : ' hidden') + '>' +
+          '<label for="f-stmt" class="lbl-sm">الكشف</label>' +
+          '<select id="f-stmt" class="select">' +
+          '<option value="auto"' + (!d.stmtNext ? ' selected' : '') + '>تلقائي</option>' +
+          '<option value="next"' + (d.stmtNext ? ' selected' : '') + '>الكشف الجاي</option>' +
+          '</select></div>' +
           /* الدخل فلوس داخلة — مفيش خانة عمولة فيه */
           (d.type === 'income' ? '' :
           '<div class="pr-fee" id="fee-wrap" hidden>' +
@@ -373,6 +380,7 @@
           else d.catId = d.catItem || d.catMain || '';
         }
         if (g('#f-newcat') !== undefined) d.newCat = g('#f-newcat');
+        if (g('#f-stmt') !== undefined) d.stmtNext = g('#f-stmt') === 'next';
         if (g('#f-new-cat-item') !== undefined) d.newCatItem = g('#f-new-cat-item');
         if (g('#f-newcat-parent') !== undefined) d.newCatParent = g('#f-newcat-parent');
         if (g('#f-pay') !== undefined) d.pay = g('#f-pay');
@@ -410,10 +418,14 @@
           var avail = M.cardAvailable(payId);
           var card = M.card(payId);
           var cyc = '';
+          var stmtEl = form.querySelector('#f-stmt');
+          var push = !!(stmtEl && stmtEl.value === 'next');
           if (card) {
             var dEl = form.querySelector('#f-date');
             var cy = M.cardCycleOf(card, (dEl && dEl.value) || d.date || U.todayISO());
-            cyc = ' · هيتقفل كشف <b>' + U.fmtDate(cy.close) + '</b> ويتسدد <b>' + U.fmtDate(cy.due) + '</b>';
+            /* لو الحركة اتحوّلت للكشف الجاي، الكشف اللي بيهمّه هو اللي بعده */
+            if (push) cy = M.cardCycleOf(card, cy.close);
+            cyc = ' · ' + (push ? 'هيروح كشف' : 'هيتقفل كشف') + ' <b>' + U.fmtDate(cy.close) + '</b> ويتسدد <b>' + U.fmtDate(cy.due) + '</b>';
           }
           note.innerHTML = (amt ? 'هيبقى متاح <b>' + U.money(avail - amt) + '</b> بعد الحركة' : '') + cyc;
         }
@@ -592,6 +604,7 @@
         }
         if (e.target.id === 'f-pay') syncFee();
         if (e.target.id === 'f-date') payNote();
+        if (e.target.id === 'f-stmt') payNote();
         if (e.target.id === 'f-to') {
           var pcn = form.querySelector('#paycard-note');
           if (pcn) pcn.innerHTML = cardPayNoteHtml(e.target.value);
@@ -713,6 +726,9 @@
         accountId: pay[0] === 'acc' ? pay[1] : null,
         cardId: pay[0] === 'card' ? pay[1] : null
       };
+      /* «الكشف الجاي»: الحركة تفضل بتاريخها الحقيقي وتتحسب في الكشف اللي بعده.
+         لو رجع «تلقائي» بنكتب null صريح — updateTxn بيدمج، فمن غير كده العلامة تفضل. */
+      if (t.payKind === 'card') t.stmtNext = d.stmtNext ? true : null;
       if (d.type === 'expense' || d.type === 'income' || d.type === 'transfer') {
         var feeVal = Math.round(U.num(d.fee) * 100) / 100;
         t.fee = feeVal > 0 ? feeVal : 0;
@@ -1002,6 +1018,7 @@
           '<td class="col-date num" style="color:var(--ink-3);white-space:nowrap">' + mm + ' ' + dd + '</td>' +
           '<td class="col-desc"><span class="led-title">' + U.esc(title) + '</span> ' + VH.typeBadge(t) +
             (t.thirdParty ? ' <span class="small muted">· ' + U.esc(t.thirdParty.name) + '</span>' : '') +
+            (t.stmtNext ? ' <span class="stmt-next" title="متحوّلة لكشف الشهر الجاي — تاريخها زي ما هو">الكشف الجاي</span>' : '') +
             (function () { var cd = M.txnCardDue(t); return cd ? '<div class="small muted" style="margin-top:2px">سداد الكارت ' + U.fmtDate(cd.due) + '</div>' : ''; })() + '</td>' +
           '<td class="col-acc" style="color:var(--ink-3)">' + U.esc(M.txnSourceName(t)) + '</td>' +
           '<td class="col-cat" style="color:var(--ink-3)">' + U.esc(cat ? cat.name : '—') + '</td>' +
@@ -1048,6 +1065,13 @@
           all.indeterminate = on > 0 && on < boxes.length;
         }
       }
+
+      /* ضغطة على الصف تفتح تعديل الحركة — عشان «الكشف» يتغيّر من مكانه */
+      U.on(root, 'click', 'tr.led-tx-row', function (e, el) {
+        if (e.target && e.target.closest && e.target.closest('.sel-cell, input, label, button, a')) return;
+        var id = el.getAttribute('data-txn');
+        if (id) App.editTxn(id);
+      });
 
       U.on(root, 'change', '[data-sel]', function (e, el) {
         var id = el.getAttribute('data-sel');

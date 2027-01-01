@@ -195,6 +195,11 @@ html.sb-collapsed .app{--sidebar:72px}
 .led-logbar .select{flex:0 0 auto;width:auto;max-width:240px}
 .led-logbar .search{flex:1 1 220px;min-width:150px}
 .led-tx .badge{margin-right:6px}
+/* علامة «الكشف الجاي» — مش بادج النوع، لازم تفضل باينة على الموبايل */
+.led-tx .stmt-next{margin-right:6px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--warn-soft);color:var(--warn-ink);white-space:nowrap}
+@media (max-width:1000px){
+  .led-tx .stmt-next{display:block;width:-moz-fit-content;width:fit-content;margin:3px 0 0;font-size:10px;padding:1px 7px}
+}
 .led-tx tr.led-tx-row{cursor:pointer}
 .led-tx tr.led-tx-row.is-sel td{background:var(--brand-soft)}
 .led-tx tr.led-tx-row:hover td{background:var(--surface-2)}

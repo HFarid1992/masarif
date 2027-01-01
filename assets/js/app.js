@@ -620,6 +620,7 @@
         from: t.payKind === 'card' ? '' : (t.accountId || ''),
         to: t.toAccountId || t.toCardId || '',
         collectRef: t.refTxnId || '',
+        stmtNext: !!t.stmtNext,
         fee: t.fee || '',
         partyItem: t.partyItem || '', newLoanItem: ''
       };
