@@ -96,7 +96,7 @@
       }
       if (opts.compact) {
         return '<div class="pay-hero is-compact">' +
-          '<div class="ph-head"><span class="ph-lbl">إجمالي المطلوب دفعه قبل <b>' + U.fmtDate(pay.deadline) + '</b> <span class="small muted">· ' + pay.rows.length + ' كارت</span></span>' +
+          '<div class="ph-head"><span class="ph-lbl">إجمالي المطلوب دفعه قبل <b>' + U.fmtDate(pay.deadline) + '</b> <span class="small muted">· ' + pay.rows.length + ' من ' + ((window.M && M.db && M.db.cards) ? M.db.cards.length : pay.rows.length) + ' كروت</span></span>' +
           '<b class="ph-val">' + U.money(pay.total) + '</b></div></div>';
       }
       return '<div class="pay-hero">' +
