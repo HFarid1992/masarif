@@ -175,9 +175,15 @@ html.sb-collapsed .app{--sidebar:72px}
   .led-2sel{flex:1 1 100%;order:-1}
   .led-2sel .select{flex:1 1 0;min-width:0;font-size:12.5px;height:38px}
 }
-.led-table-wrap{border:0}
+.led-table-wrap{border:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .led-tx td{vertical-align:middle}
 .led-tx .led-title{font-weight:600;color:var(--ink)}
+/* تحت اسم الحساب: الطرف التالت / الكشف الجاي / سداد الكارت */
+.led-tx .col-acc .acc-meta{margin-top:2px;font-size:10.5px;line-height:1.45;white-space:normal;color:var(--ink-3)}
+.led-tx .col-acc .acc-meta .acc-dot,.led-tx .col-acc .acc-dot{opacity:.5;margin:0 6px}
+.led-tx .col-acc .acc-last4{opacity:.8;font-size:11px;letter-spacing:.2px}
+.led-tx .col-acc .acc-due{opacity:.8}
+.led-tx .col-acc .stmt-next{margin-right:0}
 .led-tx tbody tr{cursor:pointer}
 .led-tx .sel-cell{width:34px;padding-left:0}
 .led-empty{padding:20px 0}
@@ -188,15 +194,11 @@ html.sb-collapsed .app{--sidebar:72px}
 .logs-tabs .seg:hover{color:var(--ink)}
 @media (max-width:1000px){
   .led-logbar{padding-bottom:10px;gap:8px}
-  .led-tx .col-acc,.led-tx .col-cat{display:none}
-  .led-tx .col-date{width:74px!important}
-  .led-tx .badge{display:none}          /* المبلغ بلونه بيوضّح النوع */
-  .led-tx .col-desc .small.muted{display:none}
   .led-foot{gap:14px;font-size:11.5px}
 }
 
 /* ---------- جدول السجلات: أعمدة ثابتة عشان مايحصلش تشتيت ---------- */
-.led-tx{table-layout:fixed;width:100%}
+.led-tx{table-layout:fixed;width:100%;min-width:780px}
 .led-tx th,.led-tx td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .led-tx .led-title{font-weight:600}
 .led-logbar .select{flex:0 0 auto;width:auto;max-width:240px}

@@ -110,11 +110,16 @@
       var recent = M.db.transactions.slice(0, 7);
       var trs = recent.map(function (tx) {
         var cat = M.category(tx.categoryId);
-        var title = tx.note || (cat ? cat.name : (tx.partyItem || 'حركة'));
+        var catMain = cat ? (cat.parentId ? M.category(cat.parentId) : cat) : null;
+        var subName = (cat && cat.parentId) ? cat.name : (tx.partyItem || '');
+        var mainName = catMain ? catMain.name : '';
+        /* البيان = النص الحر بس. الصنف › البند بيتكتبوا تحته صغير — نفس منطق جدول الحركات */
+        var path = mainName ? (subName && subName !== mainName ? mainName + ' › ' + subName : mainName) : subName;
         var amt = VH.signedAmount(tx);
         return '<tr data-txn="' + U.esc(tx.id) + '">' +
           '<td class="num" style="color:var(--ink-3)">' + U.fmtDate(tx.date) + '</td>' +
-          '<td>' + U.esc(title) + '</td>' +
+          '<td>' + (tx.note ? '<span style="font-weight:600">' + U.esc(tx.note) + '</span>' : '<span class="muted">—</span>') +
+            (path ? '<div class="small muted">' + U.esc(path) + '</div>' : '') + '</td>' +
           '<td style="color:var(--ink-3)">' + U.esc(M.txnSourceName(tx)) + '</td>' +
           '<td class="num" style="text-align:left">' + amt + '</td></tr>';
       }).join('');

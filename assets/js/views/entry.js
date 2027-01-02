@@ -1032,29 +1032,55 @@
         '<span class="led-count">' + list.length + ' حركة</span>' +
         '</div>';
 
-      /* ---------- جدول الدفتر ---------- */
+      /* ---------- جدول الدفتر ----------
+         الترتيب بالعرض: التاريخ · الصنف · البند · طريقة الدفع · الحساب · الإجمالى
+         الصنف = التصنيف الرئيسي، البند = التصنيف الفرعي (أو بند الطرف في السلف)،
+         طريقة الدفع = الخزنة/بنك/محفظة/كارت (مستخرجة من الحساب أو الكارت). */
+      var payTypes = VH.payTypes();
       var rows = list.map(function (t) {
         var cat = M.category(t.categoryId);
-        var title = t.note || (cat ? cat.name : (t.partyItem || ((VH.TYPE_LABEL && VH.TYPE_LABEL[t.type]) || 'حركة')));
+        var catMain = cat ? (cat.parentId ? M.category(cat.parentId) : cat) : null;  /* الصنف */
+        var catSub = (cat && cat.parentId) ? cat : null;                             /* البند */
+        var srcName = M.txnSourceName(t);
+        var mainName = catMain ? catMain.name : '';
+        var subName = catSub ? catSub.name : (t.partyItem || '');
+        var payKey = VH.payTypeOf(t.payKind === 'card' ? ('card:' + t.cardId) : t.accountId);
+        var payLabel = '';
+        for (var pi = 0; pi < payTypes.length; pi++) { if (payTypes[pi].key === payKey) payLabel = payTypes[pi].label; }
+        /* عمود الحساب: التحصيل بيتعرض باسم الحساب اللي استلم بس، مش الجملة كلها */
+        var accName = (t.type === 'collect') ? ((M.account(t.accountId) || {}).name || srcName) : srcName;
+        var due = M.txnCardDue(t);
+        /* شارة النوع بتظهر بس لما اللون لوحده مايكفيش: سلفة/تحصيل/تحويل/سداد، أو مصروف مستحق بالكامل */
+        var showBadge = (t.type !== 'expense' && t.type !== 'income') || M.personalAmount(t) <= 0;
+        /* عمود طريقة الدفع: اسم الحساب/الكارت، وللكارت الاسم · النوع في نفس السطر (Bank CIB · كريدت كارد) */
+        var accBits = [];
+        var accMain = U.esc(accName);
+        if (payKey === 'card') {
+          var cc = M.card(t.cardId);
+          accMain += '<span class="acc-dot">·</span>' + U.esc(payLabel || 'كريدت كارد') +
+            (cc && cc.last4 ? ' <span class="acc-last4">••' + U.esc(cc.last4) + '</span>' : '');
+        }
+        if (t.thirdParty) accBits.push(U.esc(t.thirdParty.name));
+        if (t.stmtNext) accBits.push('<span class="stmt-next" title="متحوّلة لكشف الشهر الجاي — تاريخها زي ما هو">الكشف الجاي</span>');
+        if (due) accBits.push('<span class="acc-due">سداد الكارت ' + U.fmtDate(due.due) + '</span>');
+        var accMeta = accBits.join('<span class="acc-dot">·</span>');
         var day = String(t.date || '').slice(0, 10);
         var dd = day.slice(8, 10);
         var mm = U.monthLabel(day.slice(0, 7)).replace(/\s*\d{4}$/, '');
         return '<tr class="led-tx-row" data-txn="' + U.esc(t.id) + '" data-date="' + U.esc(day) + '">' +
           (canSel ? '<td class="sel-cell"><label class="sel-box" title="اختار الحركة"><input type="checkbox" data-sel="' + U.esc(t.id) + '"' + (sel[t.id] ? ' checked' : '') + '><span class="sel-tick"></span></label></td>' : '') +
           '<td class="col-date num" style="color:var(--ink-3);white-space:nowrap">' + mm + ' ' + dd + '</td>' +
-          '<td class="col-desc"><span class="led-title">' + U.esc(title) + '</span> ' + VH.typeBadge(t) +
-            (t.thirdParty ? ' <span class="small muted">· ' + U.esc(t.thirdParty.name) + '</span>' : '') +
-            (t.stmtNext ? ' <span class="stmt-next" title="متحوّلة لكشف الشهر الجاي — تاريخها زي ما هو">الكشف الجاي</span>' : '') +
-            (function () { var cd = M.txnCardDue(t); return cd ? '<div class="small muted" style="margin-top:2px">سداد الكارت ' + U.fmtDate(cd.due) + '</div>' : ''; })() + '</td>' +
-          '<td class="col-acc" style="color:var(--ink-3)">' + U.esc(M.txnSourceName(t)) + '</td>' +
-          '<td class="col-cat" style="color:var(--ink-3)">' + U.esc(cat ? cat.name : '—') + '</td>' +
+          '<td class="col-cat" style="color:var(--ink-3)">' + U.esc(mainName || '—') + '</td>' +
+          '<td class="col-sub" style="color:var(--ink-3)">' +
+            (showBadge ? VH.typeBadge(t) + (subName ? ' ' : '') : '') + U.esc(subName || (showBadge ? '' : '—')) + '</td>' +
+          '<td class="col-acc" style="color:var(--ink-3)">' + accMain + (accMeta ? '<div class="acc-meta">' + accMeta + '</div>' : '') + '</td>' +
           '<td class="col-amt num" style="text-align:left">' + VH.signedAmount(t) + '</td>' +
           '</tr>';
       }).join('');
 
       var head = '<tr>' +
         (canSel ? '<th style="width:34px"></th>' : '') +
-        '<th class="col-date" style="width:96px">التاريخ</th><th class="col-desc">البيان</th><th class="col-acc" style="width:150px">الحساب</th><th class="col-cat" style="width:130px">الصنف</th><th class="col-amt" style="width:110px;text-align:left">المبلغ</th></tr>';
+        '<th class="col-date" style="width:84px">التاريخ</th><th class="col-cat" style="width:110px">الصنف</th><th class="col-sub" style="width:200px">البند</th><th class="col-acc" style="width:230px">طريقة الدفع</th><th class="col-amt" style="width:120px;text-align:left">الإجمالى</th></tr>';
 
       var foot = '<div class="led-foot">' +
         '<span>مصاريف الشهر <b style="color:var(--money-out)">' + U.money(exp) + '</b></span>' +
