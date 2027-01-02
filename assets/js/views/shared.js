@@ -104,7 +104,7 @@
         '<div class="ph-head"><span class="ph-lbl">إجمالي المطلوب دفعه قبل <b>' + U.fmtDate(pay.deadline) + '</b></span>' +
         '<b class="ph-val">' + U.money(pay.total) + '</b></div>' +
         '<div class="ph-rows">' + pay.rows.map(function (r) {
-          return '<div class="ph-row"><span class="nm"><span class="dot" style="background:' + (r.card.color || '#5b45a8') + '"></span><span>' + U.esc(r.card.name) + '</span></span>' +
+          return '<div class="ph-row"><span class="nm"><span class="dot" style="background:' + M.tintOf(r.card.bank || r.card.name) + '"></span><span>' + U.esc(r.card.name) + '</span></span>' +
             '<span class="amt">' + U.money(r.amount, { bare: true }) + ' <span class="small muted">· ' + U.fmtDate(r.date) + '</span></span></div>';
         }).join('') + '</div>' +
         '<div class="ph-foot small muted">' + U.esc(opts.foot || 'المستحق المتجمّع + أي كشف بيتقفل وميعاد سداده قبل التاريخ ده') + '</div>' +

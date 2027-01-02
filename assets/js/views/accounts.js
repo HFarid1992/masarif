@@ -303,8 +303,8 @@
             /* لوجو البنك/المحفظة لو الاسم مطابق — والخزنة الكاش بتفضل بلونها */
             var lf = (a.kind !== 'cash' && window.Logos) ? Logos.file(a.bank && a.bank !== '—' ? a.bank : '', a.name) : null;
             if (lf) return Logos.html(lf);
-            var bc = a.color || M.brandColor(a.bank || a.name) || '';
-            var solid = !a.color && M.brandSolid(a.bank || a.name);
+            var bc = M.tintOf(a.bank || a.name);
+            var solid = M.brandSolid(a.bank || a.name);
             var icoStyle = !bc ? '' : (solid ? 'background:' + bc + ';color:#fff' : 'background:' + bc + '1a;color:' + bc);
             return '<span class="kind-ico ' + a.kind + '" style="' + icoStyle + '">' + U.icon(KIND_ICON[a.kind] || 'bank', 18) + '</span>';
           })() +
@@ -451,11 +451,9 @@
         '<div class="field" data-last4-field' + (a.kind === 'cash' ? ' hidden' : '') + '><label>آخر ٤ أرقام <span class="muted" style="font-weight:400">(اختياري)</span></label><input class="input" name="last4" inputmode="numeric" maxlength="4" value="' + U.esc(a.last4 || '') + '" placeholder="1234" dir="ltr"><div class="hint">لو عندك أكتر من حساب في نفس الجهة.</div></div>' +
         '<div class="field"><label>الرصيد الافتتاحي</label><input class="input" name="opening" type="number" step="any" value="' + U.num(a.opening) + '"><div class="hint">الفلوس اللي في الحساب قبل ما تبدأ تسجل هنا.</div></div>' +
         '<div class="field"><label>ملاحظة</label><input class="input" name="note" value="' + U.esc(a.note || '') + '" placeholder="اختياري"></div>' +
-        VH.colorField('acc-colors', a.color || '', 'لون الحساب', 'اللون ده بيظهر في الحساب وفي الرئيسية.') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="acc-form">حفظ</button>',
       onMount: function (m, close) {
-        var getAccColor = VH.colorWire(m, 'acc-colors', a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]);
         /* آخر ٤ أرقام للكروت والحسابات بس — الخزنة الكاش ملهاش آخر ٤ أرقام */
         var kindSel = m.querySelector('[name=kind]');
         var last4Field = m.querySelector('[data-last4-field]');
@@ -483,8 +481,7 @@
             bank: ent || '—',
             kind: kind,
             opening: U.amount(fd.get('opening')),
-            note: (fd.get('note') || '').trim(),
-            color: getAccColor() || a.color || M.PALETTE[M.db.accounts.length % M.PALETTE.length]
+            note: (fd.get('note') || '').trim()
           };
           var last4 = String(fd.get('last4') || '').replace(/\D/g, '').slice(-4);
           if (last4 && kind !== 'cash') data.last4 = last4;
@@ -574,7 +571,7 @@
           (function () {
             var lf = window.Logos ? Logos.file(c.bank || '', c.name) : null;
             if (lf) return Logos.html(lf);
-            var bc = c.color || M.brandColor(c.bank || c.name) || '#5b45a8';
+            var bc = M.tintOf(c.bank || c.name);
             return '<span class="kind-ico card" style="background:' + bc + '1a;color:' + bc + '">' + U.icon('card', 18) + '</span>';
           })() +
           '<div><div class="tile-name">' + U.esc(c.name) + '</div><div class="tile-sub">' + U.esc(c.bank || '') + '</div></div></div>' +
@@ -705,8 +702,6 @@
         '<div class="field"><label>يوم كشف الحساب</label><input class="input" name="statementDay" type="number" min="1" max="28" value="' + U.num(c.statementDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>يوم السداد</label><input class="input" name="dueDay" type="number" min="1" max="28" value="' + U.num(c.dueDay) + '"><div class="hint">يوم الشهر (1–28)</div></div>' +
         '<div class="field"><label>أقل نسبة سداد %</label><input class="input" name="minPercent" type="number" step="any" min="0" max="100" value="' + (c.minPercent || 5) + '"><div class="hint">البنوك غالباً 5%</div></div>' +
-
-        VH.colorField('card-colors', c.color || '', 'لون الكارت', 'اللون ده بيظهر في الكارت وفي الرئيسية.') +
         '</form>',
       footer: '<button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" type="submit" form="card-form">حفظ</button>',
       onMount: function (m, close) {
@@ -714,7 +709,6 @@
         if (reconBtn) reconBtn.onclick = function () {
           stmtReconModal(M.card(reconBtn.getAttribute('data-stmt-recon')), close);
         };
-        var getCardColor = VH.colorWire(m, 'card-colors', c.color || M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length]);
         m.querySelector('#card-form').onsubmit = function (e) {
           e.preventDefault();
           var fd = new FormData(e.target);
@@ -725,8 +719,7 @@
             limit: U.num(fd.get('limit')),
             statementDay: Math.min(28, Math.max(1, U.num(fd.get('statementDay')) || 1)),
             dueDay: Math.min(28, Math.max(1, U.num(fd.get('dueDay')) || 25)),
-            minPercent: U.num(fd.get('minPercent')) || 5,
-            color: getCardColor() || c.color || M.PALETTE[(M.db.cards.length + 3) % M.PALETTE.length]
+            minPercent: U.num(fd.get('minPercent')) || 5
           };
           var clast4 = String(fd.get('last4') || '').replace(/\D/g, '').slice(-4);
           if (clast4) data.last4 = clast4;

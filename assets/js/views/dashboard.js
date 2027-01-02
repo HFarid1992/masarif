@@ -143,7 +143,7 @@
           '<div class="led-block-head"><span class="led-block-title">الأرصدة</span><span class="small muted">' + accs.length + '</span></div>' +
           accs.map(function (a) {
             var b = M.accountBalance(a.id);
-            return '<div class="led-acc"><span class="nm"><span class="dot" style="background:' + (a.color || '#8b9a95') + '"></span><span>' + U.esc(a.name) + '</span></span>' +
+            return '<div class="led-acc"><span class="nm"><span class="dot" style="background:' + M.tintOf(a.bank || a.name) + '"></span><span>' + U.esc(a.name) + '</span></span>' +
               '<span class="amt" style="' + (b < 0 ? 'color:var(--money-out)' : '') + '">' + U.money(b, { bare: true }) + '</span></div>';
           }).join('') +
           '</div>';
@@ -204,7 +204,7 @@
         var total = accs.reduce(function (t, a) { return t + M.accountBalance(a.id); }, 0);
         var rows = accs.map(function (a) {
           var b = M.accountBalance(a.id);
-          return '<div class="cash-row"><span class="cash-dot" style="background:' + (a.color || '#8b9a95') + '"></span>' +
+          return '<div class="cash-row"><span class="cash-dot" style="background:' + M.tintOf(a.bank || a.name) + '"></span>' +
             '<span class="cash-name">' + U.esc(a.name) + '</span>' +
             '<b class="cash-amt' + (b < 0 ? ' neg' : '') + '">' + U.money(b) + '</b></div>';
         }).join('');
