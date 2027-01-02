@@ -177,9 +177,13 @@ html.sb-collapsed .app{--sidebar:72px}
 }
 .led-table-wrap{border:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .led-tx td{vertical-align:middle}
-/* كل الأعمدة في النص — العناوين والخلايا، زي الإكسل.
+/* محاذاة كل عمود لوحده (عناوين وخلايا):
+   التاريخ والصنف من اليمين · البند | بيان في الوسط · طريقة الدفع والإجمالى من الشمال.
    لازم specificity أعلى من `table.tb th` اللي في app.css (text-align:right)، وإلا العناوين تفضل يمين. */
 table.tb.led-tx th,table.tb.led-tx td{text-align:center}
+table.tb.led-tx .col-date,table.tb.led-tx .col-cat{text-align:right}
+table.tb.led-tx .col-sub{text-align:center}
+table.tb.led-tx .col-acc,table.tb.led-tx .col-amt{text-align:left}
 .led-tx .led-title{font-weight:600;color:var(--ink)}
 /* تحت اسم الحساب: الطرف التالت / الكشف الجاي / سداد الكارت */
 .led-tx .col-acc .acc-meta{margin-top:2px;font-size:10.5px;line-height:1.45;white-space:normal;color:var(--ink-3)}
