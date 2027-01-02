@@ -947,11 +947,10 @@
     render: function () {
       var f = M.state.txFilter;
       if (!f.kind) f.kind = 'all';
-      /* النوع المختار (خزنة/بنك/محفظة/كارت) — والخانة التانية بتعرض حساباته */
-      var KIND_LABEL2 = { cash: 'الخزنة', bank: 'حسابات بنكية', wallet: 'محافظ', card: 'كروت' };
-      var kindOk = f.kind === 'all' || f.kind === 'card'
-        ? true
-        : M.db.accounts.some(function (a) { return a.kind === f.kind; });
+      /* النوع المختار (خزنة/بنك/محفظة/كارت) — والخانة التانية بتعرض حساباته.
+         نفس الأسماء بالظبط اللي في «طريقة الدفع» في فورم الإضافة (VH.payTypes). */
+      var kindTypes = VH.payTypes();
+      var kindOk = f.kind === 'all' || kindTypes.some(function (t) { return t.key === f.kind; });
       if (!kindOk) f.kind = 'all';
       var curKind = f.kind;
       var all = M.inMonth(M.state.month, null, M.state.day || null);
@@ -1011,10 +1010,8 @@
         '<div class="led-2sel">' +
         '<select class="select" id="f-kind" aria-label="الحسابات والكروت">' +
           '<option value="all"' + (curKind === 'all' ? ' selected' : '') + '>الحسابات والكروت</option>' +
-          ['cash', 'bank', 'wallet', 'card'].filter(function (k) {
-            return k === 'card' ? M.db.cards.length > 0 : M.db.accounts.some(function (a) { return a.kind === k; });
-          }).map(function (k) {
-            return '<option value="' + k + '"' + (curKind === k ? ' selected' : '') + '>' + KIND_LABEL2[k] + '</option>';
+          kindTypes.map(function (t) {
+            return '<option value="' + t.key + '"' + (curKind === t.key ? ' selected' : '') + '>' + t.label + '</option>';
           }).join('') +
         '</select>' +
         /* خانة ٢: الحساب جوه النوع ده — أو كل الحسابات */
