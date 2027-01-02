@@ -1070,6 +1070,15 @@
         if (t.stmtNext) accBits.push('<span class="stmt-next" title="متحوّلة لكشف الشهر الجاي — تاريخها زي ما هو">الكشف الجاي</span>');
         if (due) accBits.push('<span class="acc-due">سداد الكارت ' + U.fmtDate(due.due) + '</span>');
         var accMeta = accBits.join('<span class="acc-dot">·</span>');
+        /* البيان: بيتعرض سطر صغير تحت البند لما يكون موجود — الافتراضي اللي البرنامج بيكتبه لوحده مش بيتعرض */
+        var noteTxt = (t.note || '').trim();
+        if (noteTxt) {
+          var pn = (t.thirdParty && t.thirdParty.name) || '';
+          if ((t.type === 'loan' && noteTxt === 'سلفة لـ ' + pn) ||
+              (t.type === 'collect' && pn && noteTxt.indexOf('تحصيل من ' + pn) === 0) ||
+              noteTxt.indexOf('زيادة تحصيل') === 0 ||
+              noteTxt === 'تحويل بين الحسابات' || noteTxt === 'سداد كارت') noteTxt = '';
+        }
         var day = String(t.date || '').slice(0, 10);
         var dd = day.slice(8, 10);
         var mm = U.monthLabel(day.slice(0, 7)).replace(/\s*\d{4}$/, '');
@@ -1078,7 +1087,9 @@
           '<td class="col-date num" style="color:var(--ink-3);white-space:nowrap">' + mm + ' ' + dd + typeBadge + '</td>' +
           '<td class="col-cat" style="color:var(--ink-3)">' + U.esc(mainName || '—') + '</td>' +
           '<td class="col-sub" style="color:var(--ink-3)">' +
-            (showBadge ? VH.typeBadge(t) + (subName ? ' ' : '') : '') + U.esc(subName || (showBadge ? '' : '—')) + '</td>' +
+            (showBadge ? VH.typeBadge(t) + (subName ? ' ' : '') : '') +
+            (subName ? U.esc(subName) : (noteTxt ? '' : (showBadge ? '' : '—'))) +
+            (noteTxt ? (subName ? '<span class="sub-sep">|</span>' : '') + '<span class="sub-note-inline">' + U.esc(noteTxt) + '</span>' : '') + '</td>' +
           '<td class="col-acc" style="color:var(--ink-3)">' + accMain + (accMeta ? '<div class="acc-meta">' + accMeta + '</div>' : '') + '</td>' +
           '<td class="col-amt num" style="text-align:left">' + VH.signedAmount(t) + '</td>' +
           '</tr>';
@@ -1086,7 +1097,7 @@
 
       var head = '<tr>' +
         (canSel ? '<th style="width:34px"></th>' : '') +
-        '<th class="col-date" style="width:128px">التاريخ</th><th class="col-cat" style="width:110px">الصنف</th><th class="col-sub" style="width:200px">البند</th><th class="col-acc" style="width:230px">طريقة الدفع</th><th class="col-amt" style="width:120px;text-align:left">الإجمالى</th></tr>';
+        '<th class="col-date" style="width:128px">التاريخ</th><th class="col-cat" style="width:110px">الصنف</th><th class="col-sub" style="width:240px">البند | بيان</th><th class="col-acc" style="width:230px">طريقة الدفع</th><th class="col-amt" style="width:120px;text-align:left">الإجمالى</th></tr>';
 
       var foot = '<div class="led-foot">' +
         '<span>مصاريف الشهر <b style="color:var(--money-out)">' + U.money(exp) + '</b></span>' +

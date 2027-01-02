@@ -290,6 +290,9 @@
     resetViewState: function () {
       var st = (window.M && M.state) || {};
       st.settingsSec = '';
+      /* الخروج من شاشة «تعديل حركة» كان بيسيب مسودتها في الذاكرة،
+         فلما تفتح «إضافة حركة» بعدها كانت بتورّث البيان والمبلغ والصنف من الحركة اللي كنت بتعدّلها. */
+      if (App.current === 'add' && st.editingId) st.draft = null;
       st.editingId = null;
       if (st.txFilter) st.txFilter = { type: 'all', src: 'all', srcType: 'all', q: '' };
       st.selTxns = {};

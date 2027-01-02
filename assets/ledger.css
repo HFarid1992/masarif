@@ -183,6 +183,9 @@ html.sb-collapsed .app{--sidebar:72px}
 .led-tx .col-acc .acc-meta .acc-dot,.led-tx .col-acc .acc-dot{opacity:.5;margin:0 6px}
 .led-tx .col-acc .acc-last4{opacity:.8;font-size:11px;letter-spacing:.2px}
 .led-tx .col-acc .acc-due{opacity:.8}
+/* البيان جنب البند في نفس السطر: البند | البيان — بيظهر بس لما يكون مكتوب */
+.led-tx .col-sub .sub-sep{opacity:.45;margin:0 6px}
+.led-tx .col-sub .sub-note-inline{color:var(--ink-2);opacity:.9}
 .led-tx .col-acc .stmt-next{margin-right:0}
 .led-tx tbody tr{cursor:pointer}
 .led-tx .sel-cell{width:34px;padding-left:0}
@@ -198,7 +201,7 @@ html.sb-collapsed .app{--sidebar:72px}
 }
 
 /* ---------- جدول السجلات: أعمدة ثابتة عشان مايحصلش تشتيت ---------- */
-.led-tx{table-layout:fixed;width:100%;min-width:830px}
+.led-tx{table-layout:fixed;width:100%;min-width:870px}
 .led-tx th,.led-tx td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .led-tx .led-title{font-weight:600}
 .led-logbar .select{flex:0 0 auto;width:auto;max-width:240px}
