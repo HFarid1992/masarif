@@ -26,8 +26,6 @@
     current: 'dashboard',
     saving: false,
     bound: false,
-    /* زرار «حركة جديدة»: 'none' = القائمة بس، 'logs' = كمان زرار صغير في هيدر صفحة الحركات */
-    quickAddScope: 'logs',
 
     canEdit: function () { return !(window.Auth && Auth.canEdit) || Auth.canEdit(); },
     can: function (what) { return !(window.Auth && Auth.can) || Auth.can(what); },
@@ -530,8 +528,6 @@
           (App.dayActive() ? '<button class="mn-btn mn-x" data-mclear aria-label="اعرض الشهر كله" title="اعرض الشهر كله">' + U.icon('x', 14) + '</button>' : '') +
           '<button class="mn-btn" data-m="1" aria-label="الشهر التالي">' + U.icon('chevronLeft', 16) + '</button>' +
           '</div>' : '') +
-        (App.quickAddScope === 'logs' && App.current === 'logs' && App.logsTab() === 'txn' && App.can('add_txn')
-          ? '<button class="btn btn-primary btn-sm" data-quick-add aria-label="حركة جديدة" title="حركة جديدة">' + U.icon('plus', 15) + '<span class="qa-lbl">حركة جديدة</span></button>' : '') +
         themeBtn('theme-btn-top') +
         '</div>';
 
