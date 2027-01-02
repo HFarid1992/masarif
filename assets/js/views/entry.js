@@ -1040,11 +1040,14 @@
       var payTypes = VH.payTypes();
       var rows = list.map(function (t) {
         var cat = M.category(t.categoryId);
+        /* التحصيل بيتسجل من غير صنف/بند — بناخدهم من الحركة اللي اتحصّلت (refTxnId) */
+        var refTx = (t.type === 'collect' && t.refTxnId) ? M.txn(t.refTxnId) : null;
+        if (!cat && refTx && refTx.categoryId) cat = M.category(refTx.categoryId);
         var catMain = cat ? (cat.parentId ? M.category(cat.parentId) : cat) : null;  /* الصنف */
         var catSub = (cat && cat.parentId) ? cat : null;                             /* البند */
         var srcName = M.txnSourceName(t);
         var mainName = catMain ? catMain.name : '';
-        var subName = catSub ? catSub.name : (t.partyItem || '');
+        var subName = catSub ? catSub.name : (t.partyItem || (refTx && refTx.partyItem) || '');
         var payKey = VH.payTypeOf(t.payKind === 'card' ? ('card:' + t.cardId) : t.accountId);
         var payLabel = '';
         for (var pi = 0; pi < payTypes.length; pi++) { if (payTypes[pi].key === payKey) payLabel = payTypes[pi].label; }
