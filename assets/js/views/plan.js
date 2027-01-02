@@ -754,6 +754,7 @@
   /* أقسام صفحة الإعدادات — الترتيب اللي المستخدم وافق عليه */
   var SETTINGS_SECS = [
     { key: 'data', name: 'البيانات والنسخ الاحتياطي', desc: 'تصدير واستيراد ومسح', icon: 'download' },
+    { key: 'sync', name: 'المزامنة', desc: 'Supabase والتنقل بين الأجهزة', icon: 'transfer' },
     { key: 'security', name: 'الأمان والقفل التلقائي', desc: 'قفل تلقائي وباسورد', icon: 'lock' },
     { key: 'users', name: 'المستخدمون والصلاحيات', desc: 'مين يفتح التطبيق', icon: 'users' },
     { key: 'about', name: 'عن التطبيق', desc: 'الإصدار والتفاصيل', icon: 'info' }
@@ -844,8 +845,8 @@
         '<div class="s-s">الإصدار ' + U.esc(App.version()) + ' · تاريخ الإصدار ' + U.esc((window.APP_VERSION || {}).released || '—') + '</div></div>' +
         '</div></div></div>';
 
-      /* ---------- التخزين والمزامنة: زرار واحد تشغيل/إيقاف ---------- */
-      html += '\u0001about\u0001' + '<div class="card">' + VH.cardHead('المزامنة مع Supabase', remote ? 'دلوقتي: شغالة' : 'دلوقتي: مقفولة') +
+      /* ---------- المزامنة: كارت لوحده، مش جوه كارت «عن التطبيق» ---------- */
+      html += '\u0001sync\u0001' + '<div class="card">' + VH.cardHead('المزامنة مع Supabase', remote ? 'دلوقتي: شغالة' : 'دلوقتي: مقفولة') +
         '<div class="card-pad">' +
         '<div class="setting-row"><div><div class="s-t">المزامنة مع Supabase</div>' +
         '<div class="s-s">' + (remote
@@ -878,7 +879,7 @@
             '<div class="s-s">الباسورد بيتاح بعد ربط Supabase — في الوضع المحلي مفيش حساب ولا باسورد أصلاً.</div></div>' +
             '<span class="badge">مش متاح</span></div>' +
             '<div class="help">عشان تضيف مستخدمين وتحدد كل واحد يشوف إيه، لازم تكون متزامن مع Supabase. دلوقتي بياناتك على الجهاز ده بس، ومفيش مستخدمين تانيين.</div>' +
-          '<div class="row" style="margin-top:12px"><button class="btn btn-sm" data-goto-sec="about">افتح التخزين والمزامنة</button></div></div></div>';
+          '<div class="row" style="margin-top:12px"><button class="btn btn-sm" data-goto-sec="sync">افتح المزامنة</button></div></div></div>';
       }
       if (remote) {
         html += '\u0001users\u0001' + '<div class="card">' + VH.cardHead('المستخدمون والصلاحيات', 'اللي يقدروا يفتحوا التطبيق — وكل واحد بيشوف إيه') +

@@ -8,6 +8,7 @@
 
   var NAV = [
     { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
+    { id: 'add', label: 'حركة جديدة', icon: 'plus' },
     { id: 'accounts', label: 'الأرصدة', icon: 'wallet' },
     { id: 'cards', label: 'كريدت كارد', icon: 'card' },
     { id: 'debt', label: 'المديونية', icon: 'user' },
@@ -25,6 +26,8 @@
     current: 'dashboard',
     saving: false,
     bound: false,
+    /* زرار «حركة جديدة»: 'none' = القائمة بس، 'logs' = كمان زرار صغير في هيدر صفحة الحركات */
+    quickAddScope: 'logs',
 
     canEdit: function () { return !(window.Auth && Auth.canEdit) || Auth.canEdit(); },
     can: function (what) { return !(window.Auth && Auth.can) || Auth.can(what); },
@@ -383,7 +386,11 @@
 
       if (!sb._bound) {
         sb._bound = true;
-        U.on(sb, 'click', '[data-nav]', function (e, el) { App.go(el.getAttribute('data-nav')); });
+        U.on(sb, 'click', '[data-nav]', function (e, el) {
+          var id = el.getAttribute('data-nav');
+          if (id === 'add') { M.state.editingId = null; M.state.draft = null; }
+          App.go(id);
+        });
         U.on(sb, 'click', '[data-sb-toggle]', function () { App.toggleSidebar(); });
       }
     },
@@ -523,7 +530,8 @@
           (App.dayActive() ? '<button class="mn-btn mn-x" data-mclear aria-label="اعرض الشهر كله" title="اعرض الشهر كله">' + U.icon('x', 14) + '</button>' : '') +
           '<button class="mn-btn" data-m="1" aria-label="الشهر التالي">' + U.icon('chevronLeft', 16) + '</button>' +
           '</div>' : '') +
-        (App.current !== 'add' && App.can('add_txn') ? '<button class="btn btn-primary" data-quick-add>' + U.icon('plus', 17) + ' حركة جديدة</button>' : '') +
+        (App.quickAddScope === 'logs' && App.current === 'logs' && App.logsTab() === 'txn' && App.can('add_txn')
+          ? '<button class="btn btn-primary btn-sm" data-quick-add aria-label="حركة جديدة" title="حركة جديدة">' + U.icon('plus', 15) + '<span class="qa-lbl">حركة جديدة</span></button>' : '') +
         themeBtn('theme-btn-top') +
         '</div>';
 
@@ -541,18 +549,10 @@
       }
     },
 
-    /* الزرار الدائري العايم على الموبايل — فوق شريط التنقل وبعيد عن أي حاجة تتلمس */
+    /* الزرار الدائري العايم اتشال: «حركة جديدة» بقت بند في القائمة بس */
     buildFab: function () {
       var old = document.getElementById('fab');
       if (old) old.remove();
-      if (!App.can('add_txn') || App.current === 'add' || App.current === 'settings') return;
-      var b = document.createElement('button');
-      b.id = 'fab';
-      b.className = 'fab-add';
-      b.setAttribute('aria-label', 'حركة جديدة');
-      b.setAttribute('data-quick-add', '');
-      b.innerHTML = U.icon('plus', 26);
-      document.body.appendChild(b);
     },
 
     buildTabbar: function () {
@@ -584,7 +584,7 @@
     },
 
     moreSheet: function () {
-      var rest = App.nav().filter(function (n) { return ['dashboard', 'logs', 'cards', 'add'].indexOf(n.id) === -1; });
+      var rest = App.nav().filter(function (n) { return ['dashboard', 'logs', 'cards'].indexOf(n.id) === -1; });
       U.modal({
         title: 'المزيد',
         body: '<div class="list" style="margin:0 -20px">' + rest.map(function (n) {
@@ -596,7 +596,11 @@
           '<div class="more-version">' + U.esc(App.version()) + '</div>',
         onMount: function (m, close) {
           m.querySelectorAll('[data-more]').forEach(function (b) {
-            b.onclick = function () { close(); App.go(b.getAttribute('data-more')); };
+            b.onclick = function () {
+              var id = b.getAttribute('data-more');
+              if (id === 'add') { M.state.editingId = null; M.state.draft = null; }
+              close(); App.go(id);
+            };
           });
         }
       });

@@ -715,11 +715,13 @@ html[data-theme="light"] .boot-mark img.ico-dark{display:none}
   .tab.active{color:var(--brand-dark)}
   .tab svg{opacity:.8}
   .tab.active svg{opacity:1}
-  /* على الموبايل: زرار «حركة جديدة» في الهيدر بيتشال، والباقي الزرار الدائري العايم فوق شريط التنقل */
-  .topbar-actions [data-quick-add]{display:none}
+  /* على الموبايل: زرار «حركة جديدة» الصغير بيفضل في هيدر صفحة الحركات — بحجم مضغوط عشان يعدّي في سطر واحد */
+  .topbar-actions [data-quick-add]{padding:7px 10px;font-size:12px;gap:5px;height:34px}
+  /* شاشات ضيقة (≤400px): الزرار يبقى أيقونة + بس عشان يعدّي في سطر واحد مع شريط الشهر */
+  @media (max-width:400px){ .topbar-actions [data-quick-add]{padding:0;width:34px;justify-content:center} .topbar-actions .qa-lbl{display:none} }
   .fab-add{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:linear-gradient(150deg,var(--brand-grad-a),var(--brand-grad-b));color:var(--on-brand);display:grid;place-items:center;border:0;box-shadow:0 10px 24px rgba(10,95,82,.38);cursor:pointer;z-index:60}
   .fab-add:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
-  .main{padding-bottom:200px}   /* مساحة للزرار العايم فوق شريط التنقل — ما يغطّيش آخر صف */
+  .main{padding-bottom:96px}   /* مساحة لشريط التنقل السفلي — ما يغطّيش آخر صف */
   .form-grid{grid-template-columns:1fr}
   .kpis{grid-template-columns:1fr 1fr;gap:10px}
   .cash-pop{left:10px;right:10px!important;top:auto!important;bottom:calc(76px + env(safe-area-inset-bottom));width:auto!important;max-height:56vh;border-radius:18px}
