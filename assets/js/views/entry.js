@@ -946,10 +946,25 @@
 
     render: function () {
       var f = M.state.txFilter;
+      if (!f.kind) f.kind = 'all';
+      /* النوع المختار (خزنة/بنك/محفظة/كارت) — والخانة التانية بتعرض حساباته */
+      var KIND_LABEL2 = { cash: 'الخزنة', bank: 'حسابات بنكية', wallet: 'محافظ', card: 'كروت' };
+      var kindOk = f.kind === 'all' || f.kind === 'card'
+        ? true
+        : M.db.accounts.some(function (a) { return a.kind === f.kind; });
+      if (!kindOk) f.kind = 'all';
+      var curKind = f.kind;
       var all = M.inMonth(M.state.month, null, M.state.day || null);
-      /* النوع المختار (خزنة/بنك/محفظة/كارت) بيفلتر لوحده لحد ما يختار حساب معيّن */
+      /* النوع المختار بيفلتر لوحده لحد ما يختار حساب معيّن */
       var list = all.filter(function (t) {
         if (f.type !== 'all' && t.type !== f.type) return false;
+        if (curKind === 'card') {
+          if (!t.cardId && !t.toCardId) return false;
+        } else if (curKind !== 'all') {
+          var ka = t.accountId ? M.account(t.accountId) : null;
+          var kb = t.toAccountId ? M.account(t.toAccountId) : null;
+          if (!((ka && ka.kind === curKind) || (kb && kb.kind === curKind))) return false;
+        }
         if (f.src !== 'all') {
           if (f.src.indexOf('acc:') === 0 && t.accountId !== f.src.slice(4) && t.toAccountId !== f.src.slice(4)) return false;
           else if (f.src.indexOf('card:') === 0 && t.cardId !== f.src.slice(5) && t.toCardId !== f.src.slice(5)) return false;
@@ -992,16 +1007,30 @@
         '<div class="pill-tabs">' + chips.map(function (c) {
           return '<button class="chip ' + (f.type === c[0] ? 'active' : '') + '" data-ftype="' + c[0] + '">' + c[1] + '</button>';
         }).join('') + '</div>' +
-        '<select class="select" id="f-src" style="min-width:150px">' + (function () {
-          var out = '<option value="all">كل الحسابات والكروت</option>';
-          M.accountsOrdered().forEach(function (a) {
-            out += '<option value="acc:' + a.id + '"' + (f.src === 'acc:' + a.id ? ' selected' : '') + '>' + U.esc(a.name) + (a.kind === 'cash' ? ' · خزنة' : '') + (a.last4 ? ' ••' + U.esc(a.last4) : '') + '</option>';
-          });
-          M.cardsOrdered().forEach(function (c) {
-            out += '<option value="card:' + c.id + '"' + (f.src === 'card:' + c.id ? ' selected' : '') + '>' + U.esc(c.name) + (c.last4 ? ' ••' + U.esc(c.last4) : '') + '</option>';
-          });
-          return out;
-        })() + '</select>' +
+        /* خانتين جنب بعض: النوع، وبعده الحساب */
+        '<div class="led-2sel">' +
+        '<select class="select" id="f-kind" aria-label="الحسابات والكروت">' +
+          '<option value="all"' + (curKind === 'all' ? ' selected' : '') + '>الحسابات والكروت</option>' +
+          ['cash', 'bank', 'wallet', 'card'].filter(function (k) {
+            return k === 'card' ? M.db.cards.length > 0 : M.db.accounts.some(function (a) { return a.kind === k; });
+          }).map(function (k) {
+            return '<option value="' + k + '"' + (curKind === k ? ' selected' : '') + '>' + KIND_LABEL2[k] + '</option>';
+          }).join('') +
+        '</select>' +
+        /* خانة ٢: الحساب جوه النوع ده — أو كل الحسابات */
+        '<select class="select" id="f-src" aria-label="الحساب"' + (curKind === 'all' ? ' disabled' : '') + '>' +
+          '<option value="all">' + (curKind === 'card' ? 'كل الكروت' : 'كل الحسابات') + '</option>' +
+          (curKind === 'card'
+            ? M.cardsOrdered().map(function (c) {
+                return '<option value="card:' + c.id + '"' + (f.src === 'card:' + c.id ? ' selected' : '') + '>' +
+                  U.esc(c.name) + (c.last4 ? ' ••' + U.esc(c.last4) : '') + ' — ' + U.money(M.cardUsed(c.id), { bare: true }) + '</option>';
+              }).join('')
+            : (curKind === 'all' ? '' : M.accountsOrdered().filter(function (a) { return a.kind === curKind; }).map(function (a) {
+                return '<option value="acc:' + a.id + '"' + (f.src === 'acc:' + a.id ? ' selected' : '') + '>' +
+                  U.esc(a.name) + (a.last4 ? ' ••' + U.esc(a.last4) : '') + ' — ' + U.money(M.accountBalance(a.id), { bare: true }) + '</option>';
+              }).join(''))) +
+        '</select>' +
+        '</div>' +
         '<div class="search grow"><span>' + U.icon('search', 16) + '</span><input class="input" id="f-q" placeholder="دوّر على بيان أو صنف…" value="' + U.esc(f.q) + '"></div>' +
         '<span class="led-count">' + list.length + ' حركة</span>' +
         '</div>';
@@ -1115,6 +1144,13 @@
         M.state.selTxns = {};
         App.render();
       });
+      var kindSel = root.querySelector('#f-kind');
+      if (kindSel) kindSel.onchange = function () {
+        f.kind = kindSel.value;
+        f.src = 'all';
+        M.state.selTxns = {};
+        App.render();
+      };
       var src = root.querySelector('#f-src');
       if (src) src.onchange = function () { f.src = src.value; M.state.selTxns = {}; App.render(); };
       var q = root.querySelector('#f-q');

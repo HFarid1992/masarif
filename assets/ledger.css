@@ -168,6 +168,13 @@ html.sb-collapsed .app{--sidebar:72px}
 .led-logbar .pill-tabs{flex:0 1 auto}
 .led-logbar .search{flex:1 1 200px;min-width:160px}
 .led-count{font-size:12px;color:var(--ink-3);white-space:nowrap}
+/* خانتين الفلتر (النوع + الحساب) جنب بعض في كل المقاسات */
+.led-2sel{display:flex;gap:8px;flex:0 1 auto;min-width:0}
+.led-2sel .select{min-width:150px;max-width:240px}
+@media (max-width:760px){
+  .led-2sel{flex:1 1 100%;order:-1}
+  .led-2sel .select{flex:1 1 0;min-width:0;font-size:12.5px;height:38px}
+}
 .led-table-wrap{border:0}
 .led-tx td{vertical-align:middle}
 .led-tx .led-title{font-weight:600;color:var(--ink)}
