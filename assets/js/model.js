@@ -730,7 +730,8 @@
         budget += M.effectiveBudget(m.id).amount;
         spent += M.spentInCategory(m.id, monthKey);
       });
-      return { budget: budget, spent: spent };
+      /* الإجماليات بتتقرب للقرش هنا كمان، عشان «الباقي» ما يطلعش −0.0000001 */
+      return { budget: U.round2(budget), spent: U.round2(spent) };
     },
     cashAccount: function () {
       return M.db.accounts.filter(function (a) { return a.kind === 'cash'; })[0] || M.db.accounts[0] || null;

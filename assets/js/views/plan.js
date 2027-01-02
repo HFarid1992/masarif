@@ -74,12 +74,12 @@
       var m = M.state.month;
       var bt = M.budgetTotals(m);
       var totalBudget = bt.budget, totalSpent = bt.spent;
-      var remain = totalBudget - totalSpent;
+      var remain = U.round2(totalBudget - totalSpent);
 
       var html = '<div class="grid kpis" style="margin-bottom:16px">' +
         VH.kpi({ label: 'ميزانية الشهر', value: totalBudget, icon: 'target', hint: '<span>' + U.monthLabel(m) + '</span>' }) +
         VH.kpi({ label: 'المصروف', value: totalSpent, icon: 'arrowUp', cls: 'neg', hint: '<span>' + Math.round(U.pct(totalSpent, totalBudget || 1)) + '% من الميزانية</span>' }) +
-        VH.kpi({ label: 'الباقي', value: remain, icon: 'wallet', hint: remain >= 0 ? '<span style="color:var(--income)">لسه معاك</span>' : '<span style="color:var(--expense)">تعديت الميزانية</span>' }) +
+        VH.kpi({ label: 'الباقي', value: remain, icon: 'wallet', hint: remain > 0 ? '<span style="color:var(--income)">لسه معاك</span>' : remain === 0 ? '<span>خلصت الميزانية بالظبط</span>' : '<span style="color:var(--expense)">تعديت الميزانية</span>' }) +
         VH.kpi({ label: 'متوسط اليوم', value: Math.round(totalSpent / Math.max(1, new Date().getDate())), icon: 'clock', hint: '<span>بناءً على أيام الشهر</span>' }) +
         '</div>';
 
@@ -93,8 +93,9 @@
       function budgetRow(c, b, spent, opts) {
         opts = opts || {};
         var isSub = !!opts.sub;
-        var p = U.pct(spent, b || 1);
-        var over = b > 0 && spent > b;
+        /* المقارنة بالقرش مش بالكسر العائم: 185.39 مصروف على 185.39 ميزانية مش «زيادة» */
+        var over = b > 0 && U.cmpMoney(spent, b) > 0;
+        var p = b > 0 ? U.pct(U.round2(spent), U.round2(b)) : 0;
         var inputId = opts.inputId || c.id;
         var nm = opts.name || c.name;
         return '<tr data-cat="' + c.id + '"' + (isSub ? ' class="sub"' : '') + '>' +

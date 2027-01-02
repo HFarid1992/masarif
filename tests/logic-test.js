@@ -913,6 +913,29 @@ console.log('\n— ظبط كشف البنك (مطابقة رقم البنك با
   ok('وكشف 1 يناير رجع 6,500', near(st.billed, 6500) && near(st.open, 0), [st.billed, st.open]);
 })();
 
+console.log('\n— الميزانية: المقارنة بالقرش مش بالكسر العائم —');
+ok('تقريب 185.39000000000001 بيرجع 185.39', U.round2(185.39000000000001) === 185.39, U.round2(185.39000000000001));
+ok('مبلغين متساويين بالقرش = 0', U.cmpMoney(185.39000000000001, 185.39) === 0, U.cmpMoney(185.39000000000001, 185.39));
+ok('أكبر بقرش واحد = 1', U.cmpMoney(185.4, 185.39) === 1);
+ok('أصغر بقرش واحد = −1', U.cmpMoney(185.38, 185.39) === -1);
+(function () {
+  /* نفس حالة المستخدم: سقف 185.39 وحركتين مجموعهما 185.39 بالقرش،
+     لكن المجموع الخام في الجافاسكريبت = 185.39000000000001 (أكبر من السقف!) */
+  const parent = M.mainCats('expense')[0];
+  const c = M.addCategory('اشتراك iCloud اختبار', 'expense', parent.id);
+  M.setBudget(c.id, 185.39);
+  M.addTxn({ type: 'expense', date: U.todayISO(), categoryId: c.id, note: 'جزء أول', amount: 185.28, accountId: cash.id, payKind: 'account' });
+  M.addTxn({ type: 'expense', date: U.todayISO(), categoryId: c.id, note: 'جزء تاني', amount: 0.11, accountId: cash.id, payKind: 'account' });
+  const raw = M.directSpent(c.id, M.state.month);
+  ok('المجموع الخام فيه كسر عائم (السبب الأصلي)', raw > 185.39 && raw.toFixed(2) === '185.39', raw);
+  ok('بس المقارنة بالقرش متساوية', U.cmpMoney(raw, M.budgetFor(c.id)) === 0, [raw, M.budgetFor(c.id)]);
+  ok('والتقريب بيرجع 185.39 بالظبط', U.round2(raw) === 185.39, U.round2(raw));
+  ok('ومفيش تجاوز لما الرقمين زي بعض', !(M.budgetFor(c.id) > 0 && U.cmpMoney(raw, M.budgetFor(c.id)) > 0));
+  ok('وتجاوز حقيقي بقرش لسه بيتلقط', U.cmpMoney(185.4, M.budgetFor(c.id)) > 0);
+  const bt = M.budgetTotals(M.state.month);
+  ok('إجماليات الميزانية مقرّبة للقرش', bt.spent === U.round2(bt.spent) && bt.budget === U.round2(bt.budget), bt);
+})();
+
 console.log('\n— التخزين —');
 const ad = new Store.LocalAdapter();
 ad.save(M.db).then(() => ad.load()).then((loaded) => {

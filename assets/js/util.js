@@ -51,6 +51,15 @@
     return (n < 0 ? '−' : '') + s;
   }
   function pct(part, total) { return total > 0 ? Math.max(0, Math.min(100, (part / total) * 100)) : 0; }
+  /* تقريب لفئتين عشريتين — المقارنة بين مبلغين بتتم بالقرش.
+     مجموع الحركات في الجافاسكريبت بيكتسب كسر عائم (0.02 + 185.37 = 185.39000000000001)،
+     فالمقارنة الخام كانت بتقول «تعديت الميزانية» والرقمين المطبوعين زي بعض بالظبط. */
+  function round2(v) { var n = num(v); return Math.round(n * 100) / 100; }
+  /* مقارنة مبالغ بالقرش: +1 لو الأول أكبر، −1 لو أصغر، 0 لو متساويين */
+  function cmpMoney(a, b) {
+    var x = Math.round(num(a) * 100), y = Math.round(num(b) * 100);
+    return x > y ? 1 : x < y ? -1 : 0;
+  }
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function todayISO() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -345,7 +354,7 @@
 
   window.U = {
     MONTHS: MONTHS, MONTHS_SHORT: MONTHS_SHORT, DAYS: DAYS, CURRENCY: CURRENCY,
-    num: num, amount: amount, money: money, moneyShort: moneyShort, pct: pct, sum: sum, by: by,
+    num: num, amount: amount, money: money, moneyShort: moneyShort, pct: pct, round2: round2, cmpMoney: cmpMoney, sum: sum, by: by,
     todayISO: todayISO, isoOf: isoOf, parseISO: parseISO, monthOf: monthOf, thisMonth: thisMonth,
     shiftMonth: shiftMonth, monthLabel: monthLabel, fmtDate: fmtDate, fmtDateFull: fmtDateFull,
     dayOfMonth: dayOfMonth, addDays: addDays, daysBetween: daysBetween,
