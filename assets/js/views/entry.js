@@ -992,7 +992,8 @@
       if (!canSel) Object.keys(sel).forEach(function (id) { delete sel[id]; });
       var selCount = Object.keys(sel).length;
 
-      var chips = [['all', 'الكل'], ['expense', 'مصروف'], ['income', 'دخل'], ['loan', 'سلف'], ['transfer', 'تحويل'], ['cardpay', 'سداد كارت'], ['collect', 'تحصيل']]
+      /* أسماء الأنواع من مصدر واحد: VH.TYPE_LABEL — نفس اللي بيتكتب في بادج الصف */
+      var chips = [['all', 'الكل']].concat(['expense', 'income', 'loan', 'transfer', 'cardpay', 'collect'].map(function (k) { return [k, VH.TYPE_LABEL[k]]; }))
         .filter(function (c) {
           if (c[0] === 'all') return true;
           if (c[0] === 'expense') return VH.can('tx_expense');
@@ -1050,8 +1051,10 @@
         /* عمود الحساب: التحصيل بيتعرض باسم الحساب اللي استلم بس، مش الجملة كلها */
         var accName = (t.type === 'collect') ? ((M.account(t.accountId) || {}).name || srcName) : srcName;
         var due = M.txnCardDue(t);
-        /* شارة النوع بتظهر بس لما اللون لوحده مايكفيش: سلفة/تحصيل/تحويل/سداد، أو مصروف مستحق بالكامل */
-        var showBadge = (t.type !== 'expense' && t.type !== 'income') || M.personalAmount(t) <= 0;
+        /* النوع بقى باين في أول الصف لكل حركة (مصروف/دخل/سلفة/تحصيل/تحويل/سداد) */
+        var typeBadge = VH.typeBadge(t, true);
+        /* وفي عمود البند بيفضل بس اللي مش نوع: المصروف المستحق بالكامل */
+        var showBadge = (t.type === 'expense' && M.personalAmount(t) <= 0);
         /* عمود طريقة الدفع: اسم الحساب/الكارت، وللكارت الاسم · النوع في نفس السطر (Bank CIB · كريدت كارد) */
         var accBits = [];
         var accMain = U.esc(accName);
@@ -1069,7 +1072,7 @@
         var mm = U.monthLabel(day.slice(0, 7)).replace(/\s*\d{4}$/, '');
         return '<tr class="led-tx-row" data-txn="' + U.esc(t.id) + '" data-date="' + U.esc(day) + '">' +
           (canSel ? '<td class="sel-cell"><label class="sel-box" title="اختار الحركة"><input type="checkbox" data-sel="' + U.esc(t.id) + '"' + (sel[t.id] ? ' checked' : '') + '><span class="sel-tick"></span></label></td>' : '') +
-          '<td class="col-date num" style="color:var(--ink-3);white-space:nowrap">' + mm + ' ' + dd + '</td>' +
+          '<td class="col-date num" style="color:var(--ink-3);white-space:nowrap">' + mm + ' ' + dd + typeBadge + '</td>' +
           '<td class="col-cat" style="color:var(--ink-3)">' + U.esc(mainName || '—') + '</td>' +
           '<td class="col-sub" style="color:var(--ink-3)">' +
             (showBadge ? VH.typeBadge(t) + (subName ? ' ' : '') : '') + U.esc(subName || (showBadge ? '' : '—')) + '</td>' +
@@ -1080,7 +1083,7 @@
 
       var head = '<tr>' +
         (canSel ? '<th style="width:34px"></th>' : '') +
-        '<th class="col-date" style="width:84px">التاريخ</th><th class="col-cat" style="width:110px">الصنف</th><th class="col-sub" style="width:200px">البند</th><th class="col-acc" style="width:230px">طريقة الدفع</th><th class="col-amt" style="width:120px;text-align:left">الإجمالى</th></tr>';
+        '<th class="col-date" style="width:128px">التاريخ</th><th class="col-cat" style="width:110px">الصنف</th><th class="col-sub" style="width:200px">البند</th><th class="col-acc" style="width:230px">طريقة الدفع</th><th class="col-amt" style="width:120px;text-align:left">الإجمالى</th></tr>';
 
       var foot = '<div class="led-foot">' +
         '<span>مصاريف الشهر <b style="color:var(--money-out)">' + U.money(exp) + '</b></span>' +

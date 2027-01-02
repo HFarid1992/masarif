@@ -3,17 +3,18 @@
   'use strict';
   var U = window.U, M = window.M;
 
-  var TYPE_LABEL = { expense: 'مصروف', income: 'دخل', loan: 'سلفة', transfer: 'تحويل', cardpay: 'سداد كارت', collect: 'تحصيل' };
+  var TYPE_LABEL = { expense: 'مصروف', income: 'دخل', loan: 'سلف', transfer: 'تحويل', cardpay: 'سداد كارت', collect: 'تحصيل' };
   var TYPE_CLASS = { expense: 'exp', income: 'inc', loan: 'exp', transfer: 'tra', cardpay: 'pay', collect: 'col' };
 
   var VH = {
     TYPE_LABEL: TYPE_LABEL,
     TYPE_CLASS: TYPE_CLASS,
 
-    typeBadge: function (t) {
+    typeBadge: function (t, plain) {
       var label = TYPE_LABEL[t.type] || '', cls = TYPE_CLASS[t.type] || '';
-      if (t.type === 'expense' && M.personalAmount(t) <= 0) { label = 'مستحق'; cls = 'col'; }
-      return '<span class="badge ' + cls + '">' + label + '</span>';
+      /* plain = النوع الحقيقي بس (مصروف/دخل/سلفة...) من غير ما يتحوّل لـ«مستحق» */
+      if (!plain && t.type === 'expense' && M.personalAmount(t) <= 0) { label = 'مستحق'; cls = 'col'; }
+      return '<span class="badge ' + cls + (plain ? ' badge-' + t.type : '') + '">' + label + '</span>';
     },
 
     signedAmount: function (t) {
