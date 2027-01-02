@@ -177,6 +177,8 @@ html.sb-collapsed .app{--sidebar:72px}
 }
 .led-table-wrap{border:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .led-tx td{vertical-align:middle}
+/* كل الأعمدة في النص — العناوين والخلايا، زي الإكسل */
+.led-tx th,.led-tx td{text-align:center}
 .led-tx .led-title{font-weight:600;color:var(--ink)}
 /* تحت اسم الحساب: الطرف التالت / الكشف الجاي / سداد الكارت */
 .led-tx .col-acc .acc-meta{margin-top:2px;font-size:10.5px;line-height:1.45;white-space:normal;color:var(--ink-3)}

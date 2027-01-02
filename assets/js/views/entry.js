@@ -1091,13 +1091,13 @@
             (subName ? U.esc(subName) : (noteTxt ? '' : (showBadge ? '' : '—'))) +
             (noteTxt ? (subName ? '<span class="sub-sep">|</span>' : '') + '<span class="sub-note-inline">' + U.esc(noteTxt) + '</span>' : '') + '</td>' +
           '<td class="col-acc" style="color:var(--ink-3)">' + accMain + (accMeta ? '<div class="acc-meta">' + accMeta + '</div>' : '') + '</td>' +
-          '<td class="col-amt num" style="text-align:left">' + VH.signedAmount(t) + '</td>' +
+          '<td class="col-amt num">' + VH.signedAmount(t) + '</td>' +
           '</tr>';
       }).join('');
 
       var head = '<tr>' +
         (canSel ? '<th style="width:34px"></th>' : '') +
-        '<th class="col-date" style="width:128px">التاريخ</th><th class="col-cat" style="width:110px">الصنف</th><th class="col-sub" style="width:240px">البند | بيان</th><th class="col-acc" style="width:230px">طريقة الدفع</th><th class="col-amt" style="width:120px;text-align:left">الإجمالى</th></tr>';
+        '<th class="col-date" style="width:128px">التاريخ</th><th class="col-cat" style="width:110px">الصنف</th><th class="col-sub" style="width:240px">البند | بيان</th><th class="col-acc" style="width:230px">طريقة الدفع</th><th class="col-amt" style="width:120px">الإجمالى</th></tr>';
 
       var foot = '<div class="led-foot">' +
         '<span>مصاريف الشهر <b style="color:var(--money-out)">' + U.money(exp) + '</b></span>' +
